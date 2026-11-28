@@ -1,0 +1,18 @@
+{
+  "name": "shotbook-cli",
+  "private": true,
+  "type": "module",
+  "description": "Shotbook CLI: edit videos in code from voiceover to verified MP4.",
+  "license": "MIT",
+  "bin": {
+    "shotbook": "./dist/shotbook.mjs"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --target=node --format=esm --outfile=dist/shotbook.mjs && bun -e \"const fs=require('node:fs'),p=require('node:path');for(const d of ['starters','skills','worker']){const dst=p.join('dist',d);fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.join('..',d),dst,{recursive:true,filter:(s)=>!s.includes('__pycache__')&&!s.includes('.pytest_cache')&&!s.includes('node_modules')})}\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@shotbook/engine": "workspace:*",
+    "@shotbook/shared": "workspace:*"
+  }
+}

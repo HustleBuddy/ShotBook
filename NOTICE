@@ -1,0 +1,13 @@
+Shotbook
+Copyright (c) 2026 Sagar
+
+This product is built from scratch and licensed under the MIT License (see LICENSE).
+
+Shotbook invokes or optionally integrates with the following external open-source
+tools installed in the user's environment (each governed by its own license):
+
+- HyperFrames (https://github.com/heygen-com/hyperframes), Apache License 2.0
+- faster-whisper (https://github.com/SYSTRAN/faster-whisper), MIT License
+- FFmpeg (https://ffmpeg.org), LGPLv2.1+ / GPL depending on user build
+- Bun (https://bun.sh), MIT License
+- edge-tts (https://github.com/rany2/edge-tts), LGPL-3.0 (optional Python CLI/adapter)

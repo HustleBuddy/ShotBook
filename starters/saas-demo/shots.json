@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "title": "SaaS Product Demo",
+  "scenes": [
+    {
+      "at": "Stop fighting timeline",
+      "kind": "headline",
+      "lines": ["STOP FIGHTING", "TIMELINES"],
+      "accentWords": ["TIMELINES"]
+    },
+    {
+      "at": "Drop your voiceover",
+      "kind": "terminal",
+      "label": "Terminal",
+      "lines": [
+        "$ shotbook transcribe audio/voice.mp3",
+        "$ shotbook build && shotbook storyboard",
+        "✓ 3 scenes aligned and ready"
+      ],
+      "highlightLines": [3]
+    },
+    {
+      "at": "review every still",
+      "kind": "flow",
+      "items": [{ "label": "Voiceover" }, { "label": "Storyboard" }, { "label": "Verified MP4" }]
+    }
+  ]
+}

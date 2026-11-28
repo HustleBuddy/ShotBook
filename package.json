@@ -1,0 +1,26 @@
+{
+  "name": "shotbook",
+  "private": true,
+  "type": "module",
+  "description": "Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.",
+  "license": "MIT",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "shared",
+    "engine",
+    "cli"
+  ],
+  "scripts": {
+    "build": "bun run --filter '*' build",
+    "test": "bun test engine cli",
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "cli": "bun cli/src/main.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@types/bun": "1.4.4",
+    "typescript": "5.8.3"
+  }
+}

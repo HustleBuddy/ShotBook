@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "title": "Editorial Explainer",
+  "scenes": [
+    {
+      "at": "Manual scrubbing wastes",
+      "kind": "comparison",
+      "left": { "title": "Timeline NLE", "body": "Manual keyframe dragging" },
+      "right": { "title": "Shotbook", "body": "Exact spoken word anchors" }
+    },
+    {
+      "at": "Code editing hits",
+      "kind": "barchart",
+      "label": "Repeat Edit Speedup",
+      "value": 90,
+      "max": 100,
+      "unit": "%"
+    }
+  ]
+}

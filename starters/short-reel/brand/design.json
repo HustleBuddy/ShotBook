@@ -1,0 +1,33 @@
+{
+  "name": "High-Contrast Reel",
+  "colors": {
+    "background": "#0B0D12",
+    "surface": "#151923",
+    "border": "rgba(255, 255, 255, 0.16)",
+    "text": "#FFFFFF",
+    "muted": "#9CA3AF",
+    "accent": "#F59E0B",
+    "secondaryAccent": "#10B981",
+    "positive": "#10B981",
+    "danger": "#EF4444"
+  },
+  "fonts": {
+    "display": "Inter, system-ui, sans-serif",
+    "body": "Inter, system-ui, sans-serif",
+    "mono": "JetBrains Mono, ui-monospace, monospace"
+  },
+  "captions": {
+    "enabled": true,
+    "fontSizePx": 60,
+    "maxBottomY": 1480
+  },
+  "audio": {
+    "targetLufs": -14,
+    "maxTruePeakDbtp": -1,
+    "minSfxGapSec": 0.35,
+    "musicVolume": 0.12
+  },
+  "pace": {
+    "maxHoldSec": 2.5
+  }
+}

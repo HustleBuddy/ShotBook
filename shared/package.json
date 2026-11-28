@@ -1,0 +1,12 @@
+{
+  "name": "@shotbook/shared",
+  "private": true,
+  "type": "module",
+  "description": "Original Shotbook scene schemas, brand tokens, transcript types, and CLI contracts.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

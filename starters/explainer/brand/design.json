@@ -1,0 +1,33 @@
+{
+  "name": "Editorial Explainer",
+  "colors": {
+    "background": "#FAF8F5",
+    "surface": "#FFFFFF",
+    "border": "rgba(17, 24, 39, 0.12)",
+    "text": "#111827",
+    "muted": "#6B7280",
+    "accent": "#2563EB",
+    "secondaryAccent": "#D97706",
+    "positive": "#059669",
+    "danger": "#DC2626"
+  },
+  "fonts": {
+    "display": "Inter, system-ui, sans-serif",
+    "body": "Inter, system-ui, sans-serif",
+    "mono": "JetBrains Mono, ui-monospace, monospace"
+  },
+  "captions": {
+    "enabled": true,
+    "fontSizePx": 52,
+    "maxBottomY": 780
+  },
+  "audio": {
+    "targetLufs": -14,
+    "maxTruePeakDbtp": -1,
+    "minSfxGapSec": 0.35,
+    "musicVolume": 0.1
+  },
+  "pace": {
+    "maxHoldSec": 4.0
+  }
+}

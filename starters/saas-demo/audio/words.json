@@ -1,0 +1,43 @@
+{
+  "language": "en",
+  "durationSec": 8.0,
+  "segments": [
+    {
+      "startSec": 0.1,
+      "endSec": 2.4,
+      "text": "Stop fighting timeline editors.",
+      "words": [
+        { "word": "Stop", "startSec": 0.1, "endSec": 0.5 },
+        { "word": "fighting", "startSec": 0.55, "endSec": 1.0 },
+        { "word": "timeline", "startSec": 1.05, "endSec": 1.6 },
+        { "word": "editors.", "startSec": 1.65, "endSec": 2.3 }
+      ]
+    },
+    {
+      "startSec": 2.5,
+      "endSec": 5.3,
+      "text": "Drop your voiceover in Shotbook,",
+      "words": [
+        { "word": "Drop", "startSec": 2.5, "endSec": 2.8 },
+        { "word": "your", "startSec": 2.85, "endSec": 3.1 },
+        { "word": "voiceover", "startSec": 3.15, "endSec": 3.8 },
+        { "word": "in", "startSec": 3.85, "endSec": 4.0 },
+        { "word": "Shotbook,", "startSec": 4.05, "endSec": 4.7 }
+      ]
+    },
+    {
+      "startSec": 4.9,
+      "endSec": 7.8,
+      "text": "review every still, and ship in minutes.",
+      "words": [
+        { "word": "review", "startSec": 4.9, "endSec": 5.3 },
+        { "word": "every", "startSec": 5.35, "endSec": 5.7 },
+        { "word": "still,", "startSec": 5.75, "endSec": 6.2 },
+        { "word": "and", "startSec": 6.25, "endSec": 6.45 },
+        { "word": "ship", "startSec": 6.5, "endSec": 6.9 },
+        { "word": "in", "startSec": 6.95, "endSec": 7.15 },
+        { "word": "minutes.", "startSec": 7.2, "endSec": 7.7 }
+      ]
+    }
+  ]
+}

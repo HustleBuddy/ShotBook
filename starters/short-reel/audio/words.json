@@ -1,0 +1,24 @@
+{
+  "language": "en",
+  "durationSec": 4.2,
+  "segments": [
+    {
+      "startSec": 0.1,
+      "endSec": 4.0,
+      "text": "Three seconds to hook attention. Every frame locked to your voice.",
+      "words": [
+        { "word": "Three", "startSec": 0.1, "endSec": 0.45 },
+        { "word": "seconds", "startSec": 0.5, "endSec": 0.9 },
+        { "word": "to", "startSec": 0.95, "endSec": 1.1 },
+        { "word": "hook", "startSec": 1.15, "endSec": 1.5 },
+        { "word": "attention.", "startSec": 1.55, "endSec": 2.1 },
+        { "word": "Every", "startSec": 2.2, "endSec": 2.5 },
+        { "word": "frame", "startSec": 2.55, "endSec": 2.9 },
+        { "word": "locked", "startSec": 2.95, "endSec": 3.3 },
+        { "word": "to", "startSec": 3.35, "endSec": 3.5 },
+        { "word": "your", "startSec": 3.55, "endSec": 3.75 },
+        { "word": "voice.", "startSec": 3.8, "endSec": 4.1 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "title": "Vertical Short Reel",
+  "scenes": [
+    {
+      "at": "Three seconds to hook",
+      "kind": "headline",
+      "lines": ["3 SECONDS", "TO HOOK"],
+      "accentWords": ["3", "HOOK"]
+    },
+    {
+      "at": "Every frame locked",
+      "kind": "callout",
+      "title": "Exact Beat Sync",
+      "items": [
+        { "text": "Your voice first" },
+        { "text": "Storyboard review" },
+        { "text": "Clean audio mix" }
+      ]
+    }
+  ]
+}

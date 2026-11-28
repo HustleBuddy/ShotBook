@@ -1,0 +1,15 @@
+{
+  "name": "@shotbook/engine",
+  "private": true,
+  "type": "module",
+  "description": "Shotbook scene compiler, exact-word aligner, storyboard builder, and audio verifier.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@shotbook/shared": "workspace:*"
+  }
+}

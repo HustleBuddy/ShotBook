@@ -1,0 +1,143 @@
+# Architecture
+
+This doc explains how Shotbook's parts fit together in Phase 1, from creator voiceover (or optional TTS) and brand tokens to storyboard review and verified MP4 output.
+
+**The core rule:** every visual beat compiles deterministically against spoken word timestamps, previews as cheap stills first, and verifies audio loudness and SFX peak alignment in code.
+
+---
+
+## The big picture
+
+```text
+  Creator / AI Agent
+   │  (own voiceover OR script -> TTS, plus shots + brand/design.json + assets)
+   ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│ Shotbook CLI (`cli/`) — TypeScript on Bun                              │
+│  doctor · init · tts · transcribe · tighten · stock · build            │
+│  storyboard · render · check · skill · mcp                             │
+└────────────┬───────────────────────────────────────┬───────────────────┘
+             │ JSON over stdio                       │ TypeScript engine
+             ▼                                       ▼
+┌─────────────────────────────────┐    ┌─────────────────────────────────┐
+│ Media Worker (`worker/`)        │    │ Shotbook Engine (`engine/`)     │
+│  · faster-whisper (words.json)  │    │  · matches `at` -> word onset   │
+│  · edge-tts / BYOK TTS adapters │───▶│  · compiles original scenes     │
+│  · ffmpeg pause tighten         │    │  · injects brand CSS tokens     │
+│  · stock (Pexels / Wikimedia)   │    │  · WAV PCM SFX peak alignment   │
+└─────────────────────────────────┘    │  · builds storyboard & audio    │
+                                       └────────────────┬────────────────┘
+                                                        │
+                                                        ▼
+                                       ┌─────────────────────────────────┐
+                                       │ HyperFrames + FFmpeg            │
+                                       │  1. storyboard/ (*.png stills)  │
+                                       │  2. renders/*.mp4               │
+                                       │  3. built-in audio + frame check│
+                                       └─────────────────────────────────┘
+```
+
+| Part | One-line job |
+| --- | --- |
+| **CLI (`cli/`)** | Entry point for humans and agents (`--json`), runs preflight (`doctor`), orchestrates the pipeline. |
+| **Shared (`shared/`)** | Original schemas for scenes, `design.json`, transcripts, TTS adapters, and CLI errors. |
+| **Engine (`engine/`)** | Word-cue aligner, original HyperFrames scene compiler, storyboard builder, and built-in WAV PCM/FFmpeg audio verifier. |
+| **Worker (`worker/`)** | Thin Python adapters for Whisper transcription, pause tightening, optional Edge TTS / BYOK TTS, and stock media. |
+| **HyperFrames** | External Apache 2.0 renderer that turns generated HTML/GSAP scenes into PNG stills and MP4 video. |
+| **Skills (`skills/`)** | Teaches AI coding agents the Shotbook workflow, rules, and original scene catalog. |
+
+---
+
+## Key flows
+
+### 1. Preflight and project init
+
+1. `shotbook doctor` verifies Bun/Node, HyperFrames, FFmpeg, Python, `faster-whisper`, and optional `edge-tts`, printing exact install fixes for anything missing.
+2. `shotbook init [starter]` creates a project directory with `shotbook.json`, `brand/design.json` (or neutral defaults), `audio/`, `assets/`, `sfx/`, and starter `shots.json`.
+
+### 2. Voiceover-first & optional TTS
+
+```text
+Creator has voiceover?
+  ├─ YES ─▶ audio/voice.mp3 (or .wav)
+  └─ NO  ─▶ script.txt ─▶ shotbook tts --provider edge (free) OR --provider <byok>
+                             │
+                             ▼
+            transcribe ─▶ audio/words.json
+            tighten    ─▶ audio/voice_tight.wav + audio/words_tight.json
+```
+
+1. **Creator voice first**: Shotbook always prefers the creator's own voice recording or prompts them to record/provide one.
+2. **Free Edge TTS fallback**: When a creator only has a script and wants a fast draft or faceless narration, `shotbook tts` uses free zero-key **Edge TTS** by default, or delegates to any user-configured `TtsProvider` adapter via BYOK.
+3. **Transcribe & tighten**: Local Whisper writes word-level timestamps; FFmpeg trims long pauses cleanly, normalizes voice loudness, and maps timings into `words_tight.json`.
+
+### 3. Scene compilation (`shotbook build`)
+
+1. Loads `brand/design.json` (colors, fonts, caption style, SFX preferences, max hold duration) and the project's `shots.json` (or `shots.ts`).
+2. Walks scenes sequentially against `words_tight.json`:
+   - Matches each scene's `at` phrase strictly after the previous scene (`startSec` = matched word onset).
+   - Matches optional inner cue words (`highlightAt`, `nextAt`, `focusAt`, `sfxAt`) to exact words inside that scene's window.
+   - Snaps typography-only `headline` scenes so big words appear on their first spoken word rather than waiting on a blank frame.
+3. Aligns SFX timing using Shotbook's built-in WAV PCM analyzer:
+   - Measures peak energy offset for transition SFX (`whoosh`, `riser`, `swell`) or stores peak metadata in `sfx/manifest.json` so peaks land cleanly on the beat.
+   - Enforces minimum `>= 0.35 s` spacing so SFX never overlap into mud.
+4. Writes HyperFrames scene files (`project/scene-*.html`), `project/index.html`, and audio mix definitions.
+
+### 4. Storyboard first (`shotbook storyboard`)
+
+1. Captures one still PNG per scene at the scene's representative beat.
+2. Outputs `storyboard/` plus an overview HTML sheet (`storyboard/index.html`).
+3. Creator or agent inspects stills for overflow, overlaps, readability, cropping, and caption safety before rendering video.
+
+### 5. Render and verification (`shotbook render` + `shotbook check`)
+
+1. `shotbook render` runs HyperFrames (`check` then `render`) and FFmpeg muxing to produce `renders/<name>_v01.mp4`.
+2. `shotbook check` runs Shotbook's own deterministic verification suite:
+   - **Audio audit**: FFmpeg `ebur128` integrated loudness (`-14 LUFS ±1`) and true peak (`<= -1 dBTP`), SFX spacing verification (`>= 0.35 s`), and speech-vs-music RMS headroom check.
+   - **Frame audit**: samples rendered frames for missing media, solid blank frames, and safe-zone caption bounds.
+
+---
+
+## Project workspace layout (user folder)
+
+Everything belonging to a specific creator or video stays inside the user's workspace, never in Shotbook's source repo:
+
+```text
+my-channel/
+├── shotbook.json           # project defaults (resolution, fps, voice, music)
+├── brand/
+│   ├── about_me/           # creator background, voice, audience notes
+│   ├── design.json         # machine-readable colors, fonts, captions, rules
+│   └── design.md           # human-readable design system & dated rules
+├── sfx/
+│   ├── manifest.json       # SFX metadata + peak offsets
+│   └── *.wav               # sound effects (starter procedural or user takes)
+└── videos/
+    └── my_launch_video/
+        ├── audio/          # voice.mp3, voice_tight.wav, words_tight.json, music.wav
+        ├── assets/         # screenshots, b-roll, stock_manifest.json
+        ├── shots.json      # declarative beat list
+        ├── project/        # generated HyperFrames build output
+        ├── storyboard/     # generated PNG stills for review
+        └── renders/        # final MP4 versions
+```
+
+---
+
+## Repo layout (Shotbook source)
+
+```text
+shotbook/
+├── cli/            # shotbook CLI (TypeScript on Bun)
+├── shared/         # scene schemas, brand tokens, transcript types, error codes
+├── engine/         # word alignment, HyperFrames scene builders, storyboard & audio verifier
+├── worker/         # Python adapters (whisper, ffmpeg tighten, edge-tts/BYOK TTS, stock)
+├── dashboard/      # local web storyboard & brand preview server (Phase 2)
+├── starters/       # zero-edit sample projects (saas-demo, short-reel, explainer)
+├── skills/         # agent skill (`skills/shotbook/SKILL.md`)
+├── scripts/        # build, binary packaging, and release helpers
+├── site/           # docs & landing site
+└── docs/           # you are here
+```
+
+*(Non-doc directories are scaffolded progressively according to [roadmap.md](roadmap.md).)*

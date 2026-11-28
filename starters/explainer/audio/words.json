@@ -1,0 +1,25 @@
+{
+  "language": "en",
+  "durationSec": 4.8,
+  "segments": [
+    {
+      "startSec": 0.1,
+      "endSec": 4.5,
+      "text": "Manual scrubbing wastes hours. Code editing hits the exact beat every time.",
+      "words": [
+        { "word": "Manual", "startSec": 0.1, "endSec": 0.5 },
+        { "word": "scrubbing", "startSec": 0.55, "endSec": 1.0 },
+        { "word": "wastes", "startSec": 1.05, "endSec": 1.4 },
+        { "word": "hours.", "startSec": 1.45, "endSec": 1.9 },
+        { "word": "Code", "startSec": 2.2, "endSec": 2.5 },
+        { "word": "editing", "startSec": 2.55, "endSec": 3.0 },
+        { "word": "hits", "startSec": 3.05, "endSec": 3.3 },
+        { "word": "the", "startSec": 3.35, "endSec": 3.5 },
+        { "word": "exact", "startSec": 3.55, "endSec": 3.9 },
+        { "word": "beat", "startSec": 3.95, "endSec": 4.25 },
+        { "word": "every", "startSec": 4.3, "endSec": 4.55 },
+        { "word": "time.", "startSec": 4.6, "endSec": 4.9 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+# Shotbook media adapters package.

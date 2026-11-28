@@ -1,0 +1,361 @@
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { analyzeWavPcm } from '@shotbook/engine'
+import {
+  type BrandDesign,
+  DEFAULT_BRAND,
+  type ProjectConfig,
+  type SfxManifestEntry,
+  type ShotsDocument,
+  type TranscriptDocument,
+} from '@shotbook/shared'
+import { CliError } from './output.ts'
+
+export interface CommandOutput {
+  status: number
+  stdout: string
+  stderr: string
+}
+
+export function runCommand(cmd: string, args: string[], cwd?: string): CommandOutput {
+  const result = spawnSync(cmd, args, {
+    cwd,
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  return {
+    status: result.status ?? (result.error ? 1 : 0),
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? (result.error ? result.error.message : ''),
+  }
+}
+
+/** Resolve a bundled repository asset folder (`skills`, `starters`, `worker`) from source or dist. */
+export function repoAssetPath(...segments: string[]): string | null {
+  const selfDir = dirname(fileURLToPath(import.meta.url))
+  const candidates = [
+    join(selfDir, ...segments),
+    join(selfDir, '..', ...segments),
+    join(selfDir, '..', '..', ...segments),
+  ]
+  return candidates.find((p) => existsSync(p)) ?? null
+}
+
+/** Resolve a JS entrypoint for HyperFrames so Windows Node never spawns `npx.cmd` without a shell. */
+export function resolveHyperframesCommand(): { cmd: string; prefixArgs: string[] } | null {
+  const candidates: string[] = []
+  const localBin = join(process.cwd(), 'node_modules', 'hyperframes', 'package.json')
+  if (existsSync(localBin)) candidates.push(localBin)
+
+  const npmGlobal = runCommand(process.platform === 'win32' ? 'where.exe' : 'which', [
+    'hyperframes',
+  ])
+  if (npmGlobal.status === 0 && process.platform !== 'win32') {
+    return { cmd: 'hyperframes', prefixArgs: [] }
+  }
+
+  // On Windows, inspect global npm prefix for hyperframes JS bin rather than spawning `.cmd`
+  const npmRootRes = runCommand('node', [
+    '-e',
+    "const p=require('node:path'),f=require('node:fs');const b=p.dirname(process.execPath);for(const c of [p.join(b,'node_modules','hyperframes','package.json'),p.join(process.env.APPDATA||'','npm','node_modules','hyperframes','package.json')]){if(f.existsSync(c)){console.log(c);break}}",
+  ])
+  const foundPkg = npmRootRes.stdout.trim()
+  if (foundPkg) candidates.push(foundPkg)
+
+  for (const pkgPath of candidates) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+        bin?: string | Record<string, string>
+      }
+      const relBin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.hyperframes
+      if (relBin) {
+        const jsEntry = resolve(dirname(pkgPath), relBin)
+        if (existsSync(jsEntry)) {
+          return { cmd: 'node', prefixArgs: [jsEntry] }
+        }
+      }
+    } catch {
+      // Ignore unreadable package metadata
+    }
+  }
+  return null
+}
+
+function readJsonFile<T>(filePath: string, label: string): T {
+  let raw: string
+  try {
+    raw = readFileSync(filePath, 'utf8')
+  } catch (err) {
+    throw new CliError(
+      'FILE_UNREADABLE',
+      `Couldn't read ${label} at ${filePath}.`,
+      err instanceof Error ? err.message : undefined,
+    )
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a JSON object')
+    }
+    return parsed as T
+  } catch (err) {
+    throw new CliError(
+      'INVALID_JSON',
+      `Invalid ${label} JSON in ${filePath}.`,
+      err instanceof Error ? err.message : 'Check JSON syntax and retry.',
+    )
+  }
+}
+
+/** Find the closest Shotbook project directory containing `shotbook.json` or `shots.json`. */
+export function resolveProjectDir(explicitDir?: string): string {
+  if (explicitDir) {
+    const abs = resolve(explicitDir)
+    if (!existsSync(abs)) {
+      throw new CliError(
+        'PROJECT_NOT_FOUND',
+        `Project folder doesn't exist: ${abs}`,
+        'Run `shotbook init` to create a project or pass a valid `--project` path.',
+      )
+    }
+    return abs
+  }
+  let dir = process.cwd()
+  while (true) {
+    if (existsSync(join(dir, 'shotbook.json')) || existsSync(join(dir, 'shots.json'))) {
+      return dir
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return process.cwd()
+}
+
+export function loadProjectConfig(projectDir: string): ProjectConfig {
+  const cfgPath = join(projectDir, 'shotbook.json')
+  if (!existsSync(cfgPath)) {
+    return {
+      schemaVersion: 1,
+      name: basename(projectDir),
+      aspectRatio: '16:9',
+      fps: 30,
+    }
+  }
+  const parsed = readJsonFile<Partial<ProjectConfig>>(cfgPath, 'shotbook.json')
+  return {
+    schemaVersion: parsed.schemaVersion ?? 1,
+    name:
+      typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name : basename(projectDir),
+    aspectRatio: parsed.aspectRatio ?? '16:9',
+    fps: typeof parsed.fps === 'number' && Number.isFinite(parsed.fps) ? parsed.fps : 30,
+    ...(parsed.voice ? { voice: parsed.voice } : {}),
+    ...(parsed.transcript ? { transcript: parsed.transcript } : {}),
+    ...(parsed.music ? { music: parsed.music } : {}),
+    ...(parsed.tts ? { tts: parsed.tts } : {}),
+  }
+}
+
+export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found: boolean } {
+  for (const candidate of [
+    join(projectDir, 'brand', 'design.json'),
+    join(dirname(projectDir), 'brand', 'design.json'),
+  ]) {
+    if (existsSync(candidate)) {
+      const parsed = readJsonFile<Partial<BrandDesign>>(candidate, 'brand/design.json')
+      return {
+        found: true,
+        brand: {
+          ...DEFAULT_BRAND,
+          ...parsed,
+          colors: { ...DEFAULT_BRAND.colors, ...(parsed.colors ?? {}) },
+          fonts: { ...DEFAULT_BRAND.fonts, ...(parsed.fonts ?? {}) },
+          captions: { ...DEFAULT_BRAND.captions, ...(parsed.captions ?? {}) },
+          audio: { ...DEFAULT_BRAND.audio, ...(parsed.audio ?? {}) },
+          pace: { ...DEFAULT_BRAND.pace, ...(parsed.pace ?? {}) },
+        },
+      }
+    }
+  }
+  return { found: false, brand: DEFAULT_BRAND }
+}
+
+export function loadShots(projectDir: string): ShotsDocument {
+  const shotsPath = join(projectDir, 'shots.json')
+  if (!existsSync(shotsPath)) {
+    throw new CliError(
+      'NO_SHOTS',
+      `No shots.json found in ${projectDir}.`,
+      'Create shots.json or start from a template with `shotbook init saas-demo`.',
+    )
+  }
+  const parsed = readJsonFile<Partial<ShotsDocument>>(shotsPath, 'shots.json')
+  if (!Array.isArray(parsed.scenes)) {
+    throw new CliError(
+      'INVALID_SHOTS',
+      `shots.json in ${projectDir} must contain a "scenes" array.`,
+      'Check shots.json structure against starters/saas-demo/shots.json.',
+    )
+  }
+  return parsed as ShotsDocument
+}
+
+export function loadTranscript(
+  projectDir: string,
+  explicitPath?: string,
+): {
+  transcript: TranscriptDocument
+  path: string
+} {
+  const candidates = explicitPath
+    ? [resolve(projectDir, explicitPath)]
+    : [join(projectDir, 'audio', 'words_tight.json'), join(projectDir, 'audio', 'words.json')]
+  const found = candidates.find((p) => existsSync(p))
+  if (!found) {
+    throw new CliError(
+      'NO_TRANSCRIPT',
+      'No word transcript found (expected audio/words_tight.json or audio/words.json).',
+      'Provide audio/voice.mp3 and run `shotbook transcribe audio/voice.mp3`, or generate one with `shotbook tts`.',
+    )
+  }
+  const parsed = readJsonFile<Partial<TranscriptDocument>>(found, 'transcript')
+  if (!Array.isArray(parsed.segments)) {
+    throw new CliError(
+      'INVALID_TRANSCRIPT',
+      `Transcript ${found} must contain a "segments" array.`,
+      'Re-run `shotbook transcribe` to regenerate the transcript.',
+    )
+  }
+  return {
+    path: found,
+    transcript: parsed as TranscriptDocument,
+  }
+}
+
+export function resolveVoicePath(projectDir: string, explicit?: string): string | undefined {
+  const candidates = explicit
+    ? [resolve(projectDir, explicit)]
+    : [
+        join(projectDir, 'audio', 'voice_tight.wav'),
+        join(projectDir, 'audio', 'voice.mp3'),
+        join(projectDir, 'audio', 'voice.wav'),
+      ]
+  return candidates.find((p) => existsSync(p))
+}
+
+/** Load SFX manifest entries or compute PCM peak/onset metadata directly from `sfx/*.wav`. */
+export function loadSfxManifest(projectDir: string): Map<string, SfxManifestEntry> {
+  const out = new Map<string, SfxManifestEntry>()
+  const dirs = [join(projectDir, 'sfx'), join(dirname(projectDir), 'sfx')]
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue
+    const manifestPath = join(dir, 'manifest.json')
+    if (existsSync(manifestPath)) {
+      try {
+        const entries = JSON.parse(readFileSync(manifestPath, 'utf8')) as SfxManifestEntry[]
+        if (Array.isArray(entries)) {
+          for (const e of entries) {
+            if (e?.name && e?.file && !out.has(e.name)) {
+              out.set(e.name, { ...e, file: resolve(dir, e.file) })
+            }
+          }
+        }
+      } catch {
+        throw new CliError(
+          'INVALID_SFX_MANIFEST',
+          `Invalid JSON in ${manifestPath}.`,
+          'Fix sfx/manifest.json syntax or delete it to let Shotbook analyze WAV peaks automatically.',
+        )
+      }
+    }
+    for (const name of readdirSync(dir)) {
+      if (!name.toLowerCase().endsWith('.wav')) continue
+      const key = name.slice(0, -4)
+      if (out.has(key)) continue
+      const fullPath = join(dir, name)
+      const analysis = analyzeWavPcm(new Uint8Array(readFileSync(fullPath)))
+      out.set(key, {
+        name: key,
+        file: fullPath,
+        durationSec: analysis.durationSec,
+        peakOffsetSec: analysis.peakOffsetSec,
+        onsetOffsetSec: analysis.onsetOffsetSec,
+      })
+    }
+  }
+  return out
+}
+
+export function findPythonCommand(): { cmd: string; prefixArgs: string[] } | null {
+  for (const candidate of [
+    { cmd: 'python', prefixArgs: [] },
+    { cmd: 'python3', prefixArgs: [] },
+    { cmd: 'py', prefixArgs: ['-3'] },
+  ]) {
+    const res = runCommand(candidate.cmd, [
+      ...candidate.prefixArgs,
+      '-c',
+      'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}.{sys.version_info[2]}"); sys.exit(0 if sys.version_info >= (3, 10) else 2)',
+    ])
+    if (res.status === 0 && res.stdout.trim().length > 0) {
+      return candidate
+    }
+  }
+  return null
+}
+
+/** Invoke a subcommand in `worker/shotbook_worker.py` and parse its JSON response. */
+export function runPythonWorker<T extends Record<string, unknown>>(
+  subcommand: string,
+  args: string[],
+  cwd?: string,
+): T {
+  const py = findPythonCommand()
+  if (!py) {
+    throw new CliError(
+      'NO_PYTHON',
+      "Python 3.10+ isn't installed or isn't on PATH.",
+      'Install Python 3.10+ and re-run `shotbook doctor`.',
+    )
+  }
+  const workerScript = repoAssetPath('worker', 'shotbook_worker.py')
+  if (!workerScript) {
+    throw new CliError(
+      'NO_WORKER',
+      "Couldn't find worker/shotbook_worker.py.",
+      'Run the CLI from the Shotbook repo or reinstall Shotbook.',
+    )
+  }
+
+  const res = runCommand(py.cmd, [...py.prefixArgs, workerScript, subcommand, ...args], cwd)
+  const lines = res.stdout
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('{'))
+  const lastJson = lines.at(-1)
+  if (lastJson) {
+    const parsed = JSON.parse(lastJson) as
+      | { ok: true; data: T }
+      | { ok: false; error: { code: string; message: string; hint?: string } }
+    if (parsed.ok) return parsed.data
+    throw new CliError(parsed.error.code, parsed.error.message, parsed.error.hint)
+  }
+
+  throw new CliError(
+    'WORKER_FAILED',
+    `Worker command \`${subcommand}\` failed (exit ${res.status}).`,
+    res.stderr.trim() || 'Run `shotbook doctor` to check worker dependencies.',
+  )
+}
+
+export function aspectToDimensions(ratio: ProjectConfig['aspectRatio']): {
+  width: number
+  height: number
+} {
+  if (ratio === '9:16') return { width: 1080, height: 1920 }
+  if (ratio === '1:1') return { width: 1080, height: 1080 }
+  return { width: 1920, height: 1080 }
+}

@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+import { existsSync, realpathSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { SHOTBOOK_VERSION } from '@shotbook/shared'
+import { doctorCommand } from './commands/doctor.ts'
+import { initCommand } from './commands/init.ts'
+import { stockCommand, tightenCommand, transcribeCommand, ttsCommand } from './commands/media.ts'
+import {
+  buildCommand,
+  checkCommand,
+  renderCommand,
+  storyboardCommand,
+} from './commands/pipeline.ts'
+import { skillCommand } from './commands/skill.ts'
+import { CliError, c, printError, printSuccess } from './output.ts'
+
+const HELP = `${c.bold('shotbook')} — edit videos in code from voiceover to verified MP4
+
+${c.bold('Usage')}
+  shotbook <command> [options]
+
+${c.bold('Setup & project')}
+  doctor                   Check FFmpeg, HyperFrames, Python, Whisper, and Edge TTS
+  init [starter] [dir]     Create a project (saas-demo, short-reel, explainer)
+  skill [--off]            Install or remove the Shotbook skill for coding agents
+
+${c.bold('Voice & media')}
+  tts [script.txt]         Optional voiceover via free Edge TTS or pluggable BYOK provider
+  transcribe [audio]       Generate word-level timestamps (audio/words.json)
+  tighten [audio]          Trim long pauses, normalize loudness, remap word timings
+  stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
+
+${c.bold('Build, storyboard & render')}
+  build                    Match shots.json against words and compile HyperFrames scenes
+  storyboard               Render one still per scene + storyboard/index.html review sheet
+  render                   Render final MP4 via HyperFrames + FFmpeg
+  check [file]             Audit loudness (-14 LUFS), true peak, and SFX spacing
+
+${c.bold('Global options')}
+  --project <dir>          Project folder (default: nearest shotbook.json or cwd)
+  --json                   Emit one parseable JSON object on stdout
+  --verbose                Show stack traces on error
+  --version                Print version
+  --help                   Show this help`
+
+export function main(argv = process.argv.slice(2)): void {
+  const json = argv.includes('--json')
+  const verbose = argv.includes('--verbose')
+
+  try {
+    const parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      strict: false,
+      options: {
+        help: { type: 'boolean', short: 'h', default: false },
+        version: { type: 'boolean', short: 'v', default: false },
+        json: { type: 'boolean', default: false },
+        verbose: { type: 'boolean', default: false },
+        quiet: { type: 'boolean', default: false },
+        off: { type: 'boolean', default: false },
+        project: { type: 'string', short: 'p' },
+        out: { type: 'string', short: 'o' },
+        provider: { type: 'string', default: 'edge' },
+        voice: { type: 'string' },
+        rate: { type: 'string' },
+        model: { type: 'string' },
+        language: { type: 'string' },
+        orientation: { type: 'string', default: 'landscape' },
+        transcript: { type: 'string' },
+      },
+    })
+
+    const [cmd, ...rest] = parsed.positionals
+    if (parsed.values.version) {
+      if (json) {
+        printSuccess({ version: SHOTBOOK_VERSION }, true)
+        return
+      }
+      console.log(`shotbook ${SHOTBOOK_VERSION}`)
+      return
+    }
+    if (!cmd || parsed.values.help) {
+      console.log(HELP)
+      return
+    }
+
+    const projectDir = typeof parsed.values.project === 'string' ? parsed.values.project : undefined
+    const outPath = typeof parsed.values.out === 'string' ? parsed.values.out : undefined
+
+    switch (cmd) {
+      case 'doctor':
+        doctorCommand(json)
+        break
+      case 'init':
+        initCommand({ starter: rest[0], dir: rest[1], json })
+        break
+      case 'tts':
+        ttsCommand({
+          scriptPath: rest[0],
+          outPath,
+          provider: String(parsed.values.provider ?? 'edge'),
+          voice: typeof parsed.values.voice === 'string' ? parsed.values.voice : undefined,
+          rate: typeof parsed.values.rate === 'string' ? parsed.values.rate : undefined,
+          projectDir,
+          json,
+        })
+        break
+      case 'transcribe':
+        transcribeCommand({
+          audioPath: rest[0],
+          outPath,
+          model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
+          language: typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
+          projectDir,
+          json,
+        })
+        break
+      case 'tighten':
+        tightenCommand({
+          audioPath: rest[0],
+          transcriptPath:
+            typeof parsed.values.transcript === 'string' ? parsed.values.transcript : undefined,
+          projectDir,
+          json,
+        })
+        break
+      case 'stock': {
+        const query = rest.join(' ').trim()
+        if (!query) {
+          throw new CliError(
+            'MISSING_QUERY',
+            'Missing stock query.',
+            'Usage: shotbook stock "laptop dark desk"',
+          )
+        }
+        stockCommand({
+          query,
+          outDir: outPath,
+          orientation: String(parsed.values.orientation ?? 'landscape'),
+          projectDir,
+          json,
+        })
+        break
+      }
+      case 'build':
+        buildCommand({ projectDir, json })
+        break
+      case 'storyboard':
+        storyboardCommand({ projectDir, json })
+        break
+      case 'render':
+        renderCommand({ outPath, projectDir, json })
+        break
+      case 'check':
+        checkCommand({ targetPath: rest[0], projectDir, json })
+        break
+      case 'skill':
+        skillCommand({
+          off: Boolean(parsed.values.off),
+          quiet: Boolean(parsed.values.quiet),
+          json,
+        })
+        break
+      default:
+        throw new CliError(
+          'UNKNOWN_COMMAND',
+          `Unknown command "${cmd}".`,
+          'Run `shotbook --help` to see available commands.',
+        )
+    }
+  } catch (err) {
+    printError(err, json, verbose)
+    process.exitCode = 1
+  }
+}
+
+function isExecutedDirectly(): boolean {
+  const argv1 = process.argv[1]
+  if (!argv1 || !existsSync(argv1)) return false
+  try {
+    return realpathSync(resolve(argv1)) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isExecutedDirectly()) {
+  main()
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Clean Dark SaaS",
+  "colors": {
+    "background": "#0E1117",
+    "surface": "#161B24",
+    "border": "rgba(255, 255, 255, 0.14)",
+    "text": "#F9FAFB",
+    "muted": "#9CA3AF",
+    "accent": "#10B981",
+    "secondaryAccent": "#F59E0B",
+    "positive": "#10B981",
+    "danger": "#EF4444"
+  },
+  "fonts": {
+    "display": "Inter, system-ui, sans-serif",
+    "body": "Inter, system-ui, sans-serif",
+    "mono": "JetBrains Mono, ui-monospace, monospace"
+  },
+  "captions": {
+    "enabled": true,
+    "fontSizePx": 54,
+    "maxBottomY": 780
+  },
+  "audio": {
+    "targetLufs": -14,
+    "maxTruePeakDbtp": -1,
+    "minSfxGapSec": 0.35,
+    "musicVolume": 0.12
+  },
+  "pace": {
+    "maxHoldSec": 3.0
+  }
+}

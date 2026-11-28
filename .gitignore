@@ -1,0 +1,28 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+*.bun-build
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local scratch renders and media
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+renders/
+storyboard/

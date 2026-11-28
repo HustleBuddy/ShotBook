@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "short-reel",
+  "aspectRatio": "9:16",
+  "fps": 30,
+  "music": {
+    "enabled": false
+  },
+  "tts": {
+    "provider": "edge",
+    "voice": "en-US-AndrewNeural"
+  }
+}

@@ -1,0 +1,99 @@
+# Decisions
+
+This doc records choices that are hard to undo or that contributors will ask "why?" about. To change a decision, add a new entry that supersedes the old one — don't rewrite history.
+
+### Entry template
+
+```md
+### D-000: Title
+- **Status:** Proposed | Decided | Replaced by D-xxx
+- **Date:** YYYY-MM-DD
+- **Decision:** One sentence.
+- **Why:** One to three sentences.
+- **Trade-off:** What we give up.
+```
+
+---
+
+## Decided
+
+### D-001: MIT License, 100% original code from scratch
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook is authored completely from scratch under the MIT License (`LICENSE`, Copyright `Sagar`), invoking external user-installed tools (`HyperFrames`, `FFmpeg`, `faster-whisper`, optional `edge-tts`) strictly as separate subprocess boundaries listed in `NOTICE`.
+- **Why:** Building every schema, scene template, word aligner, and audio analyzer cleanly from scratch eliminates third-party code entanglement and copyright ambiguity while keeping the ecosystem friendly for solo creators, agencies, and contributors. Monetization relies on hosted cloud rendering, bundled AI credits, team collaboration, and pro packs rather than restrictive licensing.
+- **Trade-off:** We write and maintain our own audio analysis, procedural SFX synthesis, and scene templates rather than wrapping existing video-editing kits.
+
+### D-002: TypeScript + Bun CLI orchestrating a thin media worker
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Build the Shotbook CLI, scene schemas, compiler, and WAV PCM audio verifier in TypeScript (running on Bun and compiled via `bun build --compile`), delegating local Whisper transcription, FFmpeg tightening, optional TTS, and stock API calls to clean JSON/stdio adapters in `worker/`.
+- **Why:** HTML/CSS/GSAP composition generation, WAV PCM math, and standalone binary distribution shine in TypeScript + Bun, while `faster-whisper` and `edge-tts` run cleanly in a thin Python adapter. Keeping a strict JSON boundary lets us replace or run adapters remotely in the cloud later without rewriting the compiler.
+- **Trade-off:** Full local transcription/Edge TTS features require Python 3.10+ and FFmpeg on the user's machine (mitigated by `shotbook doctor` and future cloud mode).
+
+### D-003: Render through HyperFrames (Apache 2.0)
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook compiles its own declarative scenes (`shots.json`) into clean HTML/CSS/GSAP compositions rendered by HyperFrames rather than writing a custom Chromium frame capturer in Phase 1 or binding to proprietary-licensed React renderers.
+- **Why:** HyperFrames is Apache 2.0 with zero seat or commercial render fees, and AI coding agents naturally write clean HTML/CSS/SVG layouts.
+- **Trade-off:** Users need Node/Chromium available for local HyperFrames renders, and complex 3D WebGL shaders require care during headless capture.
+
+### D-004: Anchor scenes on exact spoken words
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Every scene requires an `at` phrase matched sequentially against `words_tight.json` (or `words.json`), and on-screen copy uses the creator's exact script words rather than AI paraphrases.
+- **Why:** Hardcoding timestamps breaks whenever a pause is tightened or a sentence is re-recorded; anchoring on spoken words keeps visuals and cuts locked to speech automatically while preserving the creator's authentic voice.
+- **Trade-off:** Changing a spoken line requires updating its `at` anchor in `shots.json`, and compilation fails fast if the exact phrase isn't found.
+
+### D-005: Storyboard stills before full render
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook treats `shotbook storyboard` (one PNG still per scene plus `storyboard/index.html`) as a first-class gate before `shotbook render`.
+- **Why:** Layout bugs, cropped screenshots, overflowing text, and mismatched b-roll are cheap to catch in 15 stills and expensive to re-render across multi-minute MP4s.
+- **Trade-off:** Adds one review step in the default workflow (can be skipped explicitly via flags in automated pipelines).
+
+### D-006: Built-in PCM peak alignment and FFmpeg loudness verification
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook builds its own lightweight WAV PCM envelope/peak analyzer (written from scratch in `engine/`) and pairs it with FFmpeg `ebur128` filtering so transition SFX (`whoosh`, `riser`, `swell`) align by energy peak, SFX gaps stay `>= 0.35 s`, and `shotbook check` enforces `-14 LUFS` / `<= -1 dBTP` targets.
+- **Why:** Coding agents cannot listen to rendered audio on their own, and relying on external Python ML critique packages adds heavy PyTorch downloads and third-party coupling. Pure WAV PCM peak math plus FFmpeg `ebur128` is zero-dependency, fast, deterministic, and 100% owned by Shotbook.
+- **Trade-off:** Does not run neural audio-captioning models in Phase 1; focuses on deterministic loudness, peak clipping, SFX spacing, and speech-to-music headroom checks.
+
+### D-007: One agent skill (`skills/shotbook/SKILL.md`), installed by the CLI
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Maintain a single authoritative `skills/shotbook/SKILL.md` in the repo, installed into installed coding agents (Claude Code, Codex, Antigravity, Cursor) via `shotbook skill`.
+- **Why:** Maintaining duplicate skill copies across `.agents/skills/` and `.claude/skills/` causes drift; a single source installed by the CLI stays synced to the CLI version.
+- **Trade-off:** Users who don't use the installer yet must reference `skills/shotbook/SKILL.md` directly or run `npx skills add vrusag/shotbook`.
+
+### D-008: Strict `--json` CLI contract for agents
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Every `shotbook` command accepts `--json`, emitting exactly one JSON object (`{ "ok": true, ... }` or `{ "ok": false, "error": { "code", "message", "hint" } }`) with zero decorative output on stdout.
+- **Why:** Reliable agent automation requires parseable structured responses and actionable error hints without scraping ANSI colors or progress spinners.
+- **Trade-off:** Interactive prompts must fail clearly or respect non-interactive defaults when `--json` is passed.
+
+### D-009: Keep user brands, keys, and videos out of the Shotbook repo
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook source lives separately from creator workspaces; `brand/`, personal `assets/`, `.env`, `sfx/`, and `videos/` never enter the Shotbook repository except synthetic minimal fixtures in `starters/`.
+- **Why:** Mixing personal client/company brands into the engine repo leaks private assets and breaks open-source clean installs.
+- **Trade-off:** Local testing relies on synthetic `starters/` fixtures rather than real creator footage.
+
+### D-010: Voice-first workflow with free Edge TTS default and pluggable TTS providers
+- **Status:** Decided
+- **Date:** 2026-11-28
+- **Decision:** Shotbook always asks for the creator's own voiceover recording (`audio/voice.*`) or script first; when synthetic narration is requested, `shotbook tts` defaults to free zero-key **Edge TTS** and supports optional BYOK external providers through a generic `TtsProvider` interface.
+- **Why:** Creators shouldn't need a paid TTS account just to test or edit a video, and Shotbook must stay vendor-neutral rather than baking in any single paid speech API.
+- **Trade-off:** Edge TTS requires an internet connection and optional `edge-tts` package; higher-tier voice cloning or regional studio voices require user-configured BYOK providers (or future Shotbook Cloud credits).
+
+---
+
+## Open questions
+
+| Question | Options | Decides |
+| --- | --- | --- |
+| Primary shot input format | Declarative `shots.json` + optional TypeScript builder `shots.ts` | Phase 1 compiler parser |
+| Python worker bootstrap | User-installed Python/`uv` vs auto-managed venv in `~/.shotbook` | Phase 1 install friction |
+| First paid wedge | Pro Scene Packs + Done-for-You vs Cloud Render API | Day 61-90 monetization |
+| Primary launch starter | `saas-demo` vs `short-reel` | Launch marketing & `starters/` |
