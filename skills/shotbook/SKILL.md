@@ -9,18 +9,32 @@ Shotbook turns a creator's voiceover (or script) and raw assets into a storyboar
 
 ## Before you start
 
-1. Check the CLI and system tools:
+1. **Never assume the user knows Shotbook commands.** Translate plain-English requests (*"make me a 30s demo video"*, *"I'm new here"*) into the CLI steps below.
+2. Check the CLI and system tools first:
    ```bash
    shotbook doctor --json
    ```
    If `ffmpeg`, `hyperframes`, `faster-whisper`, or optional `edge-tts` are missing, tell the user the exact install fix from `error.hint` / `missing[]` — don't guess or fail silently.
-2. Add `--json` to commands when scripting so output is one parseable JSON object (`{ "ok": true, ... }` or `{ "ok": false, "error": { "code", "message", "hint" } }`).
-3. Read the project's brand files before choosing colors, fonts, pace, or visuals:
-   - `brand/design.json` & `brand/design.md` (if absent, ask whether to create one or proceed with neutral defaults)
-   - `brand/about_me/` (if present, for audience and tone)
-   - `assets/README.md` (if present, before picking or generating product images)
+3. Add `--json` to commands when scripting so output is one parseable JSON object (`{ "ok": true, ... }` or `{ "ok": false, "error": { "code", "message", "hint" } }`).
 
-## Core workflow (one obvious path)
+## New user & brand onboarding
+
+If there is no project folder yet, or `brand/design.json` / `brand/design.md` is missing:
+
+1. **Pick a starter & initialize:** Ask what kind of video they're making and run `shotbook init <starter> <dir> --json`:
+   - `saas-demo` — 16:9 software/product demo
+   - `short-reel` — 9:16 vertical short / reel
+   - `explainer` — narrative / educational walkthrough
+2. **Onboard or create their brand (`brand/design.json` + `brand/design.md`):**
+   Offer three fast paths:
+   - **Use existing brand:** Read any existing `brand/design.json`, `brand/about_me/`, CSS/design tokens, or style notes they provide and map them into `brand/design.json` (`name`, `colors` [`background`, `surface`, `border`, `text`, `muted`, `accent`, `secondaryAccent`, `positive`, `danger`], `fonts` [`display`, `body`, `mono`], `captions`, `audio`, `pace`) and `brand/design.md`.
+   - **Create a new brand:** Ask 3–4 short questions in one turn (1. Brand/product name & tone, 2. Dark or light background + primary accent color, 3. Font style or clean default, 4. Aspect ratio `16:9` / `9:16` / `1:1`) and generate `brand/design.json` + `brand/design.md`.
+   - **Use starter defaults:** Keep the starter's neutral `brand/design.json` and move straight to the video.
+3. If `assets/README.md` is present, read it before picking or generating product visuals.
+
+## Core workflow (automatic up to storyboard review)
+
+Once the project and brand are ready, run steps 1–5 automatically and pause at step 5 for visual approval before rendering the final MP4:
 
 1. **Initialize project** (if new): `shotbook init [starter] <dir>`
 2. **Get the voiceover (creator voice first)**:
