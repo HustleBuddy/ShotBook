@@ -221,6 +221,7 @@ export interface ResolvedScene {
 export interface PlannedSfxEvent {
   name: string
   filePath?: string
+  durationSec?: number
   triggerSec: number
   startAtSec: number
   peakOffsetSec: number

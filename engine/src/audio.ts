@@ -194,7 +194,7 @@ export function planSfxEvents(
     const startAtSec = round3(Math.max(0, triggerSec - shiftSec))
     const event: PlannedSfxEvent = {
       name: cue.name,
-      ...(entry ? { filePath: entry.file } : {}),
+      ...(entry ? { filePath: entry.file, durationSec: entry.durationSec } : {}),
       triggerSec,
       startAtSec,
       peakOffsetSec: entry?.peakOffsetSec ?? 0,

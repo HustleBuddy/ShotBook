@@ -274,6 +274,46 @@ export function resolveVoicePath(projectDir: string, explicit?: string): string 
   return candidates.find((p) => existsSync(p))
 }
 
+export function resolveMusicPath(projectDir: string, explicit?: string): string | undefined {
+  const candidates = explicit
+    ? [resolve(projectDir, explicit)]
+    : [join(projectDir, 'audio', 'music.wav'), join(projectDir, 'audio', 'music.mp3')]
+  return candidates.find((p) => existsSync(p))
+}
+
+export function probeAudioInfo(filePath: string): { durationSec?: number; channels?: number } {
+  const res = runCommand('ffprobe', [
+    '-v',
+    'error',
+    '-show_entries',
+    'format=duration:stream=channels',
+    '-of',
+    'json',
+    filePath,
+  ])
+  if (res.status !== 0) return {}
+  try {
+    const parsed = JSON.parse(res.stdout) as {
+      format?: { duration?: string }
+      streams?: Array<{ channels?: number }>
+    }
+    const rawDur = parsed.format?.duration ? Number.parseFloat(parsed.format.duration) : Number.NaN
+    const rawCh = parsed.streams?.find((s) => typeof s.channels === 'number')?.channels
+    return {
+      ...(Number.isFinite(rawDur) && rawDur > 0
+        ? { durationSec: Math.round(rawDur * 1000) / 1000 }
+        : {}),
+      ...(typeof rawCh === 'number' && rawCh > 0 ? { channels: rawCh } : {}),
+    }
+  } catch {
+    return {}
+  }
+}
+
+export function probeMediaDurationSec(filePath: string): number | undefined {
+  return probeAudioInfo(filePath).durationSec
+}
+
 /** Load SFX manifest entries or compute PCM peak/onset metadata directly from `sfx/*.wav`. */
 export function loadSfxManifest(projectDir: string): Map<string, SfxManifestEntry> {
   const out = new Map<string, SfxManifestEntry>()

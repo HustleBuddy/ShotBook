@@ -44,6 +44,24 @@ flowchart LR
 
 ## Quick start
 
+### Easiest way: ask an AI coding agent
+
+Open Claude Code, Codex, Cursor, Gemini CLI, OpenCode, or Antigravity and paste a plain-English prompt—Shotbook's built-in [agent skill](skills/shotbook/SKILL.md) handles setup, timing, and checks for you.
+
+**Set up Shotbook and your brand:**
+
+```text
+Set up Shotbook (https://github.com/vrusag/shotbook) on my computer and set up my brand from https://example.com
+```
+
+**Make a video:**
+
+```text
+Make a 60-second video for Example Brand about our product launch.
+```
+
+*(You can also mention your YouTube/Instagram `@handle`, voice recording, or screenshots folder.)*
+
 ### Prerequisites
 
 | Dependency | Requirement | Used for |

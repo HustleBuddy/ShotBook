@@ -81,7 +81,7 @@ Creator has voiceover?
 3. Aligns SFX timing using Shotbook's built-in WAV PCM analyzer:
    - Measures peak energy offset for transition SFX (`whoosh`, `riser`, `swell`) or stores peak metadata in `sfx/manifest.json` so peaks land cleanly on the beat.
    - Enforces minimum `>= 0.35 s` spacing so SFX never overlap into mud.
-4. Writes HyperFrames scene files (`project/scene-*.html`), `project/index.html`, and audio mix definitions.
+4. Writes HyperFrames scene files (`project/compositions/scene-*.html`), `project/index.html`, staged `project/media/` assets, and audio clips (`<audio>`).
 
 ### 4. Storyboard first (`shotbook storyboard`)
 

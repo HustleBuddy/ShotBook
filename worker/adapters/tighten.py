@@ -198,11 +198,11 @@ def tighten_audio(
     concat_inputs = "".join(f"[a{idx}]" for idx in range(len(keeps)))
     filter_complex = (
         ";".join(filter_parts)
-        + f";{concat_inputs}concat=n={len(keeps)}:v=0:a=1,loudnorm=I=-14:TP=-1:LRA=11[out]"
+        + f";{concat_inputs}concat=n={len(keeps)}:v=0:a=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11[out]"
     )
 
     base_cmd = ["ffmpeg", "-y", "-i", str(audio_path)]
-    tail_args = ["-map", "[out]", "-ar", "48000", "-ac", "1", str(out_audio)]
+    tail_args = ["-map", "[out]", "-ar", "48000", "-ac", "2", str(out_audio)]
 
     if len(filter_complex) < 16000:
         render = subprocess.run(

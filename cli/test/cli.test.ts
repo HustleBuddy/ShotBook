@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { skillCommand } from '../src/commands/skill.ts'
-import { loadBrandDesign } from '../src/project.ts'
+import { loadBrandDesign, resolveHyperframesCommand } from '../src/project.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..')
 const CLI_ENTRY = join(REPO_ROOT, 'cli', 'src', 'main.ts')
@@ -172,4 +172,103 @@ describe('shotbook CLI', () => {
       rmSync(tmp, { recursive: true, force: true })
     }
   })
+
+  test('init -> build -> storyboard -> render -> check works end-to-end with HyperFrames', () => {
+    const hf = resolveHyperframesCommand()
+    if (!hf) return
+
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-e2e-'))
+    const proj = join(tmp, 'launch-demo')
+    try {
+      const initRes = runCli(['init', 'saas-demo', proj, '--json'])
+      expect(initRes.status).toBe(0)
+
+      const voiceWav = join(proj, 'audio', 'voice.wav')
+      const ffVoice = spawnSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=220:duration=8.5',
+          '-af',
+          'loudnorm=I=-14:TP=-2:LRA=7',
+          voiceWav,
+        ],
+        { windowsHide: true },
+      )
+      expect(ffVoice.status).toBe(0)
+
+      const buildRes = runCli(['build', '--project', proj, '--json'])
+      expect(buildRes.status).toBe(0)
+
+      const hfCheck = spawnSync(hf.cmd, [...hf.prefixArgs, 'check', '.', '--no-cache'], {
+        cwd: join(proj, 'project'),
+        encoding: 'utf8',
+        windowsHide: true,
+      })
+      if (hfCheck.status !== 0) {
+        throw new Error(`hyperframes check failed:\n${hfCheck.stdout}\n${hfCheck.stderr}`)
+      }
+
+      const sbRes = runCli(['storyboard', '--project', proj, '--json'])
+      expect(sbRes.status).toBe(0)
+      const sb = JSON.parse(sbRes.stdout) as {
+        ok: boolean
+        data: { renderedStills: number; storyboardHtml: string; contactSheet?: string }
+      }
+      expect(sb.ok).toBe(true)
+      expect(sb.data.renderedStills).toBe(3)
+      expect(existsSync(join(proj, 'storyboard', 'scene-01.png'))).toBe(true)
+      expect(existsSync(join(proj, 'storyboard', 'scene-02.png'))).toBe(true)
+      expect(existsSync(join(proj, 'storyboard', 'scene-03.png'))).toBe(true)
+      expect(readFileSync(sb.data.storyboardHtml, 'utf8')).toContain('src="scene-01.png"')
+
+      const renderRes = runCli(['render', '--project', proj, '--json'])
+      expect(renderRes.status).toBe(0)
+      const rendered = JSON.parse(renderRes.stdout) as { ok: boolean; data: { outMp4: string } }
+      expect(rendered.ok).toBe(true)
+      expect(existsSync(rendered.data.outMp4)).toBe(true)
+
+      const probe = spawnSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-show_entries',
+          'stream=codec_type,width,height',
+          '-of',
+          'json',
+          rendered.data.outMp4,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      )
+      expect(probe.status).toBe(0)
+      const streams = (
+        JSON.parse(probe.stdout) as {
+          streams: Array<{ codec_type: string; width?: number; height?: number }>
+        }
+      ).streams
+      const videoStream = streams.find((s) => s.codec_type === 'video')
+      const audioStream = streams.find((s) => s.codec_type === 'audio')
+      expect(videoStream?.width).toBe(1920)
+      expect(videoStream?.height).toBe(1080)
+      expect(audioStream).toBeDefined()
+
+      const checkRes = runCli(['check', '--project', proj, '--json'])
+      if (checkRes.status !== 0) {
+        throw new Error(`shotbook check failed:\n${checkRes.stdout}\n${checkRes.stderr}`)
+      }
+      const checked = JSON.parse(checkRes.stdout) as { ok: boolean; data: { passed: boolean } }
+      expect(checked.ok).toBe(true)
+      expect(checked.data.passed).toBe(true)
+    } finally {
+      try {
+        rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+      } catch {
+        // Windows may briefly retain a handle on Chromium/FFmpeg temp artifacts
+      }
+    }
+  }, 240_000)
 })

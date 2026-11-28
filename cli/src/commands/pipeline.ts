@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
   compileProject,
@@ -6,6 +14,7 @@ import {
   evaluateAudioMix,
   planSfxEvents,
   resolveScenes,
+  writeStoryboardHtml,
 } from '@shotbook/engine'
 import type { PlannedSfxEvent } from '@shotbook/shared'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
@@ -16,7 +25,10 @@ import {
   loadSfxManifest,
   loadShots,
   loadTranscript,
+  probeAudioInfo,
+  probeMediaDurationSec,
   resolveHyperframesCommand,
+  resolveMusicPath,
   resolveProjectDir,
   resolveVoicePath,
   runCommand,
@@ -27,6 +39,33 @@ function safeSlug(raw: string): string {
   return cleaned || 'video'
 }
 
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000
+}
+
+function parseTrailingJson<T>(raw: string): T | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('{')) {
+    try {
+      return JSON.parse(trimmed) as T
+    } catch {
+      // Fall through to scan for a trailing JSON block after status output
+    }
+  }
+  const matches = trimmed.matchAll(/(?:^|\r?\n)\{/g)
+  for (const m of matches) {
+    const idx = m.index === undefined ? -1 : m.index + (m[0].startsWith('{') ? 0 : m[0].length - 1)
+    if (idx < 0) continue
+    try {
+      return JSON.parse(trimmed.slice(idx)) as T
+    } catch {
+      // Try next opening brace at line start
+    }
+  }
+  return null
+}
+
 export function buildCommand(opts: { projectDir?: string; json: boolean }): void {
   const projectDir = resolveProjectDir(opts.projectDir)
   const cfg = loadProjectConfig(projectDir)
@@ -34,6 +73,31 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
   const shots = loadShots(projectDir)
   const { transcript, path: transcriptPath } = loadTranscript(projectDir, cfg.transcript)
   const voiceFile = resolveVoicePath(projectDir, cfg.voice)
+  const voiceInfo = voiceFile ? probeAudioInfo(voiceFile) : {}
+  const voiceDurationSec = voiceFile ? (voiceInfo.durationSec ?? transcript.durationSec) : undefined
+
+  let musicConfig:
+    | { src: string; volume: number; startSec: number; durationSec?: number }
+    | undefined
+  if (cfg.music?.enabled) {
+    const musicPath = resolveMusicPath(projectDir, cfg.music.src)
+    if (!musicPath) {
+      if (cfg.music.src) {
+        throw new CliError(
+          'NO_MUSIC',
+          `Configured music file not found: ${cfg.music.src}`,
+          'Check `music.src` in shotbook.json or place an audio file at audio/music.wav.',
+        )
+      }
+    } else {
+      musicConfig = {
+        src: musicPath,
+        volume: cfg.music.volume ?? brand.audio.musicVolume,
+        startSec: cfg.music.startSec ?? 0,
+        durationSec: probeMediaDurationSec(musicPath),
+      }
+    }
+  }
 
   const resolved = resolveScenes(shots.scenes, transcript)
   const sfxManifest = loadSfxManifest(projectDir)
@@ -50,6 +114,9 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     scenes: resolved,
     sfxEvents,
     voiceFile,
+    voiceDurationSec,
+    voiceChannels: voiceInfo.channels,
+    music: musicConfig,
   })
 
   const payload = {
@@ -91,34 +158,123 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
   }
 
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
-    scenes: Array<{ id: string; startSec: number; durationSec: number }>
+    title: string
+    width: number
+    height: number
+    totalDurationSec: number
+    scenes: Array<{
+      id: string
+      kind: string
+      at: string
+      startSec: number
+      endSec: number
+      durationSec: number
+      sfxEvent?: { name: string; align: string }
+    }>
   }
   const storyboardDir = join(projectDir, 'storyboard')
-  const storyboardHtml = join(storyboardDir, 'index.html')
+  mkdirSync(storyboardDir, { recursive: true })
 
   const hf = resolveHyperframesCommand()
   let renderedStills = 0
+  let contactSheet: string | undefined
 
-  if (hf) {
+  if (hf && manifest.scenes.length > 0) {
     const projectHtmlDir = join(projectDir, 'project')
-    for (const scene of manifest.scenes) {
-      const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
-      const midSec = (scene.startSec + scene.durationSec * 0.5).toFixed(2)
-      const cap = runCommand(
-        hf.cmd,
-        [...hf.prefixArgs, 'render', '.', '--frame', midSec, '-o', stillPath],
-        projectHtmlDir,
-      )
-      if (cap.status === 0 && existsSync(stillPath)) renderedStills++
+    const snapshotTmpDir = join(storyboardDir, '.hf-snapshots')
+    rmSync(snapshotTmpDir, { recursive: true, force: true })
+
+    // Remove previous scene stills so removed shots never linger in storyboard/
+    for (const entry of readdirSync(storyboardDir)) {
+      if (entry.toLowerCase().endsWith('.png')) {
+        rmSync(join(storyboardDir, entry), { force: true })
+      }
     }
-    if (manifest.scenes.length > 0 && renderedStills === 0) {
+
+    const usedTimes = new Set<string>()
+    const maxAtSec = Math.max(0, round3(manifest.totalDurationSec - 0.02))
+    const captureTimes = manifest.scenes.map((scene) => {
+      let t = round3(Math.min(maxAtSec, Math.max(0, scene.startSec + scene.durationSec * 0.5)))
+      while (usedTimes.has(t.toFixed(3))) {
+        t = round3(Math.min(maxAtSec, t + 0.002))
+        if (usedTimes.has(t.toFixed(3))) break
+      }
+      usedTimes.add(t.toFixed(3))
+      return String(t)
+    })
+
+    const cap = runCommand(
+      hf.cmd,
+      [
+        ...hf.prefixArgs,
+        'snapshot',
+        '.',
+        `--at=${captureTimes.join(',')}`,
+        '--no-end',
+        '-o',
+        snapshotTmpDir,
+        '--json',
+      ],
+      projectHtmlDir,
+    )
+
+    try {
+      const parsed = parseTrailingJson<{
+        ok?: boolean
+        frames?: Array<{ path?: string; time?: number }>
+        contactSheets?: string[]
+      }>(cap.stdout)
+
+      const framePaths =
+        parsed?.frames?.map((f) => f.path).filter((p): p is string => Boolean(p)) ??
+        (existsSync(snapshotTmpDir)
+          ? readdirSync(snapshotTmpDir)
+              .filter((f) => f.toLowerCase().endsWith('.png'))
+              .sort()
+              .map((f) => join(snapshotTmpDir, f))
+          : [])
+
+      manifest.scenes.forEach((scene, idx) => {
+        const srcFrame = framePaths[idx]
+        if (!srcFrame || !existsSync(srcFrame)) return
+        const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
+        renameSync(srcFrame, stillPath)
+        if (existsSync(stillPath)) renderedStills++
+      })
+
+      const sheetSrc = parsed?.contactSheets?.[0]
+      if (sheetSrc && existsSync(sheetSrc)) {
+        const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
+        copyFileSync(sheetSrc, sheetDst)
+        contactSheet = sheetDst
+      }
+    } finally {
+      try {
+        rmSync(snapshotTmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      } catch {
+        // Ignore transient Windows handle locks on temp snapshot folder
+      }
+    }
+
+    if (cap.status !== 0 || renderedStills === 0) {
       throw new CliError(
         'STORYBOARD_CAPTURE_FAILED',
-        'HyperFrames is installed, but rendering storyboard stills produced zero images.',
-        'Inspect `project/index.html` or run `hyperframes render --help` to check supported flags.',
+        'HyperFrames is installed, but capturing storyboard stills failed.',
+        cap.stderr.trim() ||
+          cap.stdout.trim() ||
+          'Inspect `project/index.html` or run `hyperframes check` inside `project/`.',
       )
     }
   }
+
+  const storyboardHtml = writeStoryboardHtml({
+    storyboardDir,
+    title: manifest.title,
+    width: manifest.width,
+    height: manifest.height,
+    totalDurationSec: manifest.totalDurationSec,
+    scenes: manifest.scenes,
+  })
 
   if (opts.json) {
     printSuccess(
@@ -126,6 +282,7 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
         storyboardDir,
         storyboardHtml,
         renderedStills,
+        ...(contactSheet ? { contactSheet } : {}),
         hyperframesAvailable: Boolean(hf),
       },
       true,
