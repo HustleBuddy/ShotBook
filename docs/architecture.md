@@ -15,7 +15,7 @@ This doc explains how Shotbook's parts fit together in Phase 1, from creator voi
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Shotbook CLI (`cli/`) — TypeScript on Bun                              │
 │  doctor · init · tts · transcribe · tighten · stock · build            │
-│  storyboard · render · check · skill · mcp                             │
+│  storyboard · render · check · skill · mcp (Phase 2)                   │
 └────────────┬───────────────────────────────────────┬───────────────────┘
              │ JSON over stdio                       │ TypeScript engine
              ▼                                       ▼

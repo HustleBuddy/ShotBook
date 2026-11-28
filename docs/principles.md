@@ -47,7 +47,7 @@ Wait time between dropping a voiceover and seeing real frames kills momentum.
 
 Rendering full video before checking layout wastes compute and patience.
 
-- `shotbook storyboard` renders one still per shot (`01_headline.png`, `02_screen.png`, ...) at exact beat midpoints or key frames.
+- `shotbook storyboard` renders one still per shot (`scene-01.png`, `scene-02.png`, ...) at exact beat midpoints or key frames.
 - Fix phrasing, crop bounds, font sizes, and highlight coordinates at the storyboard stage.
 - Only run full `shotbook render` after the storyboard looks right.
 

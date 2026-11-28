@@ -1,56 +1,262 @@
 # Shotbook
 
+**Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.**
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
+[![Bun](https://img.shields.io/badge/Runtime-Bun-black.svg)](https://bun.sh/)
 [![Copyright](https://img.shields.io/badge/%C2%A9-Sagar-111111.svg)](NOTICE)
 
-Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.
+Shotbook is an open-source, voice-first video creation CLI and compiler built from scratch for developers and AI coding agents. Bring your own voiceover recording (or generate one from a script with free **Edge TTS** or a custom BYOK HTTP provider), lock reusable brand tokens once, review one still frame per shot in a storyboard, and render an MP4 verified against `-14 LUFS` loudness and SFX peak spacing.
 
-Shotbook is an open-source CLI and agent-first video studio built from scratch. Start with your own voiceover recording (or generate one for free with Edge TTS or a pluggable TTS provider), lock your brand tokens once, review one still frame per shot in a storyboard, and render a verified MP4 with word-exact motion graphics and built-in loudness/peak audio checks.
+> Shotbook is pre-release (`v0.1.0`): the Phase 1 CLI, TypeScript scene/audio engine, Python worker adapters, three starter templates, and agent skill work locally today. Local web dashboard, MCP server, and cloud rendering are planned in [docs/roadmap.md](docs/roadmap.md).
 
-> Shotbook is in early development (`v0.1.0` architecture and foundation stage). Follow progress in [docs/roadmap.md](docs/roadmap.md).
+## Why Shotbook?
+
+| Traditional editing | Shotbook |
+| --- | --- |
+| Scrub timeline clips manually | Anchor every scene to exact spoken words (`at`) |
+| Re-time cuts whenever voiceover changes | Re-run `build` against `words_tight.json` |
+| Reconfigure brand colors and fonts per project | Reuse `brand/design.json` tokens across videos |
+| Render full video just to spot layout bugs | Review `storyboard/index.html` and `scene-*.png` stills first |
+| Eyeball loudness and sound-effect spacing | Verify `-14 LUFS`, true peak, and `>= 0.35 s` SFX gaps via `shotbook check` |
+| Click through a GUI for every change | Edit declarative `shots.json` in code or with an AI agent (`--json`) |
 
 ## How it works
 
-1. **Preflight once.** `shotbook doctor` checks Bun/Node, FFmpeg, HyperFrames, and Whisper/TTS tools, telling you exactly what is missing and how to fix it.
-2. **Initialize a project.** `shotbook init` sets up your brand tokens (`brand/design.json`) or lets you start cleanly with neutral defaults.
-3. **Bring your voice or script.** Drop in your own recorded voiceover (`audio/voice.mp3`), or run `shotbook tts` to synthesize one with free **Edge TTS** (or a pluggable BYOK provider).
-4. **Time every spoken word.** `shotbook transcribe` + `shotbook tighten` extract word-level timestamps and trim dead air cleanly.
-5. **Storyboard first.** `shotbook build` + `shotbook storyboard` render one still per shot so you approve pacing and layout before full video encoding.
-6. **Render & verify.** `shotbook render` compiles scenes to MP4 via HyperFrames + FFmpeg, then `shotbook check` audits output frames, `-14 LUFS` loudness, and SFX peak spacing.
+```mermaid
+flowchart LR
+    A["Voiceover or script.txt"] --> B["transcribe / tts"]
+    B --> C["tighten (optional)"]
+    C --> D["build (shots.json + design.json)"]
+    D --> E["storyboard (stills + index.html)"]
+    E -->|Adjust shots.json| D
+    E -->|Looks right| F["render (HyperFrames MP4)"]
+    F --> G["check (FFmpeg ebur128 + SFX gaps)"]
+```
 
-## Planned commands
+1. **Preflight once.** `shotbook doctor` checks Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, and `edge-tts`, showing copy-paste fixes for anything missing.
+2. **Initialize from a starter.** `shotbook init` scaffolds `shotbook.json`, `brand/design.json`, `shots.json`, and working folders (`audio/`, `assets/`, `sfx/`).
+3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
+4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`).
+5. **Storyboard before full render.** `shotbook build` aligns 19 built-in HTML/CSS scene kinds sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
+6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks.
+
+## Quick start
+
+### Prerequisites
+
+| Dependency | Requirement | Used for |
+| --- | --- | --- |
+| [Bun](https://bun.sh) | 1.4+ | Running the CLI from source, workspaces, and tests |
+| [Node.js](https://nodejs.org) | 22+ | Built CLI (`dist/shotbook.mjs`) and HyperFrames |
+| [FFmpeg](https://ffmpeg.org) | `ffmpeg` & `ffprobe` on `PATH` | Silence tightening (`tighten`) and loudness checks (`check`) |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | `npm i -g hyperframes` | Storyboard PNG capture and MP4 video rendering |
+| [Python](https://www.python.org) | 3.10+ | Media worker (`worker/`) |
+| `faster-whisper` & `edge-tts` | `pip install -r worker/requirements.txt` | Needed for local transcription (`transcribe`) and free Edge TTS (`tts`) |
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/vrusag/shotbook.git
+cd shotbook
+bun install
+```
+
+Optional Python worker packages (needed when running `transcribe` or `tts --provider edge`):
+
+```bash
+pip install -r worker/requirements.txt
+```
+
+### 2. Check your environment
+
+```bash
+bun run cli doctor
+```
+
+### 3. Create a starter project
+
+Create the project outside the Shotbook checkout (for example `../my-first-video`) so your repo tree stays clean:
+
+```bash
+bun run cli init saas-demo ../my-first-video
+```
+
+Available starters: `saas-demo` (`16:9`), `short-reel` (`9:16`), and `explainer` (`16:9`).
+
+### 4. Try the starter storyboard right away
+
+Every starter includes a sample `audio/words.json` and `shots.json`, so you can compile and preview the storyboard immediately before recording audio:
+
+```bash
+bun run cli build --project ../my-first-video
+bun run cli storyboard --project ../my-first-video
+```
+
+Open `../my-first-video/storyboard/index.html` (and the `scene-*.png` stills when HyperFrames is installed).
+
+### 5. Add your voiceover (or generate a draft from `script.txt`)
+
+Drop your own recording at `../my-first-video/audio/voice.mp3` (or `.wav`), **or** generate narration from `script.txt`:
+
+```bash
+bun run cli tts script.txt --project ../my-first-video
+```
+
+Transcribe word-level timings and optionally trim long pauses:
+
+```bash
+bun run cli transcribe audio/voice.mp3 --project ../my-first-video
+bun run cli tighten audio/voice.mp3 --project ../my-first-video
+```
+
+Fetch license-checked stock imagery (`Pexels -> Wikimedia Commons -> AI prompt handoff`) if your scenes need B-roll:
+
+```bash
+bun run cli stock "developer desk dark lighting" --project ../my-first-video
+```
+
+### 6. Build, review, render, and verify
+
+```bash
+bun run cli build --project ../my-first-video
+bun run cli storyboard --project ../my-first-video
+bun run cli render --project ../my-first-video
+bun run cli check --project ../my-first-video
+```
+
+## CLI commands
+
+Every command accepts `--project <dir>` and `--json` (printing one structured `{ "ok": true, "data": ... }` or `{ "ok": false, "error": { "code", "message", "hint" } }` object for coding agents).
 
 | Command | What it does |
 | --- | --- |
-| `shotbook doctor` | Verify FFmpeg, HyperFrames, Whisper, and optional TTS tools |
-| `shotbook init [starter]` | Create a video project from a starter (`saas-demo`, `short-reel`, `explainer`) |
-| `shotbook tts <script>` | Generate a voiceover via free Edge TTS or a configured TTS provider |
-| `shotbook transcribe <audio>` | Generate word-by-word timestamps (`words.json`) |
-| `shotbook tighten <audio>` | Remove long pauses/breaths and normalize voice loudness |
-| `shotbook stock <query>` | Fetch license-safe stock visuals (Pexels -> Wikimedia -> AI prompt handoff) |
-| `shotbook build` | Compile Shotbook scenes against word timings into HTML/GSAP compositions |
-| `shotbook storyboard` | Render one still per shot for fast human/agent review |
-| `shotbook render` | Render final MP4 via HyperFrames + FFmpeg |
-| `shotbook check` | Audit rendered frames and built-in audio checks (`LUFS`, `dBTP`, SFX peaks/gaps) |
-| `shotbook skill` | Install the Shotbook skill for Claude Code, Codex, Antigravity, and Cursor |
-| `shotbook mcp` | *(Phase 2)* Run a local MCP server for structured agent video editing |
+| `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, and `edge-tts` |
+| `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`) |
+| `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`) or BYOK HTTP (`--provider custom`) |
+| `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` |
+| `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
+| `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
+| `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, and compile `project/` |
+| `shotbook storyboard` | Render one `scene-*.png` still per scene and prepare `storyboard/index.html` |
+| `shotbook render` | Encode final MP4 via HyperFrames into `renders/<name>_v01.mp4` |
+| `shotbook check [file]` | Verify `-14 LUFS` integrated loudness, `<= -1 dBTP` true peak, and `>= 0.35 s` SFX gaps |
+| `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
+| `shotbook mcp` | *(Phase 2)* Local stdio MCP server for structured agent video editing |
 
-## Learn more
+## Example project structure
 
-- [docs/mission.md](docs/mission.md): why Shotbook exists, who it's for, and what stays free
-- [docs/principles.md](docs/principles.md): product principles (storyboard first, exact words, verified audio)
-- [docs/dx-principles.md](docs/dx-principles.md): developer and agent experience standards
-- [docs/tech-stack.md](docs/tech-stack.md): TypeScript + Bun CLI, original scene/audio engine, HyperFrames, Whisper, Edge TTS, FFmpeg
-- [docs/architecture.md](docs/architecture.md): how the CLI, engine, worker, and project folders fit together
-- [docs/roadmap.md](docs/roadmap.md): Phase 1 to Phase 4 gates and business model
-- [docs/decisions.md](docs/decisions.md): architectural decision log
-- [AGENTS.md](AGENTS.md): for AI coding agents and contributors working in this repo
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up and contribute
-- [SECURITY.md](SECURITY.md): report a security issue privately
-- [CHANGELOG.md](CHANGELOG.md): release history
+```text
+my-first-video/
+├── shotbook.json                # aspect ratio (16:9, 9:16, 1:1), fps, music & tts config
+├── script.txt                   # spoken script (used by shotbook tts)
+├── brand/
+│   ├── design.json              # colors, fonts, caption, audio & pace tokens
+│   └── design.md                # optional brand notes & dated rules
+├── audio/
+│   ├── voice.mp3                # creator voiceover (or Edge TTS draft)
+│   ├── words.json               # faster-whisper transcript
+│   ├── voice_tight.wav          # tightened & normalized voiceover
+│   └── words_tight.json         # remapped transcript used by build
+├── assets/                      # screenshots, recordings, and broll/stock_manifest.json
+├── sfx/                         # .wav sound effects + optional manifest.json
+├── shots.json                   # declarative beats anchored with exact `at` phrases
+├── project/                     # compiled HyperFrames HTML scenes & shotbook-build.json
+├── storyboard/
+│   ├── index.html               # sandboxed scene preview grid
+│   └── scene-*.png              # still frame per scene
+└── renders/
+    └── my-first-video_v01.mp4   # rendered video output
+```
+
+## Architecture
+
+Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, delegating Python-native speech/media tasks behind JSON stdio adapters:
+
+```text
+                 Creator / AI Agent
+                        |
+                        v
+                 Shotbook CLI (cli/)
+                  TypeScript on Bun
+                        |
+             +----------+----------+
+             |                     |
+             v                     v
+       Media Worker           Shotbook Engine
+        (worker/)               (engine/)
+    Python 3.10+ stdio      TypeScript modules
+    - faster-whisper        - sequential word aligner
+    - edge-tts / BYOK TTS   - 19 HTML/CSS scene builders
+    - ffmpeg tighten        - WAV PCM SFX peak alignment
+    - stock (Pexels/Wiki)   - ebur128 & SFX gap evaluator
+                                   |
+             +---------------------+---------------------+
+             |                                           |
+             v                                           v
+        HyperFrames                                    FFmpeg
+  storyboard stills & MP4                        ebur128 audio audit
+```
+
+| Package / Folder | Responsibility |
+| --- | --- |
+| `cli/` | Command parsing, environment diagnostics (`doctor`), project loading, JSON/human output |
+| `shared/` | Node-safe TypeScript schemas for scenes, `BrandDesign`, transcripts, and CLI errors |
+| `engine/` | Word-cue aligner, 19-kind HTML/CSS scene compiler, storyboard HTML generator, WAV PCM & `ebur128` verifier |
+| `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
+| `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
+| `skills/shotbook/` | Modular agent skill (`SKILL.md` + 5 workflow guides in `references/`) installed via `shotbook skill` |
+
+For detailed flows and design rationale, see [docs/architecture.md](docs/architecture.md).
+
+## Development
+
+```bash
+bun test              # TypeScript unit, alignment, audio PCM, and CLI tests
+bun run typecheck     # TypeScript check across shared/, engine/, and cli/
+bun run lint          # Biome lint and format check
+bun run build         # Build CLI bundle (cli/dist/shotbook.mjs)
+```
+
+For Python media worker tests:
+
+```bash
+pytest worker/
+```
+
+## Roadmap
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| Phase 1 | Local CLI, 19 scene kinds, word aligner, storyboard, HyperFrames render, `ebur128`/PCM audio check, agent skill | Implemented (`v0.1.0` pre-release) |
+| Phase 2 | Local `127.0.0.1` storyboard dashboard, `shotbook mcp`, multi-aspect export presets, procedural SFX pack generator (`shotbook sfx init`), additional BYOK TTS adapters | Planned |
+| Phase 3 | Cloud rendering API, managed AI credits, shareable storyboard review links | Planned |
+| Phase 4 | Webhooks, GitHub Actions, vertical scene packs, community plugins | Planned |
+
+See [docs/roadmap.md](docs/roadmap.md) for delivery gates and success metrics.
+
+## Documentation
+
+| Document | Description |
+| --- | --- |
+| [Docs Index](docs/README.md) | Overview of all Shotbook docs |
+| [Mission](docs/mission.md) | Why Shotbook exists, who it serves first, and what stays free |
+| [Principles](docs/principles.md) | Product rules: storyboard first, exact words, verified audio |
+| [DX Principles](docs/dx-principles.md) | Creator and contributor engineering standards |
+| [Tech Stack](docs/tech-stack.md) | Technology choices and external dependencies |
+| [Architecture](docs/architecture.md) | System boundaries and execution flows |
+| [Roadmap](docs/roadmap.md) | Phases 1–4, milestones, and business model |
+| [Decisions](docs/decisions.md) | Architecture decision log (`D-001`–`D-011`) |
+| [Writing Style](docs/writing-style.md) | CLI copy, error messages, and documentation tone |
+| [Agent Skill](skills/shotbook/SKILL.md) | Agent workflow skill installed by `shotbook skill` |
+| [AGENTS.md](AGENTS.md) | Repository guide for AI coding agents and contributors |
+| [Contributing](CONTRIBUTING.md) | Setup, clean-room authoring rules, and PR checklist |
+| [Security](SECURITY.md) | Private vulnerability reporting |
+| [Changelog](CHANGELOG.md) | Release history |
 
 ## License
 
 Copyright © 2026 [Sagar](https://github.com/vrusag).
 
-Shotbook is original software built from scratch and released under the [MIT License](LICENSE). See [NOTICE](NOTICE) for external tools invoked by the user's environment.
+Shotbook is original software built from scratch and released under the [MIT License](LICENSE). See [NOTICE](NOTICE) for external open-source tools invoked in the user's environment.
