@@ -59,6 +59,7 @@ shotbook init [starter]      # create a project
 shotbook tts [script]        # optional Edge TTS or BYOK voiceover
 shotbook transcribe [audio]  # word-level timings
 shotbook tighten [audio]     # trim pauses + normalize voice
+shotbook captions [words]    # export .srt and styled .ass subtitles
 shotbook stock "<query>"     # fetch Pexels / Wikimedia / AI prompt
 shotbook build               # compile scenes into HyperFrames
 shotbook storyboard          # one still per shot

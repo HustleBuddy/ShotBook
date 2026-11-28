@@ -50,9 +50,10 @@ Trim dead air safely without breaking `shots.json` (because scenes anchor to wor
 
 ```bash
 shotbook tighten --json
+shotbook captions --json
 ```
 
-This writes `audio/voice_tight.wav` and remaps words into `audio/words_tight.json`. After tightening:
+`shotbook tighten` writes `audio/voice_tight.wav` and remaps words into `audio/words_tight.json`, and `shotbook captions` exports `audio/captions.srt` and brand-styled `audio/captions.ass`. After tightening:
 
 - Check **speaking rate** (`totalWords / (totalDurationSec / 60)`):
   - Typical engaging YouTube tutorial / demo pace sits around **155–185 WPM**; short vertical reels often push **170–195 WPM**.

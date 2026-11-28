@@ -6,7 +6,13 @@ import { parseArgs } from 'node:util'
 import { SHOTBOOK_VERSION } from '@shotbook/shared'
 import { doctorCommand } from './commands/doctor.ts'
 import { initCommand } from './commands/init.ts'
-import { stockCommand, tightenCommand, transcribeCommand, ttsCommand } from './commands/media.ts'
+import {
+  captionsCommand,
+  stockCommand,
+  tightenCommand,
+  transcribeCommand,
+  ttsCommand,
+} from './commands/media.ts'
 import {
   buildCommand,
   checkCommand,
@@ -30,13 +36,14 @@ ${c.bold('Voice & media')}
   tts [script.txt]         Optional voiceover via free Edge TTS or pluggable BYOK provider
   transcribe [audio]       Generate word-level timestamps (audio/words.json)
   tighten [audio]          Trim long pauses, normalize loudness, remap word timings
+  captions [transcript]    Export .srt and styled .ass captions from word timestamps
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
 
 ${c.bold('Build, storyboard & render')}
   build                    Match shots.json against words and compile HyperFrames scenes
   storyboard               Render one still per scene + storyboard/index.html review sheet
   render                   Render final MP4 via HyperFrames + FFmpeg
-  check [file]             Audit loudness (-14 LUFS), true peak, and SFX spacing
+  check [file]             Audit loudness (-14 LUFS), true peak, SFX spacing, and frames
 
 ${c.bold('Global options')}
   --project <dir>          Project folder (default: nearest shotbook.json or cwd)
@@ -70,6 +77,9 @@ export function main(argv = process.argv.slice(2)): void {
         language: { type: 'string' },
         orientation: { type: 'string', default: 'landscape' },
         transcript: { type: 'string' },
+        format: { type: 'string', default: 'both' },
+        'max-words': { type: 'string' },
+        'save-frames': { type: 'boolean', default: false },
       },
     })
 
@@ -127,6 +137,30 @@ export function main(argv = process.argv.slice(2)): void {
           json,
         })
         break
+      case 'captions': {
+        const rawMaxWords = parsed.values['max-words']
+        let maxWords: number | undefined
+        if (typeof rawMaxWords === 'string' && rawMaxWords.trim().length > 0) {
+          const parsedMax = Number.parseInt(rawMaxWords, 10)
+          if (!Number.isFinite(parsedMax) || parsedMax < 1) {
+            throw new CliError(
+              'INVALID_FLAG',
+              `Invalid --max-words value "${rawMaxWords}".`,
+              'Pass a positive integer like `--max-words 5`.',
+            )
+          }
+          maxWords = parsedMax
+        }
+        captionsCommand({
+          transcriptPath: rest[0],
+          outPath,
+          format: String(parsed.values.format ?? 'both'),
+          maxWords,
+          projectDir,
+          json,
+        })
+        break
+      }
       case 'stock': {
         const query = rest.join(' ').trim()
         if (!query) {
@@ -155,7 +189,12 @@ export function main(argv = process.argv.slice(2)): void {
         renderCommand({ outPath, projectDir, json })
         break
       case 'check':
-        checkCommand({ targetPath: rest[0], projectDir, json })
+        checkCommand({
+          targetPath: rest[0],
+          saveFrames: Boolean(parsed.values['save-frames']),
+          projectDir,
+          json,
+        })
         break
       case 'skill':
         skillCommand({

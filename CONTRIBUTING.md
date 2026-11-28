@@ -16,7 +16,7 @@ This doc covers how to set up Shotbook, make a change, and get a PR merged. It's
 ## Set up
 
 ```bash
-git clone https://github.com/vrusag/shotbook.git
+git clone https://github.com/HustleBuddy/ShotBook.git
 cd shotbook
 bun install
 ```
@@ -96,7 +96,7 @@ If your change makes a choice that's hard to undo, add an entry to [docs/decisio
 
 ## Security issues
 
-Don't open a public issue. Report privately via [GitHub Security Advisories](https://github.com/vrusag/shotbook/security/advisories/new), as [SECURITY.md](SECURITY.md) explains.
+Don't open a public issue. Report privately via [GitHub Security Advisories](https://github.com/HustleBuddy/ShotBook/security/advisories/new), as [SECURITY.md](SECURITY.md) explains.
 
 ## Code of conduct
 
@@ -104,4 +104,4 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-Shotbook is under the [MIT License](LICENSE), copyright [Sagar](https://github.com/vrusag). By submitting a pull request, you agree that your contribution is licensed under the MIT License.
+Shotbook is under the [MIT License](LICENSE), copyright [Sagar](https://github.com/HustleBuddy). By submitting a pull request, you agree that your contribution is licensed under the MIT License.

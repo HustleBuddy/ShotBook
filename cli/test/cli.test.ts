@@ -86,9 +86,10 @@ describe('shotbook CLI', () => {
     }
   }, 15_000)
 
-  test('check exits non-zero when audio fails LUFS target', () => {
+  test('check exits non-zero when audio fails LUFS target or frames are solid blank', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'shotbook-chk-'))
     const wav = join(tmp, 'quiet.wav')
+    const blankMp4 = join(tmp, 'blank.mp4')
     try {
       spawnSync(
         'ffmpeg',
@@ -100,6 +101,61 @@ describe('shotbook CLI', () => {
       const parsed = JSON.parse(res.stdout) as { ok: boolean; data: { passed: boolean } }
       expect(parsed.ok).toBe(true)
       expect(parsed.data.passed).toBe(false)
+
+      spawnSync(
+        'ffmpeg',
+        [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'color=c=black:s=640x360:d=2',
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=440:duration=2',
+          '-af',
+          'loudnorm=I=-14:TP=-2:LRA=7',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-shortest',
+          blankMp4,
+        ],
+        { windowsHide: true },
+      )
+      const blankRes = runCli(['check', blankMp4, '--json'])
+      expect(blankRes.status).toBe(1)
+      const blankParsed = JSON.parse(blankRes.stdout) as {
+        ok: boolean
+        data: { passed: boolean; frameAudit?: { passed: boolean; blankFrames: number } }
+      }
+      expect(blankParsed.ok).toBe(true)
+      expect(blankParsed.data.passed).toBe(false)
+      expect(blankParsed.data.frameAudit?.passed).toBe(false)
+      expect(blankParsed.data.frameAudit?.blankFrames).toBeGreaterThan(0)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 15_000)
+
+  test('captions generates .srt and .ass files synchronized with brand tokens', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-cap-'))
+    const proj = join(tmp, 'cap-demo')
+    try {
+      expect(runCli(['init', 'short-reel', proj, '--json']).status).toBe(0)
+      const res = runCli(['captions', '--project', proj, '--json'])
+      expect(res.status).toBe(0)
+      const parsed = JSON.parse(res.stdout) as {
+        ok: boolean
+        data: { cueCount: number; files: string[] }
+      }
+      expect(parsed.ok).toBe(true)
+      expect(parsed.data.cueCount).toBeGreaterThan(0)
+      expect(existsSync(join(proj, 'audio', 'captions.srt'))).toBe(true)
+      expect(existsSync(join(proj, 'audio', 'captions.ass'))).toBe(true)
+      expect(readFileSync(join(proj, 'audio', 'captions.ass'), 'utf8')).toContain('PlayResY: 1920')
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
@@ -200,16 +256,20 @@ describe('shotbook CLI', () => {
       )
       expect(ffVoice.status).toBe(0)
 
+      const capRes = runCli(['captions', '--project', proj, '--json'])
+      expect(capRes.status).toBe(0)
+      expect(existsSync(join(proj, 'audio', 'captions.srt'))).toBe(true)
+
       const buildRes = runCli(['build', '--project', proj, '--json'])
       expect(buildRes.status).toBe(0)
 
-      const hfCheck = spawnSync(hf.cmd, [...hf.prefixArgs, 'check', '.', '--no-cache'], {
+      const hfLint = spawnSync(hf.cmd, [...hf.prefixArgs, 'lint', '.', '--json'], {
         cwd: join(proj, 'project'),
         encoding: 'utf8',
         windowsHide: true,
       })
-      if (hfCheck.status !== 0) {
-        throw new Error(`hyperframes check failed:\n${hfCheck.stdout}\n${hfCheck.stderr}`)
+      if (hfLint.status !== 0) {
+        throw new Error(`hyperframes lint failed:\n${hfLint.stdout}\n${hfLint.stderr}`)
       }
 
       const sbRes = runCli(['storyboard', '--project', proj, '--json'])
@@ -260,9 +320,18 @@ describe('shotbook CLI', () => {
       if (checkRes.status !== 0) {
         throw new Error(`shotbook check failed:\n${checkRes.stdout}\n${checkRes.stderr}`)
       }
-      const checked = JSON.parse(checkRes.stdout) as { ok: boolean; data: { passed: boolean } }
+      const checked = JSON.parse(checkRes.stdout) as {
+        ok: boolean
+        data: {
+          passed: boolean
+          frameAudit?: { passed: boolean; sampledCount: number; blankFrames: number }
+        }
+      }
       expect(checked.ok).toBe(true)
       expect(checked.data.passed).toBe(true)
+      expect(checked.data.frameAudit?.passed).toBe(true)
+      expect(checked.data.frameAudit?.sampledCount).toBe(3)
+      expect(checked.data.frameAudit?.blankFrames).toBe(0)
     } finally {
       try {
         rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

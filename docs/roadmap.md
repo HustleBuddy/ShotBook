@@ -11,7 +11,7 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 | Days | Focus | Work | Gate to move on |
 | --- | --- | --- | --- |
 | 1 to 30 | **Core CLI & Engine** | `doctor`, `init`, `tts` (Edge TTS + adapter interface), `transcribe`, `tighten`, `build`, `storyboard`, `render`, `check`, 3 starters, and a 60-second launch video edited with Shotbook. | **3 end-to-end videos rendered cleanly with zero manual edits** |
-| 31 to 60 | **Open-source launch** | Public GitHub repo (`vrusag/shotbook`), standalone CLI binaries, `skills.sh` listing, docs site, Hacker News / X / YouTube demo. | **50 creators or agents completing a storyboard + render** |
+| 31 to 60 | **Open-source launch** | Public GitHub repo (`HustleBuddy/ShotBook`), standalone CLI binaries, `skills.sh` listing, docs site, Hacker News / X / YouTube demo. | **50 creators or agents completing a storyboard + render** |
 | 61 to 90 | **First revenue** | Pro Scene Packs + Done-for-You pipelines, waitlists for Cloud Render & Managed AI Credits, first 10 paying users. | **10 paying users and weekly active renders** |
 
 ---

@@ -1,7 +1,16 @@
-import { existsSync, mkdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, extname, join, resolve } from 'node:path'
+import { buildCaptionGroups, formatAss, formatSrt } from '@shotbook/engine'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
-import { resolveProjectDir, resolveVoicePath, runPythonWorker } from '../project.ts'
+import {
+  aspectToDimensions,
+  loadBrandDesign,
+  loadProjectConfig,
+  loadTranscript,
+  resolveProjectDir,
+  resolveVoicePath,
+  runPythonWorker,
+} from '../project.ts'
 
 export function ttsCommand(opts: {
   scriptPath?: string
@@ -165,4 +174,96 @@ export function stockCommand(opts: {
     warn(`No safe stock match found for "${opts.query}"`)
     if (data.prompt) info(`\n  Suggested AI image prompt:\n  ${data.prompt}`)
   }
+}
+
+export function captionsCommand(opts: {
+  transcriptPath?: string
+  outPath?: string
+  format: string
+  maxWords?: number
+  projectDir?: string
+  json: boolean
+}): void {
+  const fmt = opts.format.toLowerCase()
+  if (fmt !== 'srt' && fmt !== 'ass' && fmt !== 'both') {
+    throw new CliError(
+      'INVALID_CAPTION_FORMAT',
+      `Unsupported caption format "${opts.format}".`,
+      'Use `--format srt`, `--format ass`, or `--format both`.',
+    )
+  }
+
+  const projectDir = resolveProjectDir(opts.projectDir)
+  const cfg = loadProjectConfig(projectDir)
+  const { brand } = loadBrandDesign(projectDir)
+  const { transcript, path: transcriptPath } = loadTranscript(projectDir, opts.transcriptPath)
+  const dims = aspectToDimensions(cfg.aspectRatio)
+  const defaultMaxWords = cfg.aspectRatio === '9:16' ? 4 : 6
+  const maxWordsPerCue = opts.maxWords ?? defaultMaxWords
+
+  const cues = buildCaptionGroups(transcript, { maxWordsPerCue })
+  if (cues.length === 0) {
+    throw new CliError(
+      'EMPTY_TRANSCRIPT',
+      `Transcript ${transcriptPath} contains zero timed words for captions.`,
+      'Run `shotbook transcribe` on a non-empty voiceover first.',
+    )
+  }
+
+  const outFiles: string[] = []
+  const writeSrt = fmt === 'srt' || fmt === 'both'
+  const writeAss = fmt === 'ass' || fmt === 'both'
+
+  const resolveOutputTarget = (ext: '.srt' | '.ass'): string => {
+    if (!opts.outPath) return join(projectDir, 'audio', `captions${ext}`)
+    const resolvedOut = resolve(projectDir, opts.outPath)
+    if (fmt !== 'both') {
+      return extname(resolvedOut) ? resolvedOut : join(resolvedOut, `captions${ext}`)
+    }
+    const givenExt = extname(resolvedOut).toLowerCase()
+    if (givenExt === '.srt' || givenExt === '.ass') {
+      return resolvedOut.slice(0, -givenExt.length) + ext
+    }
+    return join(resolvedOut, `captions${ext}`)
+  }
+
+  if (writeSrt) {
+    const srtPath = resolveOutputTarget('.srt')
+    mkdirSync(dirname(srtPath), { recursive: true })
+    writeFileSync(srtPath, formatSrt(transcript, { maxWordsPerCue }), 'utf8')
+    outFiles.push(srtPath)
+  }
+
+  if (writeAss) {
+    const assPath = resolveOutputTarget('.ass')
+    mkdirSync(dirname(assPath), { recursive: true })
+    writeFileSync(
+      assPath,
+      formatAss(transcript, {
+        width: dims.width,
+        height: dims.height,
+        brand,
+        title: cfg.name,
+        maxWordsPerCue,
+      }),
+      'utf8',
+    )
+    outFiles.push(assPath)
+  }
+
+  const payload = {
+    projectDir,
+    transcriptPath,
+    format: fmt,
+    cueCount: cues.length,
+    files: outFiles,
+  }
+
+  if (opts.json) {
+    printSuccess(payload, true)
+    return
+  }
+
+  ok(`Generated ${cues.length} caption cues -> ${outFiles.join(', ')}`)
+  info('\n  Next: shotbook build && shotbook storyboard')
 }

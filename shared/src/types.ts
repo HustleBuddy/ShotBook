@@ -270,5 +270,34 @@ export interface AudioCheckReport {
   targetLufs: number
   maxTruePeakDbtp: number
   sfxGapViolations: Array<{ firstIndex: number; secondIndex: number; gapSec: number }>
+  speechMusicHeadroomDb?: number | null
+  warnings: string[]
+}
+
+export interface CaptionCue {
+  index: number
+  startSec: number
+  endSec: number
+  text: string
+  words: TranscriptWord[]
+}
+
+export interface FrameAuditSample {
+  timestampSec: number
+  width: number
+  height: number
+  meanLuma: number
+  lumaStdDev: number
+  blank: boolean
+}
+
+export interface FrameAuditReport {
+  passed: boolean
+  width: number
+  height: number
+  durationSec: number
+  sampledCount: number
+  blankFrames: number
+  samples: FrameAuditSample[]
   warnings: string[]
 }

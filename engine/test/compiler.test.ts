@@ -78,13 +78,126 @@ describe('scene compiler', () => {
       expect(rootHtml).toContain('data-width="1920"')
       expect(rootHtml).toContain('data-height="1080"')
       expect(rootHtml).toContain('data-composition-src="./compositions/scene-01.html"')
+      expect(rootHtml).toContain('data-composition-src="./compositions/captions.html"')
       expect(rootHtml).toContain('<audio id="voiceover" src="./media/audio/voice.wav"')
       expect(rootHtml).toContain('window.__timelines["main"]')
+
+      expect(result.captionsFile).toBe('captions.html')
+      const capHtml = readFileSync(join(result.compositionsDir, 'captions.html'), 'utf8')
+      expect(capHtml).toContain('data-composition-id="captions"')
+      expect(capHtml).toContain('Ship fast with clean code')
+      expect(capHtml).toContain('window.__timelines["captions"]')
 
       const sbHtml = readFileSync(result.storyboardHtml, 'utf8')
       expect(sbHtml).toContain('Storyboard: Demo')
       expect(sbHtml).toContain('sandbox=')
       expect(sbHtml).toContain('src="../project/compositions/scene-01.html"')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('renders distinct data-viz/code/browser scenes and wires word cues + stopDownSec', () => {
+    const transcript: TranscriptDocument = {
+      durationSec: 10.0,
+      segments: [
+        {
+          startSec: 0,
+          endSec: 10.0,
+          text: 'Check latency gauge then inspect dashboard highlight button and ship clean code',
+          words: [
+            { word: 'Check', startSec: 0.1, endSec: 0.4 },
+            { word: 'latency', startSec: 0.5, endSec: 0.9 },
+            { word: 'gauge', startSec: 1.0, endSec: 1.5 },
+            { word: 'then', startSec: 2.0, endSec: 2.3 },
+            { word: 'inspect', startSec: 2.4, endSec: 2.9 },
+            { word: 'dashboard', startSec: 3.0, endSec: 3.6 },
+            { word: 'highlight', startSec: 3.7, endSec: 4.2 },
+            { word: 'button', startSec: 4.3, endSec: 4.8 },
+            { word: 'and', startSec: 6.0, endSec: 6.3 },
+            { word: 'ship', startSec: 6.4, endSec: 6.8 },
+            { word: 'clean', startSec: 6.9, endSec: 7.4 },
+            { word: 'code', startSec: 7.5, endSec: 8.2 },
+          ],
+        },
+      ],
+    }
+
+    const dir = mkdtempSync(join(tmpdir(), 'shotbook-kinds-'))
+    try {
+      mkdirSync(join(dir, 'assets'), { recursive: true })
+      mkdirSync(join(dir, 'audio'), { recursive: true })
+      writeFileSync(join(dir, 'assets', 'app.png'), 'png')
+      writeFileSync(join(dir, 'audio', 'music.wav'), 'RIFF')
+
+      const resolved = resolveScenes(
+        [
+          {
+            at: 'Check latency gauge',
+            kind: 'gauge',
+            label: 'Cache Hit',
+            value: 92,
+            min: 0,
+            max: 100,
+            unit: '%',
+          },
+          {
+            at: 'then inspect dashboard',
+            kind: 'browser',
+            label: 'https://shotbook.dev',
+            src: 'assets/app.png',
+            highlight: { x: 100, y: 80, width: 200, height: 60, atWord: 'button' },
+            stopDownSec: 1.2,
+          },
+          {
+            at: 'and ship clean code',
+            kind: 'code',
+            language: 'typescript',
+            lines: ['const ready = true', 'export { ready }'],
+            highlightLines: [2],
+          },
+        ],
+        transcript,
+      )
+
+      const compiled = compileProject({
+        projectDir: dir,
+        title: 'Kinds Test',
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        brand: {
+          ...DEFAULT_BRAND,
+          captions: { ...DEFAULT_BRAND.captions, enabled: false },
+        },
+        scenes: resolved,
+        sfxEvents: [],
+        music: { src: join(dir, 'audio', 'music.wav'), volume: 0.12, startSec: 0, durationSec: 10 },
+      })
+
+      expect(compiled.captionsFile).toBeUndefined()
+      expect(existsSync(join(compiled.compositionsDir, 'captions.html'))).toBe(false)
+
+      const gaugeHtml = readFileSync(join(compiled.compositionsDir, 'scene-01.html'), 'utf8')
+      expect(gaugeHtml).toContain('sb-gauge-arc')
+      expect(gaugeHtml).toContain('stroke-dashoffset="8"')
+
+      const browserHtml = readFileSync(join(compiled.compositionsDir, 'scene-02.html'), 'utf8')
+      expect(browserHtml).toContain('https://shotbook.dev')
+      expect(browserHtml).toContain('sb-focus-box')
+      // "button" speaks at 4.3s, scene starts at 2.0s -> offset 2.3s
+      expect(browserHtml).toContain('2.3);')
+
+      const codeHtml = readFileSync(join(compiled.compositionsDir, 'scene-03.html'), 'utf8')
+      expect(codeHtml).toContain('sb-ln')
+      expect(codeHtml).toContain('typescript')
+      expect(codeHtml).toContain('sb-code-hl')
+
+      const rootHtml = readFileSync(join(compiled.hyperframesDir, 'index.html'), 'utf8')
+      // stopDownSec (1.2s at t=2.0s) splits bg-music into two segments with media-start resume
+      expect(rootHtml).toContain('id="bg-music-1"')
+      expect(rootHtml).toContain('id="bg-music-2"')
+      expect(rootHtml).toContain('data-media-start="3.2"')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

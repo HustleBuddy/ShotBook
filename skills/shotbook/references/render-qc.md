@@ -21,19 +21,23 @@ Check build telemetry and **visually inspect** `storyboard/index.html` plus key 
 
 Fix `shots.json` layout or copy issues here — re-rendering stills takes seconds instead of waiting for full MP4 capture.
 
-## Gate 2 — Render MP4 & pass `shotbook check` audio verification
+## Gate 2 — Render MP4 & pass `shotbook check` audio + frame verification
 
 ```bash
 shotbook render --json
 shotbook check --json
 ```
 
-`shotbook check` runs Shotbook's built-in WAV PCM envelope/peak analyzer and FFmpeg `ebur128` meter:
+Pass `--save-frames` to `shotbook check` to write sampled PNGs into `renders/qc/` for manual inspection.
+
+`shotbook check` runs Shotbook's built-in WAV PCM envelope/peak analyzer, FFmpeg `ebur128` meter, speech-vs-music RMS headroom check, and sampled RGB24 video frame audit:
 
 - **Integrated loudness:** Must fall within `brand.audio.targetLufs ± 1.0 LUFS` (`-14 LUFS` default -> `-15` to `-13 LUFS`).
 - **True peak:** Must stay `<= brand.audio.maxTruePeakDbtp` (`-1.0 dBTP` default) to prevent streaming distortion/clipping.
 - **SFX spacing:** Transition cues stay at least `brand.audio.minSfxGapSec` (`0.35 s` default) apart so overlapping sounds don't clutter speech.
-- **Failure rule:** If `passed` is `false` (`check` exits non-zero), adjust `music.volume` in `shotbook.json`, SFX `volume`/`offsetSec`, or normalize `voice_tight.wav`, re-render, and re-run `shotbook check --json`. Never report audio as clean without a passing measurement.
+- **Speech-vs-music headroom:** When background music is active, effective music RMS must sit at least `12 dB` below voiceover RMS.
+- **Sampled frame audit:** Samples frames across every scene (or evenly across the video) to verify non-blank content, exact output resolution matching `shotbook-build.json`, and valid `captions.maxBottomY` bounds.
+- **Failure rule:** If `passed` is `false` (`check` exits non-zero), fix audio gain/spacing or broken scenes, re-render, and re-run `shotbook check --json`. Never report audio or frames as clean without a passing measurement.
 
 ## Gate 3 — Post-render FFmpeg frame QC
 

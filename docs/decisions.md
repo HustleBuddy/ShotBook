@@ -64,7 +64,7 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Date:** 2026-11-28
 - **Decision:** Maintain a single authoritative `skills/shotbook/SKILL.md` in the repo, installed into installed coding agents (Claude Code, Codex, Antigravity, Cursor) via `shotbook skill`.
 - **Why:** Maintaining duplicate skill copies across `.agents/skills/` and `.claude/skills/` causes drift; a single source installed by the CLI stays synced to the CLI version.
-- **Trade-off:** Users who don't use the installer yet must reference `skills/shotbook/SKILL.md` directly or run `npx skills add vrusag/shotbook`.
+- **Trade-off:** Users who don't use the installer yet must reference `skills/shotbook/SKILL.md` directly or run `npx skills add HustleBuddy/ShotBook`.
 
 ### D-008: Strict `--json` CLI contract for agents
 - **Status:** Decided

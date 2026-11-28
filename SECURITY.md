@@ -15,7 +15,7 @@ Shotbook is in early development, so only `main` and the latest release receive 
 
 Please don't open a public issue, pull request, or discussion for a security problem.
 
-Submit a private report via [GitHub Security Advisories](https://github.com/vrusag/shotbook/security/advisories/new) (or contact [Sagar](https://github.com/vrusag) via GitHub). Include:
+Submit a private report via [GitHub Security Advisories](https://github.com/HustleBuddy/ShotBook/security/advisories/new) (or contact [Sagar](https://github.com/HustleBuddy) via GitHub). Include:
 
 - What you found and which part it's in: CLI, scene compiler/HTML renderer, media worker, local dashboard, MCP server, or install scripts
 - Steps to reproduce it and the version you used (`shotbook --version`, OS)

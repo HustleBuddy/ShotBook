@@ -9,6 +9,8 @@ Every scene requires:
 - `"kind"`: one of the 19 `SceneKind` values below.
 - Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
 - Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
+- Optional `"stopDownSec"`: duration in seconds to duck/pause background music at the start of the beat for dramatic emphasis.
+- Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
 
 Never hardcode start/end seconds — Shotbook computes each scene's window sequentially until the next scene's `at` match (or end of transcript).
 
@@ -19,23 +21,24 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | --- | --- | --- |
 | `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]` | Opening punch, bold claim, big number callout |
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
-| `callout` / `list` | `title?: string`, `items?: [{ text?, label? }]` | Bullet takeaways, pill chips, feature stacks |
-| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after, two options, old vs new workflow |
+| `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
+| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison` with VS badge) or two-panel layouts (`split`) |
 | `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
 
 ### Data & flows
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `barchart` / `progress` / `gauge` | `label?: string`, `value?: number`, `min?: number`, `max?: number`, `unit?: string` | Metrics, percentages, benchmarks, quota meters |
-| `flow` / `graph` | `items?: [{ label?, text? }]` | Step-by-step architecture, pipelines, decision chains |
+| `barchart` | `label?, title?, value?, min?, max?, unit?, items?: [{ label?, value?, color?, atWord? }]` | Single metric bar or multi-bar comparative benchmarks |
+| `gauge` / `progress` | `label?: string`, `value?: number`, `min?: number`, `max?: number`, `unit?: string` | Semicircular dial meter (`gauge`) or milestone bar (`progress`) |
+| `flow` / `graph` | `title?, label?, items?: [{ label?, text?, atWord? }]` | Step-by-step directional pipelines (`flow`) or node cards (`graph`) |
 
 ### Product UI, code, chat & B-roll
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | Showing real app screenshots or recordings in a clean frame |
+| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`) |
 | `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
-| `terminal` / `code` | `label?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | CLI demos, build logs, TypeScript/Python snippets |
-| `chat` | `title?: string`, `items?: [{ role, text }]` | Agent/user prompts or support thread recreations |
+| `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) |
+| `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
 
 ## Media Path Rules (strictly enforced by compiler)
 

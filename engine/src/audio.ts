@@ -255,15 +255,29 @@ export function parseEbur128Summary(stderr: string): {
   }
 }
 
-/** Evaluate FFmpeg loudness output and SFX spacing against brand audio rules. */
+/** Compute speech-to-music RMS headroom in dB after applying configured music linear gain. */
+export function computeSpeechMusicHeadroomDb(
+  voiceRmsDbfs: number,
+  musicRawRmsDbfs: number,
+  musicLinearVolume: number,
+): number {
+  const gainDb = musicLinearVolume > 1e-6 ? 20 * Math.log10(musicLinearVolume) : -120
+  const effectiveMusicDbfs = musicRawRmsDbfs + gainDb
+  return round3(voiceRmsDbfs - effectiveMusicDbfs)
+}
+
+/** Evaluate FFmpeg loudness output, SFX spacing, and optional speech/music headroom against brand rules. */
 export function evaluateAudioMix(
   ebur128Stderr: string,
   sfxEvents: PlannedSfxEvent[],
   audioRules: BrandDesign['audio'],
+  opts?: { speechMusicHeadroomDb?: number | null; minHeadroomDb?: number },
 ): AudioCheckReport {
   const { integratedLufs, truePeakDbtp } = parseEbur128Summary(ebur128Stderr)
   const sfxGapViolations = findSfxGapViolations(sfxEvents, audioRules.minSfxGapSec)
   const warnings: string[] = []
+  const headroomDb = opts?.speechMusicHeadroomDb ?? null
+  const minHeadroom = opts?.minHeadroomDb ?? 12
 
   if (integratedLufs === null) {
     warnings.push('Could not parse integrated LUFS from FFmpeg ebur128 output.')
@@ -287,6 +301,12 @@ export function evaluateAudioMix(
     )
   }
 
+  if (headroomDb !== null && headroomDb < minHeadroom) {
+    warnings.push(
+      `Background music sits too close to voiceover (${headroomDb} dB headroom; keep >= ${minHeadroom} dB below speech).`,
+    )
+  }
+
   const passed =
     warnings.length === 0 &&
     integratedLufs !== null &&
@@ -300,6 +320,7 @@ export function evaluateAudioMix(
     targetLufs: audioRules.targetLufs,
     maxTruePeakDbtp: audioRules.maxTruePeakDbtp,
     sfxGapViolations,
+    ...(headroomDb !== null ? { speechMusicHeadroomDb: headroomDb } : {}),
     warnings,
   }
 }

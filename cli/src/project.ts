@@ -20,6 +20,12 @@ export interface CommandOutput {
   stderr: string
 }
 
+export interface CommandBinaryOutput {
+  status: number
+  stdout: Buffer
+  stderr: string
+}
+
 export function runCommand(cmd: string, args: string[], cwd?: string): CommandOutput {
   const result = spawnSync(cmd, args, {
     cwd,
@@ -30,6 +36,62 @@ export function runCommand(cmd: string, args: string[], cwd?: string): CommandOu
     status: result.status ?? (result.error ? 1 : 0),
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? (result.error ? result.error.message : ''),
+  }
+}
+
+export function runBinaryCommand(cmd: string, args: string[], cwd?: string): CommandBinaryOutput {
+  const result = spawnSync(cmd, args, {
+    cwd,
+    encoding: null,
+    windowsHide: true,
+  })
+  return {
+    status: result.status ?? (result.error ? 1 : 0),
+    stdout: result.stdout ? Buffer.from(result.stdout) : Buffer.alloc(0),
+    stderr: result.stderr
+      ? Buffer.from(result.stderr).toString('utf8')
+      : (result.error?.message ?? ''),
+  }
+}
+
+export interface VideoProbeInfo {
+  durationSec?: number
+  hasVideo: boolean
+  hasAudio: boolean
+  width?: number
+  height?: number
+}
+
+export function probeVideoInfo(filePath: string): VideoProbeInfo {
+  const res = runCommand('ffprobe', [
+    '-v',
+    'error',
+    '-show_entries',
+    'format=duration:stream=codec_type,width,height',
+    '-of',
+    'json',
+    filePath,
+  ])
+  if (res.status !== 0) return { hasVideo: false, hasAudio: false }
+  try {
+    const parsed = JSON.parse(res.stdout) as {
+      format?: { duration?: string }
+      streams?: Array<{ codec_type?: string; width?: number; height?: number }>
+    }
+    const rawDur = parsed.format?.duration ? Number.parseFloat(parsed.format.duration) : Number.NaN
+    const vStream = parsed.streams?.find((s) => s.codec_type === 'video')
+    const hasAudio = Boolean(parsed.streams?.some((s) => s.codec_type === 'audio'))
+    return {
+      ...(Number.isFinite(rawDur) && rawDur > 0
+        ? { durationSec: Math.round(rawDur * 1000) / 1000 }
+        : {}),
+      hasVideo: Boolean(vStream),
+      hasAudio,
+      ...(typeof vStream?.width === 'number' ? { width: vStream.width } : {}),
+      ...(typeof vStream?.height === 'number' ? { height: vStream.height } : {}),
+    }
+  } catch {
+    return { hasVideo: false, hasAudio: false }
   }
 }
 

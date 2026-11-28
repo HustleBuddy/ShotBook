@@ -13,7 +13,7 @@ from typing import Any
 from adapters.env import WorkerError, load_env_key
 from adapters.net import open_safe_https, validate_public_https_url  # noqa: F401
 
-USER_AGENT = "ShotbookStock/0.1 (https://github.com/vrusag/shotbook)"
+USER_AGENT = "ShotbookStock/0.1 (https://github.com/HustleBuddy/ShotBook)"
 SAFE_MIMES = {"image/jpeg", "image/png", "image/webp"}
 EXT_BY_MIME = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 

@@ -55,7 +55,7 @@ export function skillCommand(
     throw new CliError(
       'NO_AGENTS',
       "Couldn't find a coding agent home directory on this computer.",
-      'Install directly via `npx skills add vrusag/shotbook` or copy skills/shotbook/.',
+      'Install directly via `npx skills add HustleBuddy/ShotBook` or copy skills/shotbook/.',
     )
   }
 

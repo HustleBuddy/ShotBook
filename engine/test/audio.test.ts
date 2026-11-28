@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { DEFAULT_BRAND } from '@shotbook/shared'
 import {
   analyzeWavPcm,
+  computeSpeechMusicHeadroomDb,
   evaluateAudioMix,
   findSfxGapViolations,
   parseEbur128Summary,
@@ -118,5 +119,18 @@ describe('WAV PCM analyzer and audio checks', () => {
           Peak:      -1.2 dBFS
     `
     expect(evaluateAudioMix(outOfSpecLog, [], DEFAULT_BRAND.audio).passed).toBe(false)
+
+    // Voice -16 dBFS, raw music -14 dBFS at volume 0.1 (-20 dB) => effective music -34 dBFS (+18 dB headroom)
+    expect(computeSpeechMusicHeadroomDb(-16, -14, 0.1)).toBeCloseTo(18, 1)
+    expect(
+      evaluateAudioMix(sampleLog, [], DEFAULT_BRAND.audio, {
+        speechMusicHeadroomDb: 8,
+      }).passed,
+    ).toBe(false)
+    expect(
+      evaluateAudioMix(sampleLog, [], DEFAULT_BRAND.audio, {
+        speechMusicHeadroomDb: 16,
+      }).passed,
+    ).toBe(true)
   })
 })

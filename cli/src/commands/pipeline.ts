@@ -9,14 +9,19 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
+  analyzeRgb24Frame,
   compileProject,
+  computeSampleTimestamps,
+  computeSpeechMusicHeadroomDb,
   confinePath,
   evaluateAudioMix,
+  evaluateFrameAudit,
+  flattenWords,
   planSfxEvents,
   resolveScenes,
   writeStoryboardHtml,
 } from '@shotbook/engine'
-import type { PlannedSfxEvent } from '@shotbook/shared'
+import type { FrameAuditReport, FrameAuditSample, PlannedSfxEvent } from '@shotbook/shared'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import {
   aspectToDimensions,
@@ -27,10 +32,12 @@ import {
   loadTranscript,
   probeAudioInfo,
   probeMediaDurationSec,
+  probeVideoInfo,
   resolveHyperframesCommand,
   resolveMusicPath,
   resolveProjectDir,
   resolveVoicePath,
+  runBinaryCommand,
   runCommand,
 } from '../project.ts'
 
@@ -113,6 +120,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     brand,
     scenes: resolved,
     sfxEvents,
+    captionWords: flattenWords(transcript),
     voiceFile,
     voiceDurationSec,
     voiceChannels: voiceInfo.channels,
@@ -350,8 +358,87 @@ export function renderCommand(opts: {
   info('\n  Next: shotbook check')
 }
 
+function probeMeanVolumeDbfs(filePath: string): number | null {
+  const res = runCommand('ffmpeg', [
+    '-nostats',
+    '-i',
+    filePath,
+    '-af',
+    'volumedetect',
+    '-f',
+    'null',
+    '-',
+  ])
+  const match = /mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/i.exec(res.stderr)
+  if (!match?.[1]) return null
+  const val = Number.parseFloat(match[1])
+  return Number.isFinite(val) ? val : null
+}
+
+function sampleRenderFrames(opts: {
+  mediaFile: string
+  projectDir: string
+  videoWidth: number
+  videoHeight: number
+  durationSec: number
+  scenes?: Array<{ startSec: number; endSec: number; durationSec: number }>
+  saveFrames?: boolean
+}): FrameAuditSample[] {
+  const timestamps = computeSampleTimestamps(opts.durationSec, opts.scenes)
+  if (timestamps.length === 0) return []
+
+  const sampleW = opts.videoWidth >= opts.videoHeight ? 160 : 90
+  const sampleH = Math.max(16, Math.round((sampleW * opts.videoHeight) / opts.videoWidth) & ~1)
+  const samples: FrameAuditSample[] = []
+  const qcDir = opts.saveFrames ? join(opts.projectDir, 'renders', 'qc') : null
+  if (qcDir) mkdirSync(qcDir, { recursive: true })
+
+  for (let i = 0; i < timestamps.length; i++) {
+    const t = timestamps[i]
+    if (t === undefined) continue
+    const rawRes = runBinaryCommand('ffmpeg', [
+      '-v',
+      'error',
+      '-ss',
+      String(t),
+      '-i',
+      opts.mediaFile,
+      '-frames:v',
+      '1',
+      '-vf',
+      `scale=${sampleW}:${sampleH}`,
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      '-',
+    ])
+    if (rawRes.status === 0 && rawRes.stdout.byteLength >= sampleW * sampleH * 3) {
+      samples.push(analyzeRgb24Frame(new Uint8Array(rawRes.stdout), sampleW, sampleH, t))
+    }
+
+    if (qcDir) {
+      const pngPath = join(qcDir, `sample-${String(i + 1).padStart(2, '0')}-${t.toFixed(2)}s.png`)
+      runCommand('ffmpeg', [
+        '-y',
+        '-v',
+        'error',
+        '-ss',
+        String(t),
+        '-i',
+        opts.mediaFile,
+        '-frames:v',
+        '1',
+        pngPath,
+      ])
+    }
+  }
+  return samples
+}
+
 export function checkCommand(opts: {
   targetPath?: string
+  saveFrames?: boolean
   projectDir?: string
   json: boolean
 }): void {
@@ -398,28 +485,92 @@ export function checkCommand(opts: {
   }
 
   let sfxEvents: PlannedSfxEvent[] = []
+  let buildManifest:
+    | {
+        width?: number
+        height?: number
+        voiceFile?: string
+        musicFile?: string
+        musicVolume?: number
+        scenes?: Array<{ startSec: number; endSec: number; durationSec: number }>
+        sfxEvents?: PlannedSfxEvent[]
+      }
+    | undefined
   const buildManifestPath = join(projectDir, 'project', 'shotbook-build.json')
   if (existsSync(buildManifestPath)) {
-    const parsed = JSON.parse(readFileSync(buildManifestPath, 'utf8')) as {
-      sfxEvents?: PlannedSfxEvent[]
-    }
-    sfxEvents = parsed.sfxEvents ?? []
+    buildManifest = JSON.parse(readFileSync(buildManifestPath, 'utf8')) as typeof buildManifest
+    sfxEvents = buildManifest?.sfxEvents ?? []
   }
 
-  const report = evaluateAudioMix(ff.stderr, sfxEvents, brand.audio)
-  if (!report.passed) process.exitCode = 1
+  let speechMusicHeadroomDb: number | null = null
+  if (buildManifest?.voiceFile && buildManifest?.musicFile) {
+    const voicePath = join(projectDir, 'project', buildManifest.voiceFile)
+    const musicPath = join(projectDir, 'project', buildManifest.musicFile)
+    if (existsSync(voicePath) && existsSync(musicPath)) {
+      const voiceMean = probeMeanVolumeDbfs(voicePath)
+      const musicMean = probeMeanVolumeDbfs(musicPath)
+      if (voiceMean !== null && musicMean !== null) {
+        speechMusicHeadroomDb = computeSpeechMusicHeadroomDb(
+          voiceMean,
+          musicMean,
+          buildManifest.musicVolume ?? brand.audio.musicVolume,
+        )
+      }
+    }
+  }
+
+  const audioReport = evaluateAudioMix(ff.stderr, sfxEvents, brand.audio, {
+    speechMusicHeadroomDb,
+  })
+
+  const videoInfo = probeVideoInfo(mediaFile)
+  let frameAudit: FrameAuditReport | undefined
+  if (videoInfo.hasVideo && videoInfo.width && videoInfo.height && videoInfo.durationSec) {
+    const samples = sampleRenderFrames({
+      mediaFile,
+      projectDir,
+      videoWidth: videoInfo.width,
+      videoHeight: videoInfo.height,
+      durationSec: videoInfo.durationSec,
+      scenes: buildManifest?.scenes,
+      saveFrames: opts.saveFrames,
+    })
+    frameAudit = evaluateFrameAudit({
+      samples,
+      width: videoInfo.width,
+      height: videoInfo.height,
+      durationSec: videoInfo.durationSec,
+      expectedWidth: buildManifest?.width,
+      expectedHeight: buildManifest?.height,
+      captions: brand.captions,
+    })
+  }
+
+  const allWarnings = [...audioReport.warnings, ...(frameAudit?.warnings ?? [])]
+  const passed = audioReport.passed && (frameAudit ? frameAudit.passed : true)
+  if (!passed) process.exitCode = 1
 
   if (opts.json) {
-    printSuccess({ mediaFile, ...report }, true)
+    printSuccess(
+      {
+        mediaFile,
+        ...audioReport,
+        passed,
+        warnings: allWarnings,
+        ...(frameAudit ? { frameAudit } : {}),
+      },
+      true,
+    )
     return
   }
 
-  if (report.passed) {
+  if (passed) {
+    const frameSummary = frameAudit ? `, ${frameAudit.sampledCount} sampled frames verified` : ''
     ok(
-      `Audio passed (${report.integratedLufs} LUFS, peak ${report.truePeakDbtp} dBTP, ${sfxEvents.length} SFX cues verified)`,
+      `Checks passed (${audioReport.integratedLufs} LUFS, peak ${audioReport.truePeakDbtp} dBTP, ${sfxEvents.length} SFX cues${frameSummary})`,
     )
   } else {
-    warn(`Audio checks reported ${report.warnings.length} issue(s) on ${mediaFile}:`)
-    for (const w of report.warnings) info(`  - ${w}`)
+    warn(`Checks reported ${allWarnings.length} issue(s) on ${mediaFile}:`)
+    for (const w of allWarnings) info(`  - ${w}`)
   }
 }

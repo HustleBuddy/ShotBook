@@ -14,7 +14,7 @@ This doc explains how Shotbook's parts fit together in Phase 1, from creator voi
    ▼
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Shotbook CLI (`cli/`) — TypeScript on Bun                              │
-│  doctor · init · tts · transcribe · tighten · stock · build            │
+│  doctor · init · tts · transcribe · tighten · captions · stock · build │
 │  storyboard · render · check · skill · mcp (Phase 2)                   │
 └────────────┬───────────────────────────────────────┬───────────────────┘
              │ JSON over stdio                       │ TypeScript engine
@@ -76,12 +76,12 @@ Creator has voiceover?
 1. Loads `brand/design.json` (colors, fonts, caption style, SFX preferences, max hold duration) and the project's `shots.json` (or `shots.ts`).
 2. Walks scenes sequentially against `words_tight.json`:
    - Matches each scene's `at` phrase strictly after the previous scene (`startSec` = matched word onset).
-   - Matches optional inner cue words (`highlightAt`, `nextAt`, `focusAt`, `sfxAt`) to exact words inside that scene's window.
+   - Matches optional inner cue words (`sfx.atWord`, `highlight.atWord`, `items[].atWord`) to exact words inside that scene's window, and pauses music over `stopDownSec` beats.
    - Snaps typography-only `headline` scenes so big words appear on their first spoken word rather than waiting on a blank frame.
 3. Aligns SFX timing using Shotbook's built-in WAV PCM analyzer:
    - Measures peak energy offset for transition SFX (`whoosh`, `riser`, `swell`) or stores peak metadata in `sfx/manifest.json` so peaks land cleanly on the beat.
    - Enforces minimum `>= 0.35 s` spacing so SFX never overlap into mud.
-4. Writes HyperFrames scene files (`project/compositions/scene-*.html`), `project/index.html`, staged `project/media/` assets, and audio clips (`<audio>`).
+4. Writes HyperFrames scene files (`project/compositions/scene-*.html` and optional `captions.html`), `project/index.html`, staged `project/media/` assets, and audio clips (`<audio>`).
 
 ### 4. Storyboard first (`shotbook storyboard`)
 

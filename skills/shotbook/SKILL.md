@@ -68,10 +68,12 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
    - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), or configured BYOK HTTP TTS (`--provider custom`).
-4. **Transcribe & optionally tighten pauses:**
+4. **Transcribe, tighten & export captions:**
    - `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`
    - Run the skipped-span check in `references/script-and-audio.md` (`> 4 s` internal gaps / `> 5 s` tail gap).
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`).
+   - `shotbook captions --json` -> exports `.srt` and styled `.ass` subtitles synced to `brand.captions` (and `shotbook build` compiles live DOM captions when `brand.captions.enabled` is `true`).
+   - `shotbook captions --json` -> exports `audio/captions.srt` and styled `audio/captions.ass` (while `brand.captions.enabled` also renders on-screen captions in `project/compositions/captions.html`).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
    - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).
@@ -82,7 +84,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - Visually inspect generated storyboard stills (`storyboard/index.html` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
    - `shotbook render --json`
-   - `shotbook check --json` — must pass integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), and SFX spacing (`>= 0.35 s`).
+   - `shotbook check --json` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames (blank/resolution/caption bounds).
    - Sample and visually inspect transition frames from the rendered MP4.
 
 ## Guardrails

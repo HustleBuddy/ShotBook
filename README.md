@@ -51,7 +51,7 @@ Open Claude Code, Codex, Cursor, Gemini CLI, OpenCode, or Antigravity and paste 
 **Set up Shotbook and your brand:**
 
 ```text
-Set up Shotbook (https://github.com/vrusag/shotbook) on my computer and set up my brand from https://example.com
+Set up Shotbook (https://github.com/HustleBuddy/ShotBook) on my computer and set up my brand from https://example.com
 ```
 
 **Make a video:**
@@ -76,7 +76,7 @@ Make a 60-second video for Example Brand about our product launch.
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/vrusag/shotbook.git
+git clone https://github.com/HustleBuddy/ShotBook.git
 cd shotbook
 bun install
 ```
@@ -155,11 +155,12 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`) or BYOK HTTP (`--provider custom`) |
 | `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` |
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
+| `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
 | `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, and compile `project/` |
 | `shotbook storyboard` | Render one `scene-*.png` still per scene and prepare `storyboard/index.html` |
 | `shotbook render` | Encode final MP4 via HyperFrames into `renders/<name>_v01.mp4` |
-| `shotbook check [file]` | Verify `-14 LUFS` integrated loudness, `<= -1 dBTP` true peak, and `>= 0.35 s` SFX gaps |
+| `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, and sampled video frames |
 | `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
 | `shotbook mcp` | *(Phase 2)* Local stdio MCP server for structured agent video editing |
 
@@ -176,7 +177,9 @@ my-first-video/
 │   ├── voice.mp3                # creator voiceover (or Edge TTS draft)
 │   ├── words.json               # faster-whisper transcript
 │   ├── voice_tight.wav          # tightened & normalized voiceover
-│   └── words_tight.json         # remapped transcript used by build
+│   ├── words_tight.json         # remapped transcript used by build
+│   ├── captions.srt             # generated SubRip subtitles
+│   └── captions.ass             # brand-styled ASS captions
 ├── assets/                      # screenshots, recordings, and broll/stock_manifest.json
 ├── sfx/                         # .wav sound effects + optional manifest.json
 ├── shots.json                   # declarative beats anchored with exact `at` phrases
@@ -208,20 +211,20 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
     - faster-whisper        - sequential word aligner
     - edge-tts / BYOK TTS   - 19 HTML/CSS scene builders
     - ffmpeg tighten        - WAV PCM SFX peak alignment
-    - stock (Pexels/Wiki)   - ebur128 & SFX gap evaluator
+    - stock (Pexels/Wiki)   - ebur128 audio & sampled frame audit
                                    |
              +---------------------+---------------------+
              |                                           |
              v                                           v
         HyperFrames                                    FFmpeg
-  storyboard stills & MP4                        ebur128 audio audit
+  storyboard stills & MP4                   ebur128 audio & frame check
 ```
 
 | Package / Folder | Responsibility |
 | --- | --- |
 | `cli/` | Command parsing, environment diagnostics (`doctor`), project loading, JSON/human output |
 | `shared/` | Node-safe TypeScript schemas for scenes, `BrandDesign`, transcripts, and CLI errors |
-| `engine/` | Word-cue aligner, 19-kind HTML/CSS scene compiler, storyboard HTML generator, WAV PCM & `ebur128` verifier |
+| `engine/` | Word-cue aligner, 19-kind HTML/CSS scene compiler, SRT/ASS & live captions, WAV PCM/audio & frame verifier |
 | `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
 | `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
 | `skills/shotbook/` | Modular agent skill (`SKILL.md` + 5 workflow guides in `references/`) installed via `shotbook skill` |
@@ -247,7 +250,7 @@ pytest worker/
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| Phase 1 | Local CLI, 19 scene kinds, word aligner, storyboard, HyperFrames render, `ebur128`/PCM audio check, agent skill | Implemented (`v0.1.0` pre-release) |
+| Phase 1 | Local CLI, 19 scene kinds, word aligner, captions, storyboard, HyperFrames render, `ebur128`/PCM + frame audit, CI, agent skill | Implemented (`v0.1.0` pre-release) |
 | Phase 2 | Local `127.0.0.1` storyboard dashboard, `shotbook mcp`, multi-aspect export presets, procedural SFX pack generator (`shotbook sfx init`), additional BYOK TTS adapters | Planned |
 | Phase 3 | Cloud rendering API, managed AI credits, shareable storyboard review links | Planned |
 | Phase 4 | Webhooks, GitHub Actions, vertical scene packs, community plugins | Planned |
@@ -275,6 +278,6 @@ See [docs/roadmap.md](docs/roadmap.md) for delivery gates and success metrics.
 
 ## License
 
-Copyright © 2026 [Sagar](https://github.com/vrusag).
+Copyright © 2026 [Sagar](https://github.com/HustleBuddy).
 
 Shotbook is original software built from scratch and released under the [MIT License](LICENSE). See [NOTICE](NOTICE) for external open-source tools invoked in the user's environment.
