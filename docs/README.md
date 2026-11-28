@@ -22,7 +22,7 @@ These docs define what Shotbook is, how it feels, and how we build it from scrat
 | --- | --- |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Repo setup, clean-room authoring rules, and the PR checklist |
 | [writing-style.md](writing-style.md) | How Shotbook sounds in CLI output, errors, alerts, and docs |
-| [../skills/shotbook/SKILL.md](../skills/shotbook/SKILL.md) | The agent skill installed by `shotbook skill` |
+| [../skills/shotbook/SKILL.md](../skills/shotbook/SKILL.md) | The agent skill and `references/` guides installed by `shotbook skill` |
 
 ## Writing docs here
 

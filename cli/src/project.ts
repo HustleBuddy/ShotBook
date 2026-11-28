@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { analyzeWavPcm } from '@shotbook/engine'
 import {
   type BrandDesign,
+  type BrandSources,
   DEFAULT_BRAND,
   type ProjectConfig,
   type SfxManifestEntry,
@@ -158,6 +159,29 @@ export function loadProjectConfig(projectDir: string): ProjectConfig {
   }
 }
 
+function cleanStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const items = value
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter(Boolean)
+  return items.length > 0 ? items : undefined
+}
+
+function normalizeBrandSources(raw: unknown): BrandSources | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const src = raw as Record<string, unknown>
+  const out: BrandSources = {}
+  for (const key of ['website', 'youtube', 'instagram'] as const) {
+    if (typeof src[key] === 'string' && src[key].trim()) out[key] = src[key].trim()
+  }
+  const localRefs = cleanStringArray(src.localRefs)
+  const references = cleanStringArray(src.references)
+  if (localRefs) out.localRefs = localRefs
+  if (references) out.references = references
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found: boolean } {
   for (const candidate of [
     join(projectDir, 'brand', 'design.json'),
@@ -165,16 +189,21 @@ export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found
   ]) {
     if (existsSync(candidate)) {
       const parsed = readJsonFile<Partial<BrandDesign>>(candidate, 'brand/design.json')
+      const { sources: rawSources, rules: rawRules, ...rest } = parsed
+      const sources = normalizeBrandSources(rawSources)
+      const rules = cleanStringArray(rawRules)
       return {
         found: true,
         brand: {
           ...DEFAULT_BRAND,
-          ...parsed,
+          ...rest,
           colors: { ...DEFAULT_BRAND.colors, ...(parsed.colors ?? {}) },
           fonts: { ...DEFAULT_BRAND.fonts, ...(parsed.fonts ?? {}) },
           captions: { ...DEFAULT_BRAND.captions, ...(parsed.captions ?? {}) },
           audio: { ...DEFAULT_BRAND.audio, ...(parsed.audio ?? {}) },
           pace: { ...DEFAULT_BRAND.pace, ...(parsed.pace ?? {}) },
+          ...(sources ? { sources } : {}),
+          ...(rules ? { rules } : {}),
         },
       }
     }

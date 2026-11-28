@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { skillCommand } from '../src/commands/skill.ts'
+import { loadBrandDesign } from '../src/project.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..')
 const CLI_ENTRY = join(REPO_ROOT, 'cli', 'src', 'main.ts')
@@ -74,10 +76,15 @@ describe('shotbook CLI', () => {
       })
       expect(nodeVersionRes.status).toBe(0)
       expect(JSON.parse(nodeVersionRes.stdout).data.version).toBe('0.1.0')
+      expect(
+        existsSync(
+          join(REPO_ROOT, 'cli', 'dist', 'skills', 'shotbook', 'references', 'brand-onboarding.md'),
+        ),
+      ).toBe(true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
-  })
+  }, 15_000)
 
   test('check exits non-zero when audio fails LUFS target', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'shotbook-chk-'))
@@ -93,6 +100,74 @@ describe('shotbook CLI', () => {
       const parsed = JSON.parse(res.stdout) as { ok: boolean; data: { passed: boolean } }
       expect(parsed.ok).toBe(true)
       expect(parsed.data.passed).toBe(false)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 15_000)
+
+  test('skillCommand installs SKILL.md and references recursively and removes stale files', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-skill-'))
+    try {
+      const claudeSkillDir = join(tmp, '.claude', 'skills', 'shotbook')
+      mkdirSync(claudeSkillDir, { recursive: true })
+      mkdirSync(join(tmp, '.agents'), { recursive: true })
+      writeFileSync(join(claudeSkillDir, 'stale.md'), 'obsolete')
+
+      skillCommand({ off: false, quiet: true, json: false }, tmp)
+
+      expect(existsSync(join(claudeSkillDir, 'stale.md'))).toBe(false)
+      const expectedFiles = [
+        'SKILL.md',
+        join('references', 'creator-interview.md'),
+        join('references', 'brand-onboarding.md'),
+        join('references', 'script-and-audio.md'),
+        join('references', 'scene-catalog.md'),
+        join('references', 'render-qc.md'),
+      ]
+      for (const dir of [claudeSkillDir, join(tmp, '.agents', 'skills', 'shotbook')]) {
+        for (const rel of expectedFiles) {
+          expect(existsSync(join(dir, rel))).toBe(true)
+        }
+      }
+
+      skillCommand({ off: true, quiet: true, json: false }, tmp)
+      expect(existsSync(claudeSkillDir)).toBe(false)
+      expect(existsSync(join(tmp, '.agents', 'skills', 'shotbook'))).toBe(false)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 15_000)
+
+  test('loadBrandDesign normalizes optional brand sources metadata', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-brand-'))
+    try {
+      mkdirSync(join(tmp, 'brand'), { recursive: true })
+      writeFileSync(
+        join(tmp, 'brand', 'design.json'),
+        JSON.stringify({
+          name: 'Acme Studio',
+          sources: {
+            website: ' https://acme.example ',
+            localRefs: ['./apps/web', '  '],
+            youtube: ' @acme ',
+            instagram: '@acme.ig',
+            references: ['https://ref.example'],
+          },
+          rules: ['Keep captions clean', 42],
+        }),
+      )
+
+      const { found, brand } = loadBrandDesign(tmp)
+      expect(found).toBe(true)
+      expect(brand.name).toBe('Acme Studio')
+      expect(brand.sources).toEqual({
+        website: 'https://acme.example',
+        localRefs: ['./apps/web'],
+        youtube: '@acme',
+        instagram: '@acme.ig',
+        references: ['https://ref.example'],
+      })
+      expect(brand.rules).toEqual(['Keep captions clean'])
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

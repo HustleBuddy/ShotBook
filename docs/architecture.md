@@ -134,7 +134,7 @@ shotbook/
 ├── worker/         # Python adapters (whisper, ffmpeg tighten, edge-tts/BYOK TTS, stock)
 ├── dashboard/      # local web storyboard & brand preview server (Phase 2)
 ├── starters/       # zero-edit sample projects (saas-demo, short-reel, explainer)
-├── skills/         # agent skill (`skills/shotbook/SKILL.md`)
+├── skills/         # agent skill (`skills/shotbook/SKILL.md` + `references/`)
 ├── scripts/        # build, binary packaging, and release helpers
 ├── site/           # docs & landing site
 └── docs/           # you are here

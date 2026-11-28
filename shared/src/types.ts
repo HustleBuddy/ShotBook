@@ -39,8 +39,17 @@ export interface ProjectConfig {
   }
 }
 
+export interface BrandSources {
+  website?: string
+  localRefs?: string[]
+  youtube?: string
+  instagram?: string
+  references?: string[]
+}
+
 export interface BrandDesign {
   name: string
+  sources?: BrandSources
   colors: {
     background: string
     surface: string

@@ -87,7 +87,7 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 - [ ] Errors say what happened, why, and what to do next
 - [ ] No new flag or config field that could be a sensible default instead
 - [ ] No API keys, personal media, or real brand assets in code or fixtures
-- [ ] Docs and `skills/shotbook/SKILL.md` updated if behavior changed
+- [ ] Docs and `skills/shotbook/` updated if behavior changed
 - [ ] Tests and lint pass
 
 ## Decisions

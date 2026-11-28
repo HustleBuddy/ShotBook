@@ -137,7 +137,7 @@ Video pipelines break silently on edge cases. Test heavily around:
 
 ### Docs live next to code
 
-- Any new command, flag, or scene type updates `docs/` and `skills/shotbook/SKILL.md` in the same PR.
+- Any new command, flag, or scene type updates `docs/` and `skills/shotbook/` in the same PR.
 
 ---
 

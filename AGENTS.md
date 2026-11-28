@@ -61,7 +61,7 @@ pytest worker/                      # Python tests for alignment, stock, tighten
 - **Boring code.** Keep modules small with explicit contracts. If a reviewer has to decode a clever line, rewrite it (`docs/dx-principles.md`).
 - **Plain words.** User-facing text, CLI output, errors, and docs follow `docs/writing-style.md`. Every error answers: *What happened? Why? What do I do now?*
 - **Verify audio and frames.** Never claim audio sounds right without running `shotbook check` measurements, and never claim a render looks right without checking storyboard/output frames.
-- **Docs move with code.** If CLI flags, scene schemas, or behavior change, update `docs/` and `skills/shotbook/SKILL.md` in the same commit.
+- **Docs move with code.** If CLI flags, scene schemas, or behavior change, update `docs/` and `skills/shotbook/` in the same commit.
 - **Every release ships cleanly.** Update `CHANGELOG.md` under Keep a Changelog rules (`## [x.y.z] - YYYY-MM-DD`) and tag releases consistently.
 
 ## Releasing

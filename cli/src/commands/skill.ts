@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { CliError, info, ok, printSuccess } from '../output.ts'
@@ -55,12 +55,12 @@ export function skillCommand(
     throw new CliError(
       'NO_AGENTS',
       "Couldn't find a coding agent home directory on this computer.",
-      'Install directly via `npx skills add vrusag/shotbook` or copy skills/shotbook/SKILL.md.',
+      'Install directly via `npx skills add vrusag/shotbook` or copy skills/shotbook/.',
     )
   }
 
-  const skillPath = repoAssetPath('skills', SKILL_NAME, 'SKILL.md')
-  if (!skillPath) {
+  const skillDir = repoAssetPath('skills', SKILL_NAME)
+  if (!skillDir || !existsSync(join(skillDir, 'SKILL.md'))) {
     throw new CliError(
       'NO_SKILL',
       "This copy of shotbook doesn't include skills/shotbook/SKILL.md.",
@@ -68,10 +68,11 @@ export function skillCommand(
     )
   }
 
-  const contents = readFileSync(skillPath, 'utf8')
   for (const dir of folders) {
+    // Replace cleanly so removed or renamed reference files never linger across upgrades
+    rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'SKILL.md'), contents, 'utf8')
+    cpSync(skillDir, dir, { recursive: true })
   }
 
   if (opts.json) {

@@ -1,95 +1,95 @@
 ---
 name: shotbook
-description: Edit videos in code from scratch with the Shotbook CLI (`shotbook`): check system tools, start from a creator's voiceover or script (with optional Edge TTS or pluggable TTS providers), source licensed stock/SFX, compile word-anchored scenes into HyperFrames compositions, review storyboards, render MP4s, and verify audio loudness and peak alignment. Use whenever the user asks to create, edit, storyboard, render, or check a video with Shotbook.
+description: >-
+  Edit videos in code from your voiceover or script with Shotbook (`shotbook`
+  CLI): discover creator & brand resources (website URL, local repo/assets,
+  YouTube handle, Instagram ID), lock brand tokens and voice guidelines,
+  plan word-anchored scenes, review storyboards, render with HyperFrames, and
+  verify loudness, peaks, and rendered frames.
 ---
 
-# Shotbook
+# Shotbook — Edit Videos in Code
 
-Shotbook turns a creator's voiceover (or script) and raw assets into a storyboard, then a verified MP4, edited in code. Every scene anchors to exact spoken words (`words_tight.json`), renders via HyperFrames, and passes Shotbook's built-in loudness and WAV peak-alignment checks.
+Give Shotbook your voiceover (or script), brand resources, and `shots.json`. It handles word alignment, storyboard stills, HyperFrames rendering, and deterministic loudness/peak verification.
 
-## Before you start
+## First: Read existing context before asking
 
-1. **Never assume the user knows Shotbook commands.** Translate plain-English requests (*"make me a 30s demo video"*, *"I'm new here"*) into the CLI steps below.
-2. Check the CLI and system tools first:
-   ```bash
-   shotbook doctor --json
-   ```
-   If `ffmpeg`, `hyperframes`, `faster-whisper`, or optional `edge-tts` are missing, tell the user the exact install fix from `error.hint` / `missing[]` — don't guess or fail silently.
-3. Add `--json` to commands when scripting so output is one parseable JSON object (`{ "ok": true, ... }` or `{ "ok": false, "error": { "code", "message", "hint" } }`).
+Before asking questions or starting a new edit, inspect what already exists in the current workspace or project folder:
 
-## New user & brand onboarding
+1. Check `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`who_i_am.md`, `how_you_work.md`, `voice.md`, `competitors.md`).
+2. Check `assets/README.md` if present before selecting or generating screenshots, logos, or mascots.
+3. If inside an app or product repo without `brand/design.json`, check `package.json`, `tailwind.config.*`, CSS token files (`globals.css`, `theme.css`), `README.md`, and `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` first so you never re-ask answers the repo already holds.
 
-If there is no project folder yet, or `brand/design.json` / `brand/design.md` is missing:
+## New user & brand resource intake
 
-1. **Pick a starter & initialize:** Ask what kind of video they're making and run `shotbook init <starter> <dir> --json`:
-   - `saas-demo` — 16:9 software/product demo
-   - `short-reel` — 9:16 vertical short / reel
-   - `explainer` — narrative / educational walkthrough
-2. **Onboard or create their brand (`brand/design.json` + `brand/design.md`):**
-   Offer three fast paths:
-   - **Use existing brand:** Read any existing `brand/design.json`, `brand/about_me/`, CSS/design tokens, or style notes they provide and map them into `brand/design.json` (`name`, `colors` [`background`, `surface`, `border`, `text`, `muted`, `accent`, `secondaryAccent`, `positive`, `danger`], `fonts` [`display`, `body`, `mono`], `captions`, `audio`, `pace`) and `brand/design.md`.
-   - **Create a new brand:** Ask 3–4 short questions in one turn (1. Brand/product name & tone, 2. Dark or light background + primary accent color, 3. Font style or clean default, 4. Aspect ratio `16:9` / `9:16` / `1:1`) and generate `brand/design.json` + `brand/design.md`.
-   - **Use starter defaults:** Keep the starter's neutral `brand/design.json` and move straight to the video.
-3. If `assets/README.md` is present, read it before picking or generating product visuals.
+If `brand/design.json` or `brand/about_me/` is missing (or the user wants to set up/refresh their brand):
 
-## Core workflow (automatic up to storyboard review)
+### 1. Ask for the creator's brand resources upfront
 
-Once the project and brand are ready, run steps 1–5 automatically and pause at step 5 for visual approval before rendering the final MP4:
+Do not guess brand colors, tone, or positioning when the creator already has live channels or files. Ask clearly (with compact options, best guess first) which resources to inspect:
 
-1. **Initialize project** (if new): `shotbook init [starter] <dir>`
-2. **Get the voiceover (creator voice first)**:
-   - **Ask for the user's own voiceover recording (`audio/voice.mp3` / `.wav`) or script first.**
-   - If the user has a script but no recording yet, offer two options:
-     1. Free zero-key **Edge TTS**: `shotbook tts script.txt --provider edge --out audio/voice.mp3 --json`
-     2. An optional user-configured BYOK HTTP TTS adapter (`--provider custom` with `SHOTBOOK_TTS_URL` and `TTS_API_KEY` in environment/`.env`)
-   - Time words: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`
-   - Trim dead air & normalize: `shotbook tighten audio/voice.mp3 --json` -> `audio/voice_tight.wav` + `audio/words_tight.json`
-3. **Gather & verify media**:
-   - Never fabricate screenshots or scrape unlicensed media.
-   - Fetch stock visuals with `shotbook stock "<query>" --out <video>/assets/broll --json` (Pexels -> Wikimedia Commons CC0/PD/CC-BY -> structured AI prompt handoff).
-   - Keep provenance in `stock_manifest.json` and `sfx/manifest.json`.
-4. **Write declarative scenes (`shots.json`)**:
-   - Anchor every scene with `at: "<exact words>"` copied verbatim from `words_tight.json`.
-   - Keep on-screen text exact to what the creator says — never paraphrase.
-   - Use one SFX at a time (`>= 0.35 s` apart); transition effects (`whoosh`, `riser`, `swell`) default to `align: "peak"` so Shotbook aligns their WAV energy peak to the spoken beat.
-   - Keep full-screen b-roll (`broll`) clean with zero overlapping text.
-5. **Compile & review storyboard FIRST**:
+- **Website URL** — extract product positioning, hero copy, palette, typography, logo, and screenshots.
+- **Local folder / UI codebase / references** — inspect `tailwind.config.*`, CSS variables, existing brand docs, logo files, product screenshots, or past video scripts.
+- **YouTube handle** (`@handle` or channel URL) — study long-form voice, hook cadence, thumbnail style, and audience level.
+- **Instagram ID** (`@handle` or profile URL) — study short-form Reels framing, spoken rhythm, cover styling, and bio positioning.
+- **Fast fallbacks** — *"Build a fresh brand in 4 quick visual questions"* or *"Use starter defaults (`Neutral Default`)"*.
+
+Record every provided handle/path/URL in `brand/design.json` under `sources` (`website`, `localRefs`, `youtube`, `instagram`, `references`) so future videos inherit them without re-asking.
+
+### 2. Initialize project folder
+
+If there is no Shotbook project folder yet, pick the closest starter and initialize:
+
+```bash
+shotbook init <starter> <dir> --json
+```
+
+Starters:
+- `saas-demo` — 16:9 software / product walkthrough
+- `short-reel` — 9:16 vertical short / reel
+- `explainer` — narrative / educational explainer
+
+## Reference guides (read only what the step needs)
+
+| When you need to... | Read |
+| --- | --- |
+| Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
+| Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
+| Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
+| Write `shots.json` across the 19 Shotbook scene kinds, fetch `shotbook stock`, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
+| Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
+
+## End-to-end editing workflow
+
+Always pass `--json` when running `shotbook` CLI commands programmatically so stdout returns `{ "ok": true, "data": ... }` or structured `{ "ok": false, "error": { "code", "message", "hint" } }`.
+
+1. **Preflight tools:** `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, and `edge-tts`. Never stop early on optional tools.
+2. **Brand & voice ready:** Load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`).
+3. **Voiceover first (or optional TTS):**
+   - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
+   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), or configured BYOK HTTP TTS (`--provider custom`).
+4. **Transcribe & optionally tighten pauses:**
+   - `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`
+   - Run the skipped-span check in `references/script-and-audio.md` (`> 4 s` internal gaps / `> 5 s` tail gap).
+   - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`).
+5. **Gather assets & write `shots.json`:**
+   - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
+   - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).
+   - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
+6. **Build & Storyboard Gate (before rendering):**
    - `shotbook build --json`
    - `shotbook storyboard --json`
-   - Inspect generated stills (`storyboard/` and `storyboard/index.html`) with the user before rendering full video. Fix overflow, overlaps, wrong crops, or mistimed highlights now.
-6. **Render & verify**:
+   - Visually inspect generated storyboard stills (`storyboard/index.html` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
+7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
    - `shotbook render --json`
-   - `shotbook check --json`
-   - Never claim audio sounds balanced or clean unless `shotbook check` passes (`-14 LUFS ±1`, `<= -1 dBTP` true peak, `>= 0.35 s` SFX spacing, and speech headroom above music).
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `shotbook doctor` | Verify FFmpeg, HyperFrames, Whisper, and optional TTS tools |
-| `shotbook init [starter]` | Create a project from a starter (`saas-demo`, `short-reel`, `explainer`) |
-| `shotbook tts <script>` | Generate optional voiceover via Edge TTS (free) or BYOK TTS provider |
-| `shotbook transcribe <audio>` | Produce word-level timestamps (`words.json`) |
-| `shotbook tighten <audio>` | Trim long pauses/breaths, normalize speech, remap timings |
-| `shotbook stock "<query>"` | Fetch license-safe B-roll/stills with manifest logging |
-| `shotbook build` | Match scenes to `words_tight.json` and emit HyperFrames scenes |
-| `shotbook storyboard` | Render one PNG still per scene for fast review |
-| `shotbook render` | Render final MP4 via HyperFrames + FFmpeg |
-| `shotbook check` | Run built-in audio (`ebur128` + SFX gaps) and frame checks |
-| `shotbook skill` | Install or update this skill across local coding agents |
-| `shotbook mcp` | *(Phase 2)* Run a local stdio MCP server for Shotbook |
-
-## Scene catalog (Phase 1 core)
-
-- **Typography & Narrative**: `headline`, `callout`, `comparison`, `chapter`, `list`
-- **Data & Diagrams**: `barchart`, `gauge`, `progress`, `flow`, `graph`
-- **Media & Product UI**: `screen` (with optional focus `highlight` box), `broll` (clean full-bleed footage, no overlaid text), `split`, `clip`, `placeholder`
-- **Simulated UI**: `terminal`, `code`, `chat`, `browser`
+   - `shotbook check --json` — must pass integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), and SFX spacing (`>= 0.35 s`).
+   - Sample and visually inspect transition frames from the rendered MP4.
 
 ## Guardrails
 
-- **Own voice first**: Never force synthetic TTS if the user wants to record or already provided `audio/voice.*`.
-- **Exact words**: On-screen text and `at` anchors come verbatim from the script/transcript.
-- **Ask when unclear**: If brand rules, voice preference, or missing recordings are ambiguous, ask concise option questions instead of guessing.
-- **No leaked secrets**: Never echo `.env` API keys (`PEXELS_API_KEY`, `TTS_API_KEY`, etc.) into logs, files, or prompts.
-- **Update dated rules**: When the creator locks a new visual or audio rule, record it in `brand/design.md` with today's date so future videos follow it automatically.
+- **Own voice first:** Never force synthetic TTS if the user wants to record or already supplied `audio/voice.*`.
+- **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy.
+- **No guessing:** When brand handles, local paths, voice choice, or missing recordings are ambiguous, ask crisp option questions.
+- **No leaked secrets:** Never echo `.env` secrets (`PEXELS_API_KEY`, `TTS_API_KEY`, etc.) in stdout, logs, storyboards, or committed files.
+- **Verify before claiming ready:** Never report audio levels without `shotbook check --json` or visual polish without checking storyboard and rendered frames.
+- **Dated brand rules:** Append every locked visual or audio rule from creator feedback to `brand/design.md` with today's date (`YYYY-MM-DD`).
