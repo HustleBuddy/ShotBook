@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analyzeWavPcm } from '@shotbook/engine'
@@ -108,6 +108,61 @@ export function repoAssetPath(...segments: string[]): string | null {
     join(selfDir, '..', '..', ...segments),
   ]
   return candidates.find((p) => existsSync(p)) ?? null
+}
+
+export interface ShotbookBuildInfo {
+  commit?: string
+  builtAt?: string
+}
+
+/** Read build-time commit metadata generated in `cli/dist/build-info.json`. */
+export function readBuildInfo(): ShotbookBuildInfo | null {
+  const infoPath = repoAssetPath('build-info.json') ?? repoAssetPath('dist', 'build-info.json')
+  if (!infoPath) return null
+  try {
+    const parsed = JSON.parse(readFileSync(infoPath, 'utf8')) as {
+      commit?: unknown
+      builtAt?: unknown
+    }
+    const commit =
+      typeof parsed.commit === 'string' && parsed.commit.trim() ? parsed.commit.trim() : undefined
+    const builtAt =
+      typeof parsed.builtAt === 'string' && parsed.builtAt.trim()
+        ? parsed.builtAt.trim()
+        : undefined
+    return commit || builtAt
+      ? { ...(commit ? { commit } : {}), ...(builtAt ? { builtAt } : {}) }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** Resolve the Shotbook repository root through symlinks/junctions when running from a checkout. */
+export function resolveShotbookRepoRoot(): { repoRoot: string; hasGit: boolean } | null {
+  let dir: string
+  try {
+    dir = dirname(realpathSync(fileURLToPath(import.meta.url)))
+  } catch {
+    dir = dirname(fileURLToPath(import.meta.url))
+  }
+  for (let i = 0; i < 6; i++) {
+    const pkgPath = join(dir, 'package.json')
+    if (existsSync(pkgPath) && existsSync(join(dir, 'cli', 'package.json'))) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { name?: string }
+        if (pkg.name === 'shotbook') {
+          return { repoRoot: dir, hasGit: existsSync(join(dir, '.git')) }
+        }
+      } catch {
+        // Ignore unreadable package.json
+      }
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
 }
 
 /** Resolve a JS entrypoint for HyperFrames so Windows Node never spawns `npx.cmd` without a shell. */

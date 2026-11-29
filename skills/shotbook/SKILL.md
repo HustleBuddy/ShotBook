@@ -70,7 +70,9 @@ Starters:
 
 Always pass `--json` when running `shotbook` CLI commands programmatically so stdout returns `{ "ok": true, "data": ... }` or structured `{ "ok": false, "error": { "code", "message", "hint" } }`.
 
-1. **Preflight tools:** `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, and `shotbook-skill` sync (run `shotbook skill` if missing or outdated). Never stop early on optional tools.
+1. **Preflight & update Shotbook:**
+   - If the user asked to *"Set up Shotbook"* (especially with `https://github.com/HustleBuddy/ShotBook`), don't stop just because `shotbook --version` already exists: run `shotbook update --json` (or `git pull --ff-only && bun install && bun run build && bun run cli skill` inside the checkout) so the CLI and skill match GitHub.
+   - Run `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, `shotbook-build`, and `shotbook-skill` sync. Never stop early on optional tools.
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand check --json` and `shotbook brand preview --json`.
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.

@@ -8,7 +8,7 @@
     "shotbook": "./dist/shotbook.mjs"
   },
   "scripts": {
-    "build": "bun build src/main.ts --target=node --format=esm --outfile=dist/shotbook.mjs && bun -e \"const fs=require('node:fs'),p=require('node:path');for(const d of ['starters','skills','worker']){const dst=p.join('dist',d);fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.join('..',d),dst,{recursive:true,filter:(s)=>!s.includes('__pycache__')&&!s.includes('.pytest_cache')&&!s.includes('node_modules')})}\"",
+    "build": "bun build src/main.ts --target=node --format=esm --outfile=dist/shotbook.mjs && bun -e \"const fs=require('node:fs'),p=require('node:path'),{execSync}=require('node:child_process');for(const d of ['starters','skills','worker']){const dst=p.join('dist',d);fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.join('..',d),dst,{recursive:true,filter:(s)=>!s.includes('__pycache__')&&!s.includes('.pytest_cache')&&!s.includes('node_modules')})}let commit='';try{commit=execSync('git rev-parse --short HEAD',{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}catch{}fs.writeFileSync(p.join('dist','build-info.json'),JSON.stringify({commit,builtAt:new Date().toISOString()},null,2))\"",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

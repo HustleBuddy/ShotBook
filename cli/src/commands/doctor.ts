@@ -1,6 +1,12 @@
 import { type DoctorReport, SHOTBOOK_VERSION, type ToolCheck } from '@shotbook/shared'
 import { c, info, ok, printSuccess, table, warn } from '../output.ts'
-import { findPythonCommand, resolveHyperframesCommand, runCommand } from '../project.ts'
+import {
+  findPythonCommand,
+  readBuildInfo,
+  resolveHyperframesCommand,
+  resolveShotbookRepoRoot,
+  runCommand,
+} from '../project.ts'
 import { checkSkillSync } from './skill.ts'
 
 function firstLine(s: string): string {
@@ -147,6 +153,21 @@ export function collectDoctorReport(): DoctorReport {
       installed: false,
       installHint: `Missing in ${skillSync.missingAgents.join(', ')}; run: shotbook skill`,
     })
+  }
+
+  const repo = resolveShotbookRepoRoot()
+  const buildInfo = readBuildInfo()
+  if (repo?.hasGit && buildInfo?.commit) {
+    const headRes = runCommand('git', ['rev-parse', '--short', 'HEAD'], repo.repoRoot)
+    const headCommit = headRes.status === 0 ? headRes.stdout.trim() : ''
+    if (headCommit && headCommit !== buildInfo.commit) {
+      tools.push({
+        name: 'shotbook-build',
+        required: false,
+        installed: false,
+        installHint: `CLI dist (${buildInfo.commit}) differs from git HEAD (${headCommit}); run: bun run build`,
+      })
+    }
   }
 
   const ready = tools.filter((t) => t.required).every((t) => t.installed)

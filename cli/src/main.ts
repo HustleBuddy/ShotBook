@@ -21,7 +21,9 @@ import {
   storyboardCommand,
 } from './commands/pipeline.ts'
 import { skillCommand } from './commands/skill.ts'
+import { updateCommand } from './commands/update.ts'
 import { CliError, c, printError, printSuccess } from './output.ts'
+import { readBuildInfo } from './project.ts'
 
 const HELP = `${c.bold('shotbook')} — edit videos in code from voiceover to verified MP4
 
@@ -30,6 +32,7 @@ ${c.bold('Usage')}
 
 ${c.bold('Setup & project')}
   doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
+  update [--check]         Pull latest Shotbook checkout, rebuild CLI, and sync agent skills
   init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
   brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
   assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
@@ -71,6 +74,7 @@ export function main(argv = process.argv.slice(2)): void {
         verbose: { type: 'boolean', default: false },
         quiet: { type: 'boolean', default: false },
         off: { type: 'boolean', default: false },
+        check: { type: 'boolean', default: false },
         force: { type: 'boolean', default: false },
         'brand-only': { type: 'boolean', default: false },
         'update-readme': { type: 'boolean', default: false },
@@ -96,11 +100,23 @@ export function main(argv = process.argv.slice(2)): void {
 
     const [cmd, ...rest] = parsed.positionals
     if (parsed.values.version) {
+      const buildInfo = readBuildInfo()
       if (json) {
-        printSuccess({ version: SHOTBOOK_VERSION }, true)
+        printSuccess(
+          {
+            version: SHOTBOOK_VERSION,
+            ...(buildInfo?.commit ? { commit: buildInfo.commit } : {}),
+            ...(buildInfo?.builtAt ? { builtAt: buildInfo.builtAt } : {}),
+          },
+          true,
+        )
         return
       }
-      console.log(`shotbook ${SHOTBOOK_VERSION}`)
+      console.log(
+        buildInfo?.commit
+          ? `shotbook ${SHOTBOOK_VERSION} (${buildInfo.commit})`
+          : `shotbook ${SHOTBOOK_VERSION}`,
+      )
       return
     }
     if (!cmd || parsed.values.help) {
@@ -239,6 +255,13 @@ export function main(argv = process.argv.slice(2)): void {
         skillCommand({
           off: Boolean(parsed.values.off),
           quiet: Boolean(parsed.values.quiet),
+          json,
+        })
+        break
+      case 'update':
+        updateCommand({
+          check: Boolean(parsed.values.check),
+          force: Boolean(parsed.values.force),
           json,
         })
         break

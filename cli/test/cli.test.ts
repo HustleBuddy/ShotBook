@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { checkSkillSync, skillCommand } from '../src/commands/skill.ts'
-import { loadBrandDesign, resolveHyperframesCommand } from '../src/project.ts'
+import {
+  loadBrandDesign,
+  resolveHyperframesCommand,
+  resolveShotbookRepoRoot,
+} from '../src/project.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..')
 const CLI_ENTRY = join(REPO_ROOT, 'cli', 'src', 'main.ts')
@@ -75,12 +79,31 @@ describe('shotbook CLI', () => {
         windowsHide: true,
       })
       expect(nodeVersionRes.status).toBe(0)
-      expect(JSON.parse(nodeVersionRes.stdout).data.version).toBe('0.1.0')
+      const versionData = JSON.parse(nodeVersionRes.stdout).data as {
+        version: string
+        commit?: string
+        builtAt?: string
+      }
+      expect(versionData.version).toBe('0.1.0')
+      expect(versionData.commit).toBeTruthy()
+      expect(existsSync(join(REPO_ROOT, 'cli', 'dist', 'build-info.json'))).toBe(true)
       expect(
         existsSync(
           join(REPO_ROOT, 'cli', 'dist', 'skills', 'shotbook', 'references', 'brand-onboarding.md'),
         ),
       ).toBe(true)
+
+      expect(resolveShotbookRepoRoot()?.repoRoot).toBe(REPO_ROOT)
+      const updateCheck = runCli(['update', '--check', '--json'])
+      expect(updateCheck.status).toBe(0)
+      const updateJson = JSON.parse(updateCheck.stdout) as {
+        ok: boolean
+        data: { mode: string; localCommit: string; distMatchesHead: boolean }
+      }
+      expect(updateJson.ok).toBe(true)
+      expect(updateJson.data.mode).toBe('git')
+      expect(updateJson.data.localCommit).toBeTruthy()
+      expect(updateJson.data.distMatchesHead).toBe(true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

@@ -73,12 +73,21 @@ Make a 60-second video for Example Brand about our product launch.
 | [Python](https://www.python.org) | 3.10+ | Media worker (`worker/`) |
 | `faster-whisper` & `edge-tts` | `pip install -r worker/requirements.txt` | Needed for local transcription (`transcribe`) and free Edge TTS (`tts`) |
 
-### 1. Clone and install
+### 1. Clone and install (or update an existing install)
 
 ```bash
 git clone https://github.com/HustleBuddy/ShotBook.git
 cd shotbook
 bun install
+bun run build
+```
+
+Already have Shotbook installed? Update the CLI, bundled templates, and agent skill to the latest commit before starting:
+
+```bash
+shotbook update
+# Or from your Shotbook checkout:
+git pull --ff-only && bun install && bun run build && bun run cli skill
 ```
 
 Optional Python worker packages (needed when running `transcribe` or `tts --provider edge`):
@@ -152,6 +161,7 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | Command | What it does |
 | --- | --- |
 | `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, `edge-tts`, and skill sync |
+| `shotbook update [--check]` | Pull latest Shotbook checkout, rebuild CLI, and sync agent skills |
 | `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
 | `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
