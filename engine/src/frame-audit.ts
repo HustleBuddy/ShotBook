@@ -1,4 +1,4 @@
-import type { BrandDesign, FrameAuditReport, FrameAuditSample } from '@shotbook/shared'
+import type { AspectRatio, BrandDesign, FrameAuditReport, FrameAuditSample } from '@shotbook/shared'
 
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000
@@ -108,10 +108,15 @@ export function evaluateFrameAudit(opts: {
       `Rendered video is ${opts.width}x${opts.height}, expected ${opts.expectedWidth}x${opts.expectedHeight}.`,
     )
   }
-  if (opts.captions?.enabled && opts.captions.maxBottomY > opts.height) {
-    warnings.push(
-      `Captions maxBottomY (${opts.captions.maxBottomY}px) exceeds video height (${opts.height}px).`,
-    )
+  if (opts.captions?.enabled) {
+    const aspect: AspectRatio =
+      opts.height > opts.width ? '9:16' : opts.width === opts.height ? '1:1' : '16:9'
+    const activeBottom = opts.captions.byAspect?.[aspect]?.maxBottomY ?? opts.captions.maxBottomY
+    if (activeBottom > opts.height) {
+      warnings.push(
+        `Captions maxBottomY (${activeBottom}px) exceeds video height (${opts.height}px).`,
+      )
+    }
   }
 
   return {

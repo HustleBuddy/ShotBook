@@ -17,8 +17,9 @@ Give Shotbook your voiceover (or script), brand resources, and `shots.json`. It 
 Before asking questions or starting a new edit, inspect what already exists in the current workspace or project folder:
 
 1. Check `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`who_i_am.md`, `how_you_work.md`, `voice.md`, `competitors.md`).
-2. Check `assets/README.md` if present before selecting or generating screenshots, logos, or mascots.
-3. If inside an app or product repo without `brand/design.json`, check `package.json`, `tailwind.config.*`, CSS token files (`globals.css`, `theme.css`), `README.md`, and `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` first so you never re-ask answers the repo already holds.
+2. Run `shotbook assets --json` (and inspect `assets/README.md` if present) before selecting or generating screenshots, logos, or mascots. If `assets/README.md` contains non-Shotbook kit terms (`edit_kit`, `shots.py`), translate or refresh it with `shotbook assets --update-readme --json`.
+3. Check for mismatched starter placeholder files (`script.txt`, `shots.json`, `audio/words.json`) when setting up a brand inside an existing folder — never leave generic `"Stop fighting timeline editors"` starter copy mixed into a brand setup without warning or replacing it.
+4. If inside an app or product repo without `brand/design.json`, check `package.json`, `tailwind.config.*`, CSS token files (`globals.css`, `theme.css`), `README.md`, and `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` first so you never re-ask answers the repo already holds.
 
 ## New user & brand resource intake
 
@@ -26,22 +27,28 @@ If `brand/design.json` or `brand/about_me/` is missing (or the user wants to set
 
 ### 1. Ask for the creator's brand resources upfront
 
-Do not guess brand colors, tone, or positioning when the creator already has live channels or files. Ask clearly (with compact options, best guess first) which resources to inspect:
+Do not guess brand colors, tone, or positioning when the creator already has live channels or files. Ask clearly (with compact options, best guess first) which resources to inspect (skip anything the prompt already supplied):
 
-- **Website URL** — extract product positioning, hero copy, palette, typography, logo, and screenshots.
-- **Local folder / UI codebase / references** — inspect `tailwind.config.*`, CSS variables, existing brand docs, logo files, product screenshots, or past video scripts.
+- **Website URL** — extract product positioning, hero copy, light/dark CSS tokens, web fonts, JSON-LD `sameAs` & footer social links, pricing/competitor comparisons, logo, and screenshots.
+- **Local folder / UI codebase / references** — inspect `tailwind.config.*`, CSS variables, existing brand docs, logo files (`dark` vs `light`), product screenshots, or past video scripts.
 - **YouTube handle** (`@handle` or channel URL) — study long-form voice, hook cadence, thumbnail style, and audience level.
 - **Instagram ID** (`@handle` or profile URL) — study short-form Reels framing, spoken rhythm, cover styling, and bio positioning.
 - **Fast fallbacks** — *"Build a fresh brand in 4 quick visual questions"* or *"Use starter defaults (`Neutral Default`)"*.
 
-Record every provided handle/path/URL in `brand/design.json` under `sources` (`website`, `localRefs`, `youtube`, `instagram`, `references`) so future videos inherit them without re-asking.
+Record every provided or website-discovered handle/path/URL in `brand/design.json` under `sources` (`website`, `localRefs`, `youtube`, `instagram`, `references`), along with `theme` (`dark` | `light`), `logos` (`dark`, `light`, `icon`), `colors.onAccent`, and `captions.byAspect`.
 
 ### 2. Initialize project folder
 
-If there is no Shotbook project folder yet, pick the closest starter and initialize:
+If there is no Shotbook project folder yet:
 
 ```bash
 shotbook init <starter> <dir> --json
+```
+
+If setting up a brand or workspace inside an existing folder that already contains `assets/` (without needing placeholder starter `script.txt` / `shots.json`), pass `--brand-only`:
+
+```bash
+shotbook init --brand-only <dir> --json
 ```
 
 Starters:
@@ -56,15 +63,15 @@ Starters:
 | Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
-| Write `shots.json` across the 19 Shotbook scene kinds, fetch `shotbook stock`, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
+| Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
 | Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
 ## End-to-end editing workflow
 
 Always pass `--json` when running `shotbook` CLI commands programmatically so stdout returns `{ "ok": true, "data": ... }` or structured `{ "ok": false, "error": { "code", "message", "hint" } }`.
 
-1. **Preflight tools:** `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, and `edge-tts`. Never stop early on optional tools.
-2. **Brand & voice ready:** Load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`).
+1. **Preflight tools:** `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, and `shotbook-skill` sync (run `shotbook skill` if missing or outdated). Never stop early on optional tools.
+2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand check --json` and `shotbook brand preview --json`.
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
    - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), or configured BYOK HTTP TTS (`--provider custom`).
@@ -72,8 +79,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`
    - Run the skipped-span check in `references/script-and-audio.md` (`> 4 s` internal gaps / `> 5 s` tail gap).
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`).
-   - `shotbook captions --json` -> exports `.srt` and styled `.ass` subtitles synced to `brand.captions` (and `shotbook build` compiles live DOM captions when `brand.captions.enabled` is `true`).
-   - `shotbook captions --json` -> exports `audio/captions.srt` and styled `audio/captions.ass` (while `brand.captions.enabled` also renders on-screen captions in `project/compositions/captions.html`).
+   - `shotbook captions --json` -> exports `audio/captions.srt` and styled `audio/captions.ass` synced to `brand.captions` (while `brand.captions.enabled` also renders on-screen captions in `project/compositions/captions.html`).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
    - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).

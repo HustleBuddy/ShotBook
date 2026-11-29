@@ -1,6 +1,7 @@
-import type { DoctorReport, ToolCheck } from '@shotbook/shared'
+import { type DoctorReport, SHOTBOOK_VERSION, type ToolCheck } from '@shotbook/shared'
 import { c, info, ok, printSuccess, table, warn } from '../output.ts'
 import { findPythonCommand, resolveHyperframesCommand, runCommand } from '../project.ts'
+import { checkSkillSync } from './skill.ts'
 
 function firstLine(s: string): string {
   return s.trim().split(/\r?\n/)[0]?.trim() ?? ''
@@ -123,6 +124,30 @@ export function collectDoctorReport(): DoctorReport {
       'Install free fallback TTS: pip install edge-tts (optional if recording your own voice)',
     ),
   ]
+
+  const skillSync = checkSkillSync()
+  if (skillSync.status === 'synced') {
+    tools.push({
+      name: 'shotbook-skill',
+      required: false,
+      installed: true,
+      version: `synced v${SHOTBOOK_VERSION} (${skillSync.detectedAgents.join(', ')})`,
+    })
+  } else if (skillSync.status === 'outdated') {
+    tools.push({
+      name: 'shotbook-skill',
+      required: false,
+      installed: false,
+      installHint: `Outdated in ${skillSync.outdatedAgents.join(', ')}; run: shotbook skill`,
+    })
+  } else if (skillSync.status === 'missing') {
+    tools.push({
+      name: 'shotbook-skill',
+      required: false,
+      installed: false,
+      installHint: `Missing in ${skillSync.missingAgents.join(', ')}; run: shotbook skill`,
+    })
+  }
 
   const ready = tools.filter((t) => t.required).every((t) => t.installed)
   return {

@@ -1,5 +1,6 @@
 {
   "name": "Clean Dark SaaS",
+  "theme": "dark",
   "colors": {
     "background": "#0E1117",
     "surface": "#161B24",
@@ -9,7 +10,8 @@
     "accent": "#10B981",
     "secondaryAccent": "#F59E0B",
     "positive": "#10B981",
-    "danger": "#EF4444"
+    "danger": "#EF4444",
+    "onAccent": "#0E1117"
   },
   "fonts": {
     "display": "Inter, system-ui, sans-serif",
@@ -19,7 +21,12 @@
   "captions": {
     "enabled": true,
     "fontSizePx": 54,
-    "maxBottomY": 780
+    "maxBottomY": 960,
+    "byAspect": {
+      "16:9": { "fontSizePx": 54, "maxBottomY": 960 },
+      "9:16": { "fontSizePx": 60, "maxBottomY": 1480 },
+      "1:1": { "fontSizePx": 52, "maxBottomY": 920 }
+    }
   },
   "audio": {
     "targetLufs": -14,

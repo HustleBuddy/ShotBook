@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { SHOTBOOK_VERSION } from '@shotbook/shared'
+import { assetsCommand, brandCommand } from './commands/brand.ts'
 import { doctorCommand } from './commands/doctor.ts'
 import { initCommand } from './commands/init.ts'
 import {
@@ -28,8 +29,10 @@ ${c.bold('Usage')}
   shotbook <command> [options]
 
 ${c.bold('Setup & project')}
-  doctor                   Check FFmpeg, HyperFrames, Python, Whisper, and Edge TTS
-  init [starter] [dir]     Create a project (saas-demo, short-reel, explainer)
+  doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
+  init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
+  brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
+  assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
   skill [--off]            Install or remove the Shotbook skill for coding agents
 
 ${c.bold('Voice & media')}
@@ -68,6 +71,14 @@ export function main(argv = process.argv.slice(2)): void {
         verbose: { type: 'boolean', default: false },
         quiet: { type: 'boolean', default: false },
         off: { type: 'boolean', default: false },
+        force: { type: 'boolean', default: false },
+        'brand-only': { type: 'boolean', default: false },
+        'update-readme': { type: 'boolean', default: false },
+        name: { type: 'string' },
+        theme: { type: 'string' },
+        website: { type: 'string' },
+        instagram: { type: 'string' },
+        youtube: { type: 'string' },
         project: { type: 'string', short: 'p' },
         out: { type: 'string', short: 'o' },
         provider: { type: 'string', default: 'edge' },
@@ -104,8 +115,36 @@ export function main(argv = process.argv.slice(2)): void {
       case 'doctor':
         doctorCommand(json)
         break
-      case 'init':
-        initCommand({ starter: rest[0], dir: rest[1], json })
+      case 'init': {
+        const brandOnly = Boolean(parsed.values['brand-only'])
+        const hasStarterFlag =
+          rest[0] === 'saas-demo' || rest[0] === 'short-reel' || rest[0] === 'explainer'
+        const starter = brandOnly && !hasStarterFlag ? undefined : rest[0]
+        const dir = brandOnly && !hasStarterFlag ? rest[0] : rest[1]
+        initCommand({ starter, dir, brandOnly, json })
+        break
+      }
+      case 'brand':
+        brandCommand({
+          action: rest[0],
+          projectDir,
+          outPath,
+          name: typeof parsed.values.name === 'string' ? parsed.values.name : undefined,
+          theme: typeof parsed.values.theme === 'string' ? parsed.values.theme : undefined,
+          website: typeof parsed.values.website === 'string' ? parsed.values.website : undefined,
+          instagram:
+            typeof parsed.values.instagram === 'string' ? parsed.values.instagram : undefined,
+          youtube: typeof parsed.values.youtube === 'string' ? parsed.values.youtube : undefined,
+          force: Boolean(parsed.values.force),
+          json,
+        })
+        break
+      case 'assets':
+        assetsCommand({
+          updateReadme: Boolean(parsed.values['update-readme']),
+          projectDir,
+          json,
+        })
         break
       case 'tts':
         ttsCommand({

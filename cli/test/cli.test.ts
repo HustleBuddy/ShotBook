@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { skillCommand } from '../src/commands/skill.ts'
+import { checkSkillSync, skillCommand } from '../src/commands/skill.ts'
 import { loadBrandDesign, resolveHyperframesCommand } from '../src/project.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..')
@@ -165,12 +165,19 @@ describe('shotbook CLI', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'shotbook-skill-'))
     try {
       const claudeSkillDir = join(tmp, '.claude', 'skills', 'shotbook')
+      const codexSkillDir = join(tmp, '.codex', 'skills', 'shotbook')
       mkdirSync(claudeSkillDir, { recursive: true })
+      mkdirSync(join(tmp, '.codex'), { recursive: true })
       mkdirSync(join(tmp, '.agents'), { recursive: true })
       writeFileSync(join(claudeSkillDir, 'stale.md'), 'obsolete')
+      expect(checkSkillSync(tmp).status).toBe('missing')
+
+      writeFileSync(join(claudeSkillDir, 'SKILL.md'), 'outdated-skill')
+      expect(checkSkillSync(tmp).status).toBe('outdated')
 
       skillCommand({ off: false, quiet: true, json: false }, tmp)
 
+      expect(checkSkillSync(tmp).status).toBe('synced')
       expect(existsSync(join(claudeSkillDir, 'stale.md'))).toBe(false)
       const expectedFiles = [
         'SKILL.md',
@@ -180,7 +187,11 @@ describe('shotbook CLI', () => {
         join('references', 'scene-catalog.md'),
         join('references', 'render-qc.md'),
       ]
-      for (const dir of [claudeSkillDir, join(tmp, '.agents', 'skills', 'shotbook')]) {
+      for (const dir of [
+        claudeSkillDir,
+        codexSkillDir,
+        join(tmp, '.agents', 'skills', 'shotbook'),
+      ]) {
         for (const rel of expectedFiles) {
           expect(existsSync(join(dir, rel))).toBe(true)
         }
@@ -188,6 +199,7 @@ describe('shotbook CLI', () => {
 
       skillCommand({ off: true, quiet: true, json: false }, tmp)
       expect(existsSync(claudeSkillDir)).toBe(false)
+      expect(existsSync(codexSkillDir)).toBe(false)
       expect(existsSync(join(tmp, '.agents', 'skills', 'shotbook'))).toBe(false)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
@@ -228,6 +240,75 @@ describe('shotbook CLI', () => {
       rmSync(tmp, { recursive: true, force: true })
     }
   })
+
+  test('init --brand-only, assets, brand check, and brand preview work around existing assets', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-brand-cli-'))
+    try {
+      mkdirSync(join(tmp, 'assets'), { recursive: true })
+      const tinyPng = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x03, 0x78, 0x00, 0x00, 0x00, 0xde, 0x08, 0x06,
+      ])
+      writeFileSync(join(tmp, 'assets', 'logo-horizontal-dark.png'), tinyPng)
+      writeFileSync(join(tmp, 'script.txt'), 'Old starter copy')
+
+      const initRes = runCli(['init', '--brand-only', tmp, '--json'])
+      expect(initRes.status).toBe(0)
+      const initJson = JSON.parse(initRes.stdout) as {
+        ok: boolean
+        data: { brandOnly: boolean; existingVideoFiles: string[] }
+      }
+      expect(initJson.ok).toBe(true)
+      expect(initJson.data.brandOnly).toBe(true)
+      expect(initJson.data.existingVideoFiles).toContain('script.txt')
+
+      const assetsRes = runCli(['assets', '--update-readme', '--project', tmp, '--json'])
+      expect(assetsRes.status).toBe(0)
+      const assetsJson = JSON.parse(assetsRes.stdout) as {
+        ok: boolean
+        data: { readmeUpdated: boolean; assets: Array<{ kind: string }> }
+      }
+      expect(assetsJson.ok).toBe(true)
+      expect(assetsJson.data.readmeUpdated).toBe(true)
+      expect(assetsJson.data.assets[0]?.kind).toBe('logo-dark')
+
+      const brandInitRes = runCli([
+        'brand',
+        'init',
+        '--name',
+        'DemoBrand',
+        '--theme',
+        'dark',
+        '--website',
+        'https://demo.example',
+        '--instagram',
+        '@demo.ig',
+        '--force',
+        '--project',
+        tmp,
+        '--json',
+      ])
+      expect(brandInitRes.status).toBe(0)
+      expect(existsSync(join(tmp, 'brand', 'preview.html'))).toBe(true)
+      const designRaw = JSON.parse(readFileSync(join(tmp, 'brand', 'design.json'), 'utf8')) as {
+        logos?: { dark?: string }
+        sources?: { instagram?: string }
+      }
+      expect(designRaw.logos?.dark).toBe('assets/logo-horizontal-dark.png')
+      expect(designRaw.sources?.instagram).toBe('@demo.ig')
+
+      const checkRes = runCli(['brand', 'check', '--project', tmp, '--json'])
+      expect(checkRes.status).toBe(0)
+      const checkJson = JSON.parse(checkRes.stdout) as { ok: boolean; data: { passed: boolean } }
+      expect(checkJson.ok).toBe(true)
+      expect(checkJson.data.passed).toBe(true)
+
+      const previewRes = runCli(['brand', 'preview', '--project', tmp, '--json'])
+      expect(previewRes.status).toBe(0)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 15_000)
 
   test('init -> build -> storyboard -> render -> check works end-to-end with HyperFrames', () => {
     const hf = resolveHyperframesCommand()

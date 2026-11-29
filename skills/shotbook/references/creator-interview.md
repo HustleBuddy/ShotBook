@@ -6,7 +6,7 @@ Capture who the creator is, who watches, their goals, and their authentic voice 
 
 Check and extract context silently from any supplied or local sources first:
 1. Existing `brand/about_me/` (`who_i_am.md`, `how_you_work.md`, `voice.md`, `competitors.md`)
-2. Supplied **Website URL** (product positioning, hero claims, pricing, customer proof)
+2. Supplied **Website URL** (product positioning, hero claims, pricing/free offer, competitive audit tables, customer proof, and social links in JSON-LD `sameAs` or footer)
 3. Supplied **Local folder / repo / docs** (`README.md`, `AGENTS.md`, launch posts, existing `script.txt` files)
 4. Supplied **YouTube handle** & **Instagram ID** (bio, recent titles/topics, typical length, spoken language mix)
 
@@ -38,4 +38,4 @@ Write concise, scannable Markdown using the creator's exact numbers and phrasing
 
 - **Specific beats vague:** "10,000 developer signups by Q4" beats "grow the channel."
 - **Refresh, don't clobber:** When updating an existing `brand/about_me/`, merge new goals/links and preserve proven voice notes.
-- **No fabrication:** Only record handles, metrics, and bio facts the creator confirmed or present directly in their files/links.
+- **No fabrication, no missed public facts:** Only record handles, metrics, and bio facts confirmed by the creator or directly present on their supplied site/files — and never write `"Not provided"` when the handle or competitor proof is published on the website they shared.

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { DEFAULT_BRAND, type TranscriptDocument } from '@shotbook/shared'
-import { buildCaptionGroups, formatAss, formatSrt } from '../src/captions.ts'
+import { buildCaptionGroups, formatAss, formatSrt, resolveCaptionLayout } from '../src/captions.ts'
 
 const SAMPLE_DOC: TranscriptDocument = {
   language: 'en',
@@ -66,5 +66,33 @@ describe('captions formatter', () => {
     expect(ass).toContain(
       'Dialogue: 0,0:00:00.10,0:00:01.90,Default,,0,0,0,,Stop fighting timeline editors.',
     )
+  })
+
+  test('resolves aspect overrides and scales 1080p maxBottomY safely when reused on 9:16', () => {
+    const layoutScaled = resolveCaptionLayout(
+      { ...DEFAULT_BRAND, captions: { enabled: true, fontSizePx: 52, maxBottomY: 780 } },
+      1080,
+      1920,
+    )
+    expect(layoutScaled.aspectRatio).toBe('9:16')
+    expect(layoutScaled.maxBottomY).toBeGreaterThan(1300)
+    expect(layoutScaled.marginBottomPx).toBeLessThan(600)
+
+    const layoutExplicit = resolveCaptionLayout(
+      {
+        ...DEFAULT_BRAND,
+        captions: {
+          enabled: true,
+          fontSizePx: 54,
+          maxBottomY: 960,
+          byAspect: { '9:16': { fontSizePx: 62, maxBottomY: 1500 } },
+        },
+      },
+      1080,
+      1920,
+    )
+    expect(layoutExplicit.fontSizePx).toBe(62)
+    expect(layoutExplicit.maxBottomY).toBe(1500)
+    expect(layoutExplicit.marginBottomPx).toBe(420)
   })
 })

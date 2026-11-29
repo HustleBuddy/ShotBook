@@ -8,7 +8,9 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 - Clean-room architecture, documentation, decision log, contributor guides, and agent skill foundation under MIT License.
 - Core Shotbook TypeScript workspaces (`shared/`, `engine/`, `cli/`), Python media worker (`worker/`), and zero-edit starters (`saas-demo`, `short-reel`, `explainer`).
-- HyperFrames v0.9.104 scene compiler supporting all 19 distinct scene kinds (`barchart` items, radial SVG `gauge`, milestone `progress`, `callout` vs `list`, `flow` vs `graph`, `browser` vs `screen` vs `clip`, `code` line numbers), `highlight.atWord` and `items[].atWord` cue timing, `stopDownSec` music pauses, transparent `captions.html` composition overlay, and automatic media staging.
+- Deterministic brand tooling (`shotbook brand check|preview|init`), zero-dependency raster asset scanner (`shotbook assets --update-readme`), `shotbook init --brand-only`, and `shotbook doctor` skill sync verification.
+- Extended `BrandDesign` (`theme`, `colors.onAccent`, `logos`, `assetsCatalog`, `captions.byAspect`), added the `endcard` scene kind (20 scene kinds total), wired `--sb-accent-2` / webfont loading / theme-aware CSS in the HyperFrames compiler, and enabled safe channel-root `../assets/` staging.
+- HyperFrames v0.9.104 scene compiler supporting all 20 distinct scene kinds (`barchart` items, radial SVG `gauge`, milestone `progress`, `callout` vs `list`, `flow` vs `graph`, `browser` vs `screen` vs `clip`, `code` line numbers, `endcard` logo+CTA), `highlight.atWord` and `items[].atWord` cue timing, `stopDownSec` music pauses, transparent `captions.html` composition overlay, and automatic media staging.
 - `shotbook captions` command exporting `.srt` and brand-styled `.ass` subtitle files from word timestamps synced to `brand/design.json`.
 - Deterministic sampled RGB24 frame audit (blank/resolution/caption bounds checks) and speech-vs-music RMS headroom validation in `shotbook check` (`--save-frames` support).
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running Biome lint, TypeScript checks, `bun test`, CLI bundle build, and `pytest worker/`.

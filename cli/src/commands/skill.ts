@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { CliError, info, ok, printSuccess } from '../output.ts'
 import { repoAssetPath } from '../project.ts'
 
@@ -12,12 +12,19 @@ interface AgentTarget {
   skills: string
 }
 
+export interface SkillSyncReport {
+  status: 'synced' | 'outdated' | 'missing' | 'no-agents' | 'no-source'
+  detectedAgents: string[]
+  outdatedAgents: string[]
+  missingAgents: string[]
+}
+
 export function detectAgents(home = homedir(), env = process.env): AgentTarget[] {
   const config = env.XDG_CONFIG_HOME || join(home, '.config')
   const shared = join(home, '.agents', 'skills')
   return [
     { name: 'Claude Code', home: join(home, '.claude'), skills: join(home, '.claude', 'skills') },
-    { name: 'Codex', home: join(home, '.codex'), skills: shared },
+    { name: 'Codex', home: join(home, '.codex'), skills: join(home, '.codex', 'skills') },
     { name: 'Cursor', home: join(home, '.cursor'), skills: join(home, '.cursor', 'skills') },
     { name: 'Gemini CLI', home: join(home, '.gemini'), skills: join(home, '.gemini', 'skills') },
     {
@@ -27,6 +34,75 @@ export function detectAgents(home = homedir(), env = process.env): AgentTarget[]
     },
     { name: 'Other agents', home: join(home, '.agents'), skills: shared },
   ]
+}
+
+function listFilesRelative(root: string, dir = root, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) listFilesRelative(root, full, out)
+    else out.push(relative(root, full).replaceAll('\\', '/'))
+  }
+  return out
+}
+
+/** Check whether installed agent copies of `skills/shotbook/` match the CLI's bundled skill files. */
+export function checkSkillSync(home = homedir(), env = process.env): SkillSyncReport {
+  const skillDir = repoAssetPath('skills', SKILL_NAME)
+  if (!skillDir || !existsSync(join(skillDir, 'SKILL.md'))) {
+    return {
+      status: 'no-source',
+      detectedAgents: [],
+      outdatedAgents: [],
+      missingAgents: [],
+    }
+  }
+  const found = detectAgents(home, env).filter((a) => existsSync(a.home))
+  if (found.length === 0) {
+    return {
+      status: 'no-agents',
+      detectedAgents: [],
+      outdatedAgents: [],
+      missingAgents: [],
+    }
+  }
+
+  const sourceFiles = listFilesRelative(skillDir)
+  const outdatedAgents: string[] = []
+  const missingAgents: string[] = []
+
+  for (const target of found) {
+    const label = target.name === 'Other agents' ? '.agents' : target.name
+    const installedRoot = join(target.skills, SKILL_NAME)
+    if (!existsSync(join(installedRoot, 'SKILL.md'))) {
+      missingAgents.push(label)
+      continue
+    }
+    const installedFiles = listFilesRelative(installedRoot)
+    const sameList =
+      installedFiles.length === sourceFiles.length &&
+      sourceFiles.every((f, idx) => installedFiles[idx] === f)
+    const sameContents =
+      sameList &&
+      sourceFiles.every(
+        (rel) =>
+          readFileSync(join(skillDir, rel), 'utf8') ===
+          readFileSync(join(installedRoot, rel), 'utf8'),
+      )
+    if (!sameContents) outdatedAgents.push(label)
+  }
+
+  const status =
+    outdatedAgents.length > 0 ? 'outdated' : missingAgents.length > 0 ? 'missing' : 'synced'
+
+  return {
+    status,
+    detectedAgents: found.map((a) => (a.name === 'Other agents' ? '.agents' : a.name)),
+    outdatedAgents,
+    missingAgents,
+  }
 }
 
 export function skillCommand(

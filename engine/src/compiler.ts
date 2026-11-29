@@ -8,7 +8,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   type BrandDesign,
   DEFAULT_BRAND,
@@ -17,7 +17,8 @@ import {
   type TranscriptWord,
 } from '@shotbook/shared'
 import { findCueWordSec } from './align.ts'
-import { buildCaptionGroups } from './captions.ts'
+import { buildGoogleFontsLinks, inferBrandTheme, pickOnAccentColor } from './brand.ts'
+import { buildCaptionGroups, resolveCaptionLayout } from './captions.ts'
 
 export interface CompileMusicInput {
   src: string
@@ -152,7 +153,7 @@ function stageMediaFile(
   return stagedPath
 }
 
-/** Validate media `src` as a safe relative project asset path and stage inside `project/media/`. */
+/** Validate media `src` as a safe relative project (or sibling `../assets/`) path and stage inside `project/media/`. */
 export function resolveSceneMediaSrc(
   rawSrc: string | undefined,
   projectDir: string,
@@ -176,13 +177,83 @@ export function resolveSceneMediaSrc(
       `SVG media "${trimmed}" is disallowed in scene media tags; use PNG, JPG, WebP, or MP4.`,
     )
   }
+
+  const projectResolved = resolve(projectDir)
+  const normalizedSlashes = trimmed.replaceAll('\\', '/')
+  if (normalizedSlashes.startsWith('../assets/')) {
+    const parentAssetsRoot = resolve(dirname(projectResolved), 'assets')
+    const relInsideAssets = normalizedSlashes.slice('../assets/'.length)
+    const absShared = confinePath(parentAssetsRoot, relInsideAssets)
+    const stagedDest = confinePath(join(mediaDir, 'shared-assets'), relInsideAssets)
+    if (existsSync(absShared)) {
+      copyIfChanged(absShared, stagedDest)
+    }
+    return relative(htmlSubdir, stagedDest).replaceAll('\\', '/')
+  }
+
   const absAsset = confinePath(projectDir, trimmed)
-  const relFromProject = relative(resolve(projectDir), absAsset)
+  const relFromProject = relative(projectResolved, absAsset)
   const stagedDest = confinePath(mediaDir, relFromProject)
   if (existsSync(absAsset)) {
     copyIfChanged(absAsset, stagedDest)
   }
   return relative(htmlSubdir, stagedDest).replaceAll('\\', '/')
+}
+
+const LOCAL_FONT_EXTS = new Set(['.woff2', '.woff', '.ttf', '.otf'])
+
+function buildBrandFontHead(
+  brand: BrandDesign,
+  projectDir: string,
+  htmlSubdir: string,
+  mediaDir: string,
+): { linkTags: string; fontFacesCss: string } {
+  const linkTags = buildGoogleFontsLinks(brand)
+  const fontDirs = [
+    join(resolve(projectDir), 'brand', 'fonts'),
+    join(dirname(resolve(projectDir)), 'brand', 'fonts'),
+  ]
+  const fontDir = fontDirs.find((d) => existsSync(d))
+  if (!fontDir) return { linkTags, fontFacesCss: '' }
+
+  const primaryDisplay =
+    brand.fonts.display
+      .split(',')[0]
+      ?.trim()
+      .replace(/^['"]|['"]$/g, '') || 'BrandDisplay'
+  const faces: string[] = []
+  for (const entry of readdirSync(fontDir).sort()) {
+    const ext = extname(entry).toLowerCase()
+    if (!LOCAL_FONT_EXTS.has(ext)) continue
+    const absFont = join(fontDir, entry)
+    const staged = confinePath(join(mediaDir, 'fonts'), entry)
+    copyIfChanged(absFont, staged)
+    const relUrl = relative(htmlSubdir, staged).replaceAll('\\', '/')
+    const format =
+      ext === '.woff2'
+        ? 'woff2'
+        : ext === '.woff'
+          ? 'woff'
+          : ext === '.otf'
+            ? 'opentype'
+            : 'truetype'
+    const stem = entry.slice(0, -ext.length)
+    const family =
+      stem.replace(/[-_](?:regular|medium|semibold|bold|extrabold|\d{3})$/i, '') || primaryDisplay
+    const weight = /extrabold|800/i.test(stem)
+      ? 800
+      : /bold|700/i.test(stem)
+        ? 700
+        : /semibold|600/i.test(stem)
+          ? 600
+          : /medium|500/i.test(stem)
+            ? 500
+            : 400
+    faces.push(
+      `@font-face { font-family: '${family.replaceAll("'", '')}'; src: url('${escapeHtml(relUrl)}') format('${format}'); font-weight: ${weight}; font-display: swap; }`,
+    )
+  }
+  return { linkTags, fontFacesCss: faces.join('\n') }
 }
 
 /** Generate sanitized CSS custom properties from a Shotbook brand design object. */
@@ -191,6 +262,7 @@ export function brandCssVars(brand: BrandDesign): string {
   const d = DEFAULT_BRAND.colors
   const f = brand.fonts
   const df = DEFAULT_BRAND.fonts
+  const onAccent = pickOnAccentColor(brand)
   return `:root {
   --sb-bg: ${sanitizeColor(c.background, d.background)};
   --sb-surface: ${sanitizeColor(c.surface, d.surface)};
@@ -199,6 +271,7 @@ export function brandCssVars(brand: BrandDesign): string {
   --sb-muted: ${sanitizeColor(c.muted, d.muted)};
   --sb-accent: ${sanitizeColor(c.accent, d.accent)};
   --sb-accent-2: ${sanitizeColor(c.secondaryAccent, d.secondaryAccent)};
+  --sb-on-accent: ${sanitizeColor(onAccent, '#0B1118')};
   --sb-positive: ${sanitizeColor(c.positive, d.positive)};
   --sb-danger: ${sanitizeColor(c.danger, d.danger)};
   --sb-font-display: ${sanitizeFont(f.display, df.display)};
@@ -252,6 +325,7 @@ function renderWindowMedia(
 
 function renderSceneInnerHtml(
   scene: ResolvedScene,
+  brand: BrandDesign,
   durationSec: number,
   projectDir: string,
   htmlSubdir: string,
@@ -494,6 +568,24 @@ function renderSceneInnerHtml(
         <h2 class="sb-h2">${escapeHtml(input.label ?? scene.id)}</h2>
         <p class="sb-sub">${escapeHtml(input.note ?? input.title ?? scene.at)}</p>
       </div>`
+    case 'endcard': {
+      const theme = inferBrandTheme(brand)
+      const fallbackLogo =
+        theme === 'light'
+          ? (brand.logos?.light ?? brand.logos?.dark)
+          : (brand.logos?.dark ?? brand.logos?.light)
+      const rawLogoSrc = input.src ?? fallbackLogo
+      const logoSrc = rawLogoSrc
+        ? resolveSceneMediaSrc(rawLogoSrc, projectDir, htmlSubdir, mediaDir)
+        : ''
+      const ctaText = input.cta ?? input.label
+      return `<div class="sb-center sb-endcard">
+        ${logoSrc ? `<img class="sb-endcard-logo" src="${escapeHtml(logoSrc)}" alt="${escapeHtml(brand.name)}" />` : ''}
+        ${input.title ? `<h1 class="sb-title">${highlightText(input.title)}</h1>` : ''}
+        ${input.subtitle ? `<p class="sb-sub">${escapeHtml(input.subtitle)}</p>` : ''}
+        ${ctaText ? `<div class="sb-endcard-cta">${escapeHtml(ctaText)}</div>` : ''}
+      </div>`
+    }
   }
 }
 
@@ -521,7 +613,7 @@ html, body { width: ${width}px; height: ${height}px; overflow: hidden; backgroun
 .sb-center { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; max-width: ${centerMax}px; }
 .sb-headline .sb-line { font-family: var(--sb-font-display); font-size: ${headlineSize}px; font-weight: 800; line-height: 1.06; letter-spacing: -0.02em; }
 .sb-accent { color: var(--sb-accent); }
-.sb-eyebrow { font-family: var(--sb-font-mono); font-size: 20px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--sb-accent); }
+.sb-eyebrow { font-family: var(--sb-font-mono); font-size: 20px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--sb-accent-2); }
 .sb-title { font-family: var(--sb-font-display); font-size: ${titleSize}px; font-weight: 800; line-height: 1.1; }
 .sb-h2 { font-family: var(--sb-font-display); font-size: ${h2Size}px; font-weight: 700; }
 .sb-sub { font-size: ${subSize}px; color: var(--sb-muted); max-width: ${Math.round(width * 0.72)}px; }
@@ -532,7 +624,7 @@ html, body { width: ${width}px; height: ${height}px; overflow: hidden; backgroun
 .sb-callout-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--sb-accent); flex-shrink: 0; }
 .sb-ordered-list { display: flex; flex-direction: column; gap: 16px; width: min(760px, 88%); text-align: left; }
 .sb-list-row { display: flex; align-items: center; gap: 20px; background: var(--sb-surface); border: 1px solid var(--sb-border); border-radius: 16px; padding: 20px 28px; font-size: 28px; font-weight: 600; }
-.sb-list-num { font-family: var(--sb-font-mono); color: var(--sb-accent); font-size: 24px; font-weight: 700; }
+.sb-list-num { font-family: var(--sb-font-mono); color: var(--sb-accent-2); font-size: 24px; font-weight: 700; }
 .sb-split { display: grid; grid-template-columns: ${splitCols}; gap: 28px; width: 100%; height: ${splitHeight}; align-items: stretch; }
 .sb-comparison { grid-template-columns: ${compCols}; }
 .sb-vs-badge { align-self: center; justify-self: center; font-family: var(--sb-font-mono); font-size: 20px; font-weight: 800; color: var(--sb-accent); border: 1px solid var(--sb-border); background: var(--sb-surface); border-radius: 999px; padding: 10px 18px; }
@@ -561,19 +653,19 @@ html, body { width: ${width}px; height: ${height}px; overflow: hidden; backgroun
 .sb-progress-steps { width: 100%; display: flex; justify-content: space-between; font-size: 20px; color: var(--sb-muted); }
 .sb-flow { display: flex; flex-direction: ${flowDir}; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: center; }
 .sb-node { background: var(--sb-surface); border: 1px solid var(--sb-border); border-radius: 14px; padding: 22px 32px; font-size: 28px; font-weight: 600; }
-.sb-arrow { font-family: var(--sb-font-mono); font-size: 28px; color: var(--sb-accent); }
+.sb-arrow { font-family: var(--sb-font-mono); font-size: 28px; color: var(--sb-accent-2); }
 .sb-graph-grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
 .sb-graph-node { background: var(--sb-surface); border: 2px solid var(--sb-accent); border-radius: 16px; padding: 22px 30px; min-width: 210px; text-align: left; }
-.sb-graph-idx { font-family: var(--sb-font-mono); font-size: 16px; color: var(--sb-accent); margin-bottom: 6px; }
+.sb-graph-idx { font-family: var(--sb-font-mono); font-size: 16px; color: var(--sb-accent-2); margin-bottom: 6px; }
 .sb-graph-label { font-size: 26px; font-weight: 700; }
 .sb-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sb-window { width: 100%; height: 100%; background: var(--sb-surface); border: 1px solid var(--sb-border); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
-.sb-clip-frame { width: 100%; height: 100%; background: #000; border: 1px solid var(--sb-border); border-radius: 18px; display: flex; overflow: hidden; }
+.sb-clip-frame { width: 100%; height: 100%; background: var(--sb-bg); border: 1px solid var(--sb-border); border-radius: 18px; display: flex; overflow: hidden; }
 .sb-chrome { height: 48px; padding: 0 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--sb-border); flex-shrink: 0; }
 .sb-chrome span { width: 11px; height: 11px; border-radius: 50%; background: rgba(128,128,128,0.35); }
 .sb-chrome em { margin-left: 12px; font-style: normal; font-family: var(--sb-font-mono); font-size: 16px; color: var(--sb-muted); }
 .sb-url-pill { margin-left: 14px; padding: 4px 16px; border-radius: 999px; background: rgba(128,128,128,0.14); font-family: var(--sb-font-mono); font-size: 16px; color: var(--sb-muted); }
-.sb-lang-badge { margin-left: auto; font-family: var(--sb-font-mono); font-size: 14px; color: var(--sb-accent); text-transform: uppercase; }
+.sb-lang-badge { margin-left: auto; font-family: var(--sb-font-mono); font-size: 14px; color: var(--sb-accent-2); text-transform: uppercase; }
 .sb-viewport { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .sb-viewport img, .sb-viewport video { width: 100%; height: 100%; object-fit: contain; }
 .sb-placeholder-msg { font-size: 30px; color: var(--sb-muted); padding: 32px; text-align: center; }
@@ -581,10 +673,13 @@ html, body { width: ${width}px; height: ${height}px; overflow: hidden; backgroun
 .sb-code { padding: 32px; font-family: var(--sb-font-mono); font-size: ${codeSize}px; line-height: 1.6; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
 .sb-code-row { display: flex; gap: 18px; align-items: baseline; }
 .sb-ln { color: var(--sb-muted); opacity: 0.6; user-select: none; min-width: 2ch; }
-.sb-code-hl { background: rgba(34, 197, 94, 0.16); border-left: 4px solid var(--sb-accent); padding-left: 12px; }
+.sb-code-hl { background: color-mix(in srgb, var(--sb-accent) 16%, transparent); border-left: 4px solid var(--sb-accent); padding-left: 12px; }
 .sb-chat { padding: 28px; display: flex; flex-direction: column; gap: 16px; }
 .sb-msg { display: flex; gap: 16px; font-size: 26px; padding: 14px 18px; border-radius: 12px; background: rgba(128,128,128,0.1); }
 .sb-msg strong { font-family: var(--sb-font-mono); color: var(--sb-accent); min-width: 96px; }
+.sb-endcard { gap: 24px; }
+.sb-endcard-logo { max-width: ${Math.round(width * 0.36)}px; max-height: ${Math.round(height * 0.16)}px; object-fit: contain; }
+.sb-endcard-cta { display: inline-flex; align-items: center; justify-content: center; padding: 16px 36px; border-radius: 999px; background: var(--sb-accent); color: var(--sb-on-accent); font-family: var(--sb-font-display); font-size: 28px; font-weight: 800; }
 `
 }
 
@@ -681,6 +776,7 @@ export function renderSceneHtml(
   const safeDur = finiteNumber(visualDurationSec ?? scene.durationSec, 1, 0.01, 36000)
   const safeStart = visualStartSec ?? scene.startSec
   const escapedId = escapeHtml(scene.id)
+  const { linkTags, fontFacesCss } = buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
 
   return `<!doctype html>
 <html lang="en">
@@ -688,13 +784,13 @@ export function renderSceneHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${safeW}, height=${safeH}" />
   <title>${escapedId} (${escapeHtml(scene.kind)})</title>
-  <script src="${GSAP_CDN_URL}"></script>
-  <style>${brandCssVars(brand)}\n${buildSceneCss(safeW, safeH)}</style>
+  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${GSAP_CDN_URL}"></script>
+  <style>${fontFacesCss ? `${fontFacesCss}\n` : ''}${brandCssVars(brand)}\n${buildSceneCss(safeW, safeH)}</style>
 </head>
 <body>
   <div id="root" data-composition-id="${escapedId}" data-width="${safeW}" data-height="${safeH}" data-start="0" data-duration="${safeDur}">
     <main id="${escapedId}-stage" class="sb-stage clip" data-start="0" data-duration="${safeDur}" data-scene-id="${escapedId}" data-scene-kind="${escapeHtml(scene.kind)}">
-      ${renderSceneInnerHtml(scene, safeDur, projectDir, htmlSubdir, mediaDir)}
+      ${renderSceneInnerHtml(scene, brand, safeDur, projectDir, htmlSubdir, mediaDir)}
     </main>
     <script>
     ${buildSceneMotionScript(scene, safeStart, safeDur)}
@@ -711,6 +807,9 @@ function renderCaptionsCompositionHtml(
   width: number,
   height: number,
   totalDurationSec: number,
+  projectDir = process.cwd(),
+  htmlSubdir = join(projectDir, 'project', 'compositions'),
+  mediaDir = join(resolve(projectDir), 'project', 'media'),
 ): string | null {
   const maxWordsPerCue = height > width ? 4 : 6
   const cues = buildCaptionGroups(words, { maxWordsPerCue })
@@ -719,14 +818,12 @@ function renderCaptionsCompositionHtml(
   const safeW = finiteNumber(width, 1920, 128, 7680)
   const safeH = finiteNumber(height, 1080, 128, 7680)
   const safeDur = roundMs(Math.max(0.05, totalDurationSec))
-  const safeFontPx = Math.max(28, Math.min(72, Math.round(brand.captions.fontSizePx)))
-  const clampedMaxBottom = Math.min(
-    safeH - 40,
-    Math.max(140, finiteNumber(brand.captions.maxBottomY, safeH - 96, 120, safeH)),
-  )
-  const bottomPx = Math.max(40, Math.round(safeH - clampedMaxBottom))
+  const layout = resolveCaptionLayout(brand, safeW, safeH)
+  const safeFontPx = Math.max(28, Math.min(72, layout.fontSizePx))
+  const bottomPx = Math.max(40, layout.marginBottomPx)
   const sidePad = Math.max(48, Math.round(safeW * 0.1))
   const maxPillWidth = Math.round(safeW * 0.8)
+  const { linkTags, fontFacesCss } = buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
 
   const cueElements: string[] = []
   const tweenLines: string[] = ['const tl = gsap.timeline({ paused: true });']
@@ -756,8 +853,8 @@ function renderCaptionsCompositionHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${safeW}, height=${safeH}" />
   <title>Captions</title>
-  <script src="${GSAP_CDN_URL}"></script>
-  <style>${brandCssVars(brand)}
+  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${GSAP_CDN_URL}"></script>
+  <style>${fontFacesCss ? `${fontFacesCss}\n` : ''}${brandCssVars(brand)}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${safeW}px; height: ${safeH}px; overflow: hidden; background: transparent; pointer-events: none; font-family: var(--sb-font-body); }
 #root { position: relative; width: ${safeW}px; height: ${safeH}px; overflow: hidden; background: transparent; pointer-events: none; }
@@ -997,6 +1094,9 @@ export function compileProject(opts: CompileOptions): CompileResult {
       safeW,
       safeH,
       totalDurationSec,
+      projectDir,
+      compositionsDir,
+      mediaDir,
     )
     if (capHtml) {
       const capPath = confinePath(compositionsDir, 'captions.html')

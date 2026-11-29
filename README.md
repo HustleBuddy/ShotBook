@@ -39,7 +39,7 @@ flowchart LR
 2. **Initialize from a starter.** `shotbook init` scaffolds `shotbook.json`, `brand/design.json`, `shots.json`, and working folders (`audio/`, `assets/`, `sfx/`).
 3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
 4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`).
-5. **Storyboard before full render.** `shotbook build` aligns 19 built-in HTML/CSS scene kinds sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
+5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
 6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks.
 
 ## Quick start
@@ -87,10 +87,11 @@ Optional Python worker packages (needed when running `transcribe` or `tts --prov
 pip install -r worker/requirements.txt
 ```
 
-### 2. Check your environment
+### 2. Check your environment and install the agent skill
 
 ```bash
 bun run cli doctor
+bun run cli skill
 ```
 
 ### 3. Create a starter project
@@ -150,8 +151,10 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 
 | Command | What it does |
 | --- | --- |
-| `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, and `edge-tts` |
-| `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`) |
+| `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, `edge-tts`, and skill sync |
+| `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
+| `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
+| `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
 | `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`) or BYOK HTTP (`--provider custom`) |
 | `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` |
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
@@ -224,7 +227,7 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
 | --- | --- |
 | `cli/` | Command parsing, environment diagnostics (`doctor`), project loading, JSON/human output |
 | `shared/` | Node-safe TypeScript schemas for scenes, `BrandDesign`, transcripts, and CLI errors |
-| `engine/` | Word-cue aligner, 19-kind HTML/CSS scene compiler, SRT/ASS & live captions, WAV PCM/audio & frame verifier |
+| `engine/` | Word-cue aligner, 20-kind HTML/CSS scene compiler, WCAG brand/asset checker, SRT/ASS & live captions, WAV PCM/audio & frame verifier |
 | `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
 | `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
 | `skills/shotbook/` | Modular agent skill (`SKILL.md` + 5 workflow guides in `references/`) installed via `shotbook skill` |
@@ -250,7 +253,7 @@ pytest worker/
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| Phase 1 | Local CLI, 19 scene kinds, word aligner, captions, storyboard, HyperFrames render, `ebur128`/PCM + frame audit, CI, agent skill | Implemented (`v0.1.0` pre-release) |
+| Phase 1 | Local CLI, 20 scene kinds, brand/asset checker, word aligner, captions, storyboard, HyperFrames render, `ebur128`/PCM + frame audit, CI, agent skill | Implemented (`v0.1.0` pre-release) |
 | Phase 2 | Local `127.0.0.1` storyboard dashboard, `shotbook mcp`, multi-aspect export presets, procedural SFX pack generator (`shotbook sfx init`), additional BYOK TTS adapters | Planned |
 | Phase 3 | Cloud rendering API, managed AI credits, shareable storyboard review links | Planned |
 | Phase 4 | Webhooks, GitHub Actions, vertical scene packs, community plugins | Planned |

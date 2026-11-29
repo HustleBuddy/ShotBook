@@ -1,5 +1,6 @@
 {
   "name": "High-Contrast Reel",
+  "theme": "dark",
   "colors": {
     "background": "#0B0D12",
     "surface": "#151923",
@@ -9,7 +10,8 @@
     "accent": "#F59E0B",
     "secondaryAccent": "#10B981",
     "positive": "#10B981",
-    "danger": "#EF4444"
+    "danger": "#EF4444",
+    "onAccent": "#0B0D12"
   },
   "fonts": {
     "display": "Inter, system-ui, sans-serif",
@@ -19,7 +21,12 @@
   "captions": {
     "enabled": true,
     "fontSizePx": 60,
-    "maxBottomY": 1480
+    "maxBottomY": 1480,
+    "byAspect": {
+      "16:9": { "fontSizePx": 54, "maxBottomY": 960 },
+      "9:16": { "fontSizePx": 60, "maxBottomY": 1480 },
+      "1:1": { "fontSizePx": 52, "maxBottomY": 920 }
+    }
   },
   "audio": {
     "targetLufs": -14,

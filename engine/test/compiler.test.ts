@@ -156,6 +156,12 @@ describe('scene compiler', () => {
             lines: ['const ready = true', 'export { ready }'],
             highlightLines: [2],
           },
+          {
+            at: 'code',
+            kind: 'endcard',
+            title: 'Ship cleanly',
+            cta: 'Try free',
+          },
         ],
         transcript,
       )
@@ -168,6 +174,12 @@ describe('scene compiler', () => {
         fps: 30,
         brand: {
           ...DEFAULT_BRAND,
+          fonts: {
+            display: 'Poppins, Inter, sans-serif',
+            body: 'Poppins, sans-serif',
+            mono: 'JetBrains Mono, monospace',
+          },
+          logos: { dark: 'assets/app.png' },
           captions: { ...DEFAULT_BRAND.captions, enabled: false },
         },
         scenes: resolved,
@@ -181,6 +193,8 @@ describe('scene compiler', () => {
       const gaugeHtml = readFileSync(join(compiled.compositionsDir, 'scene-01.html'), 'utf8')
       expect(gaugeHtml).toContain('sb-gauge-arc')
       expect(gaugeHtml).toContain('stroke-dashoffset="8"')
+      expect(gaugeHtml).toContain('fonts.googleapis.com/css2?family=Poppins')
+      expect(gaugeHtml).toContain('--sb-accent-2')
 
       const browserHtml = readFileSync(join(compiled.compositionsDir, 'scene-02.html'), 'utf8')
       expect(browserHtml).toContain('https://shotbook.dev')
@@ -192,6 +206,12 @@ describe('scene compiler', () => {
       expect(codeHtml).toContain('sb-ln')
       expect(codeHtml).toContain('typescript')
       expect(codeHtml).toContain('sb-code-hl')
+      expect(codeHtml).toContain('color-mix(in srgb, var(--sb-accent)')
+
+      const endcardHtml = readFileSync(join(compiled.compositionsDir, 'scene-04.html'), 'utf8')
+      expect(endcardHtml).toContain('sb-endcard-logo')
+      expect(endcardHtml).toContain('sb-endcard-cta')
+      expect(endcardHtml).toContain('Try free')
 
       const rootHtml = readFileSync(join(compiled.hyperframesDir, 'index.html'), 'utf8')
       // stopDownSec (1.2s at t=2.0s) splits bg-music into two segments with media-start resume
@@ -261,6 +281,23 @@ describe('scene compiler', () => {
           fps: 30,
           brand: DEFAULT_BRAND,
           scenes: unsafeScenes,
+          sfxEvents: [],
+        }),
+      ).toThrow()
+
+      const escapeScenes = resolveScenes(
+        [{ at: 'Hello', kind: 'broll', src: '../outside-secret.png' }],
+        transcript,
+      )
+      expect(() =>
+        compileProject({
+          projectDir: dir,
+          title: 'Safe',
+          width: 1920,
+          height: 1080,
+          fps: 30,
+          brand: DEFAULT_BRAND,
+          scenes: escapeScenes,
           sfxEvents: [],
         }),
       ).toThrow()

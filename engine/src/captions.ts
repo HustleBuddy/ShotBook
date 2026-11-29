@@ -1,10 +1,46 @@
 import {
+  type AspectRatio,
   type BrandDesign,
   type CaptionCue,
   DEFAULT_BRAND,
   type TranscriptDocument,
   type TranscriptWord,
 } from '@shotbook/shared'
+
+export interface CaptionLayoutMetrics {
+  aspectRatio: AspectRatio
+  fontSizePx: number
+  maxBottomY: number
+  marginBottomPx: number
+}
+
+/** Resolve caption size and safe bottom margin across 16:9, 9:16, and 1:1 canvases. */
+export function resolveCaptionLayout(
+  brand: BrandDesign,
+  width: number,
+  height: number,
+): CaptionLayoutMetrics {
+  const safeW = Math.max(128, Math.round(width))
+  const safeH = Math.max(128, Math.round(height))
+  const aspectRatio: AspectRatio = safeH > safeW ? '9:16' : safeW === safeH ? '1:1' : '16:9'
+  const override = brand.captions.byAspect?.[aspectRatio]
+  const rawFont = override?.fontSizePx ?? brand.captions.fontSizePx
+  const fontSizePx = Math.max(24, Math.min(120, Math.round(rawFont)))
+
+  let rawMaxBottom = override?.maxBottomY ?? brand.captions.maxBottomY
+  // If a 1080p landscape maxBottomY is reused on a 9:16 canvas without an explicit override,
+  // scale cleanly into the lower safe area instead of placing captions in the top half.
+  if (override?.maxBottomY === undefined && aspectRatio === '9:16' && rawMaxBottom <= 1080) {
+    rawMaxBottom = Math.min(
+      safeH - 200,
+      Math.max(Math.round(safeH * 0.68), Math.round((rawMaxBottom / 1080) * safeH)),
+    )
+  }
+
+  const maxBottomY = Math.min(safeH - 24, Math.max(120, Math.round(rawMaxBottom)))
+  const marginBottomPx = Math.max(24, Math.round(safeH - maxBottomY))
+  return { aspectRatio, fontSizePx, maxBottomY, marginBottomPx }
+}
 
 export interface CaptionGroupOptions {
   maxWordsPerCue?: number
@@ -165,9 +201,9 @@ export function formatAss(
   const height = Math.max(128, Math.round(opts.height ?? 1080))
   const brand = opts.brand ?? DEFAULT_BRAND
   const fontFamily = brand.fonts.body.split(',')[0]?.trim().replace(/['"]/g, '') || 'Inter'
-  const fontSize = Math.max(24, Math.min(120, Math.round(brand.captions.fontSizePx)))
-  const clampedMaxBottom = Math.min(height - 24, Math.max(120, brand.captions.maxBottomY))
-  const marginV = Math.max(24, Math.round(height - clampedMaxBottom))
+  const layout = resolveCaptionLayout(brand, width, height)
+  const fontSize = layout.fontSizePx
+  const marginV = layout.marginBottomPx
   const marginSide = Math.max(40, Math.round(width * 0.08))
   const primaryColor = cssColorToAss(brand.colors.text, '&H00FAFAFA')
   const secondaryColor = cssColorToAss(brand.colors.accent, '&H005EC522')

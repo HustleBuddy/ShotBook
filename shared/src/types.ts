@@ -39,6 +39,8 @@ export interface ProjectConfig {
   }
 }
 
+export type BrandTheme = 'dark' | 'light'
+
 export interface BrandSources {
   website?: string
   localRefs?: string[]
@@ -47,9 +49,24 @@ export interface BrandSources {
   references?: string[]
 }
 
+export interface BrandLogos {
+  dark?: string
+  light?: string
+  icon?: string
+  watermark?: string
+}
+
+export interface BrandCaptionOverrides {
+  fontSizePx?: number
+  maxBottomY?: number
+}
+
 export interface BrandDesign {
   name: string
+  theme?: BrandTheme
   sources?: BrandSources
+  logos?: BrandLogos
+  assetsCatalog?: string
   colors: {
     background: string
     surface: string
@@ -60,6 +77,7 @@ export interface BrandDesign {
     secondaryAccent: string
     positive: string
     danger: string
+    onAccent?: string
   }
   fonts: {
     display: string
@@ -70,6 +88,7 @@ export interface BrandDesign {
     enabled: boolean
     fontSizePx: number
     maxBottomY: number
+    byAspect?: Partial<Record<AspectRatio, BrandCaptionOverrides>>
   }
   audio: {
     targetLufs: number
@@ -85,6 +104,7 @@ export interface BrandDesign {
 
 export const DEFAULT_BRAND: BrandDesign = {
   name: 'Neutral Default',
+  theme: 'dark',
   colors: {
     background: '#111318',
     surface: '#191D26',
@@ -95,6 +115,7 @@ export const DEFAULT_BRAND: BrandDesign = {
     secondaryAccent: '#F59E0B',
     positive: '#22C55E',
     danger: '#EF4444',
+    onAccent: '#0B1118',
   },
   fonts: {
     display: 'Inter, system-ui, sans-serif',
@@ -104,7 +125,7 @@ export const DEFAULT_BRAND: BrandDesign = {
   captions: {
     enabled: true,
     fontSizePx: 54,
-    maxBottomY: 780,
+    maxBottomY: 960,
   },
   audio: {
     targetLufs: -14,
@@ -156,6 +177,7 @@ export type SceneKind =
   | 'code'
   | 'chat'
   | 'browser'
+  | 'endcard'
 
 export type SfxAlign = 'peak' | 'onset' | 'end'
 
@@ -176,6 +198,7 @@ export interface SceneInput {
   // Flexible per-kind fields validated by the compiler
   title?: string
   subtitle?: string
+  cta?: string
   lines?: string[]
   accentWords?: string[]
   items?: Array<Record<string, unknown>>
@@ -300,4 +323,57 @@ export interface FrameAuditReport {
   blankFrames: number
   samples: FrameAuditSample[]
   warnings: string[]
+}
+
+export interface ContrastPairReport {
+  label: string
+  foreground: string
+  background: string
+  ratio: number | null
+  requiredRatio: number
+  level: 'AAA' | 'AA' | 'LARGE' | 'FAIL' | 'UNKNOWN'
+  passed: boolean
+}
+
+export type AssetKind =
+  | 'logo-dark'
+  | 'logo-light'
+  | 'icon'
+  | 'mascot'
+  | 'screenshot'
+  | 'comparison'
+  | 'photo'
+  | 'video'
+  | 'other'
+
+export interface AssetEntryReport {
+  path: string
+  name: string
+  ext: string
+  sizeBytes: number
+  width?: number
+  height?: number
+  aspectRatio?: string
+  hasAlpha?: boolean
+  kind: AssetKind
+  warnings: string[]
+}
+
+export interface AssetScanReport {
+  assetsDir: string
+  exists: boolean
+  readmePath?: string
+  legacyReadmeTools: string[]
+  assets: AssetEntryReport[]
+  warnings: string[]
+}
+
+export interface BrandCheckReport {
+  passed: boolean
+  brandFound: boolean
+  brandName: string
+  theme: BrandTheme
+  contrast: ContrastPairReport[]
+  warnings: string[]
+  assetWarnings: string[]
 }

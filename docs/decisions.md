@@ -91,8 +91,15 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Status:** Decided
 - **Date:** 2026-11-28
 - **Decision:** Keep one primary install target (`skills/shotbook/SKILL.md`), split detailed workflows into modular `skills/shotbook/references/*.md` files (`creator-interview`, `brand-onboarding`, `script-and-audio`, `scene-catalog`, `render-qc`), and update `shotbook skill` to recursively mirror the entire `skills/shotbook/` folder while adding optional `BrandDesign.sources` metadata (`website`, `localRefs`, `youtube`, `instagram`, `references`).
-- **Why:** Keeping detailed interviews, contrast checks, 19 scene definitions, and QC checklists in separate `references/` files keeps initial skill context compact while giving agents deep guidance on demand and capturing creator website/repo/YouTube/Instagram sources upfront.
+- **Why:** Keeping detailed interviews, contrast checks, 20 scene definitions, and QC checklists in separate `references/` files keeps initial skill context compact while giving agents deep guidance on demand and capturing creator website/repo/YouTube/Instagram sources upfront.
 - **Trade-off:** `shotbook skill` replaces the target `shotbook/` skill directory cleanly on install/upgrade instead of writing only a single `SKILL.md` file.
+
+### D-012: Deterministic brand contrast, preview, asset scanning, and aspect-aware captions
+- **Status:** Decided
+- **Date:** 2026-11-29
+- **Decision:** Add built-in `shotbook brand` (`check`, `preview`, `init`) and `shotbook assets` commands, extend `BrandDesign` with `theme`, `colors.onAccent`, `logos`, `assetsCatalog`, and `captions.byAspect`, add the `endcard` scene kind, and allow staging safe sibling `../assets/` paths into `project/media/shared-assets/`.
+- **Why:** Relying on coding agents to hand-calculate WCAG contrast ratios, hand-write `brand/preview.html`, or guess image specs caused inaccurate contrast claims, cropped/occluded preview screenshots, and `9:16` caption drift when reusing a `16:9` brand file.
+- **Trade-off:** `BrandDesign` gains optional fields while preserving full backward compatibility for existing `brand/design.json` files.
 
 ---
 

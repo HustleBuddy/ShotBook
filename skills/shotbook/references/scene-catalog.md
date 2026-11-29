@@ -1,20 +1,19 @@
 # Scene Catalog, Stock Media & SFX Rules (`scene-catalog`)
 
-Author `shots.json` using Shotbook's 19 original scene kinds, sequential word anchors, relative media rules, license-verified B-roll, and peak-aligned sound effects.
+Author `shots.json` using Shotbook's 20 original scene kinds, sequential word anchors, relative media rules, license-verified B-roll, and peak-aligned sound effects.
 
 ## Anchoring & structure (`shots.json`)
 
 Every scene requires:
 - `"at"`: an exact phrase matching `audio/words_tight.json` (or `audio/words.json`) in strictly increasing spoken order.
-- `"kind"`: one of the 19 `SceneKind` values below.
+- `"kind"`: one of the 20 `SceneKind` values below.
 - Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
 - Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
-- Optional `"stopDownSec"`: duration in seconds to duck/pause background music at the start of the beat for dramatic emphasis.
 - Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
 
 Never hardcode start/end seconds — Shotbook computes each scene's window sequentially until the next scene's `at` match (or end of transcript).
 
-## The 19 Scene Kinds & Supported Fields
+## The 20 Scene Kinds & Supported Fields
 
 ### Text, chapters & comparisons
 | Kind | Supported fields | Best used when |
@@ -23,6 +22,7 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
 | `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
 | `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison` with VS badge) or two-panel layouts (`split`) |
+| `endcard` | `src?: string`, `title?: string`, `subtitle?: string`, `cta?: string`, `label?: string` | Brand closing card with auto-resolved dark/light logo and high-contrast CTA pill |
 | `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
 
 ### Data & flows
@@ -42,8 +42,8 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 
 ## Media Path Rules (strictly enforced by compiler)
 
-1. Check `assets/README.md` first — whenever a beat refers to the creator's product or logo, reference their real image (`assets/...`) in `screen`, `browser`, `clip`, or `split` rather than generic stock.
-2. Every `src` **must be a relative path inside the project directory** (e.g., `"assets/ui-dashboard.png"` or `"assets/broll/desk.jpg"`). Remote URLs (`https://`), absolute paths, `..` escapes, and `.svg` paths in scene media tags are rejected by the compiler.
+1. Check `assets/README.md` (and `shotbook assets --json`) first — whenever a beat refers to the creator's product or logo, reference their real image (`assets/...`, or `../assets/...` from child video folders under a shared channel root) in `screen`, `browser`, `clip`, `split`, or `endcard` rather than generic stock.
+2. Every `src` **must be a relative path inside the project directory** (or inside the immediate sibling channel-root `../assets/` directory). Remote URLs (`https://`), absolute paths, other `..` escapes, and `.svg` paths in scene media tags are rejected by the compiler.
 3. Supported extensions: raster `.png`, `.jpg`, `.webp` and video `.mp4`, `.webm`, `.mov`.
 
 ## Stock & AI Visual Waterfall (`shotbook stock`)

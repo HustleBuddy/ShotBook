@@ -4,8 +4,12 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analyzeWavPcm } from '@shotbook/engine'
 import {
+  type AspectRatio,
+  type BrandCaptionOverrides,
   type BrandDesign,
+  type BrandLogos,
   type BrandSources,
+  type BrandTheme,
   DEFAULT_BRAND,
   type ProjectConfig,
   type SfxManifestEntry,
@@ -244,6 +248,38 @@ function normalizeBrandSources(raw: unknown): BrandSources | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+function normalizeBrandLogos(raw: unknown): BrandLogos | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const src = raw as Record<string, unknown>
+  const out: BrandLogos = {}
+  for (const key of ['dark', 'light', 'icon', 'watermark'] as const) {
+    if (typeof src[key] === 'string' && src[key].trim()) out[key] = src[key].trim()
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function normalizeCaptionAspectOverrides(
+  raw: unknown,
+): Partial<Record<AspectRatio, BrandCaptionOverrides>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const src = raw as Record<string, unknown>
+  const out: Partial<Record<AspectRatio, BrandCaptionOverrides>> = {}
+  for (const ratio of ['16:9', '9:16', '1:1'] as const) {
+    const entry = src[ratio]
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const rec = entry as Record<string, unknown>
+    const item: BrandCaptionOverrides = {}
+    if (typeof rec.fontSizePx === 'number' && Number.isFinite(rec.fontSizePx)) {
+      item.fontSizePx = rec.fontSizePx
+    }
+    if (typeof rec.maxBottomY === 'number' && Number.isFinite(rec.maxBottomY)) {
+      item.maxBottomY = rec.maxBottomY
+    }
+    if (Object.keys(item).length > 0) out[ratio] = item
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found: boolean } {
   for (const candidate of [
     join(projectDir, 'brand', 'design.json'),
@@ -251,20 +287,41 @@ export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found
   ]) {
     if (existsSync(candidate)) {
       const parsed = readJsonFile<Partial<BrandDesign>>(candidate, 'brand/design.json')
-      const { sources: rawSources, rules: rawRules, ...rest } = parsed
+      const {
+        sources: rawSources,
+        logos: rawLogos,
+        rules: rawRules,
+        theme: rawTheme,
+        assetsCatalog: rawCatalog,
+        captions: rawCaptions,
+        ...rest
+      } = parsed
       const sources = normalizeBrandSources(rawSources)
+      const logos = normalizeBrandLogos(rawLogos)
       const rules = cleanStringArray(rawRules)
+      const theme: BrandTheme | undefined =
+        rawTheme === 'dark' || rawTheme === 'light' ? rawTheme : undefined
+      const assetsCatalog =
+        typeof rawCatalog === 'string' && rawCatalog.trim() ? rawCatalog.trim() : undefined
+      const byAspect = normalizeCaptionAspectOverrides(rawCaptions?.byAspect)
       return {
         found: true,
         brand: {
           ...DEFAULT_BRAND,
           ...rest,
+          ...(theme ? { theme } : {}),
+          ...(assetsCatalog ? { assetsCatalog } : {}),
           colors: { ...DEFAULT_BRAND.colors, ...(parsed.colors ?? {}) },
           fonts: { ...DEFAULT_BRAND.fonts, ...(parsed.fonts ?? {}) },
-          captions: { ...DEFAULT_BRAND.captions, ...(parsed.captions ?? {}) },
+          captions: {
+            ...DEFAULT_BRAND.captions,
+            ...(rawCaptions ?? {}),
+            ...(byAspect ? { byAspect } : {}),
+          },
           audio: { ...DEFAULT_BRAND.audio, ...(parsed.audio ?? {}) },
           pace: { ...DEFAULT_BRAND.pace, ...(parsed.pace ?? {}) },
           ...(sources ? { sources } : {}),
+          ...(logos ? { logos } : {}),
           ...(rules ? { rules } : {}),
         },
       }

@@ -1,6 +1,6 @@
 export * from './align.ts'
 export * from './audio.ts'
+export * from './brand.ts'
 export * from './captions.ts'
 export * from './compiler.ts'
-export * from './frame-audit.ts'
 export * from './frame-audit.ts'

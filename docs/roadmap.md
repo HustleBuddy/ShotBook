@@ -24,7 +24,8 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 - `shotbook init [starter]`: scaffold a project (`saas-demo`, `short-reel`, `explainer`) and optional `brand/design.json`.
 - Voice & audio pipeline: creator voiceover first, plus `shotbook tts` (free Edge TTS default + pluggable BYOK provider interface), `transcribe`, `tighten`, and `captions` (`.srt` / `.ass`).
 - Asset pipeline: `shotbook stock` 3-tier waterfall (Pexels -> Wikimedia Commons CC0/PD/CC-BY -> structured AI prompt handoff) with `stock_manifest.json`.
-- Original scene compiler (`engine/`): declarative Shotbook scene types (`headline`, `callout`, `comparison`, `chapter`, `list`, `barchart`, `gauge`, `progress`, `flow`, `graph`, `screen`, `broll`, `split`, `clip`, `placeholder`, `terminal`, `code`, `chat`, `browser`), exact-word cue matching, and WAV PCM peak alignment.
+- Original scene compiler (`engine/`): declarative Shotbook scene types (`headline`, `callout`, `comparison`, `chapter`, `list`, `barchart`, `gauge`, `progress`, `flow`, `graph`, `screen`, `broll`, `split`, `clip`, `placeholder`, `terminal`, `code`, `chat`, `browser`, `endcard`), exact-word cue matching, and WAV PCM peak alignment.
+- Brand & asset verification: `shotbook brand check|preview|init` (deterministic WCAG 2.1 contrast audit, multi-aspect caption bounds, and self-contained `brand/preview.html`), `shotbook assets` header scanner, and `shotbook init --brand-only`.
 - `shotbook storyboard`: one still per scene + `storyboard/index.html` review sheet.
 - `shotbook render` + `shotbook check`: HyperFrames MP4 render + built-in `ebur128` loudness (`-14 LUFS`, `<= -1 dBTP`), SFX gap check, and sampled frame audit.
 - `shotbook skill`: one-command skill install across Claude Code, Codex, Antigravity, and Cursor.
