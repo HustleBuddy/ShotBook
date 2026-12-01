@@ -6,6 +6,11 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- Native Edge TTS `WordBoundary` alignment (`worker/adapters/tts.py`, `worker/adapters/transcript_utils.py`) writing script-exact `audio/words.json` and pacing `summary` (`wpm`, `tailGapSec`, `largeGaps`) during `shotbook tts` without invoking `faster-whisper`.
+- Pre-storyboard validation (`shotbook lint` and non-fatal `warnings` inside `shotbook build --json`) checking missing media paths, long scene holds, placeholder scenes, synthetic code cards with existing screenshots, and transcript gaps.
+- Incremental `shotbook storyboard` still caching (`storyboard/.storyboard-cache.json`, `--force` override) and `shotbook render` speed/quality flags (`--quality`, `--gpu`, `--browser-gpu`, `--fast-capture`, `--workers`, `--ass-captions`).
+- Local HyperFrames GSAP vendor staging (`project/media/vendor/gsap.min.js`), cached `findPythonCommand()` / `resolveHyperframesCommand()`, single-invocation Python module probing in `shotbook doctor`, and lazy worker adapter imports.
+- Caption bottom safe-zone clearance on `.sb-stage` for windowed/frame scene kinds (`screen`, `browser`, `clip`, `terminal`, `code`, `chat`), optional `split` panel labels without spurious `"Before"`/`"After"` tags, WAV PCM RMS headroom checks, and bounded-parallel single-pass FFmpeg frame sampling in `shotbook check`.
 - Clean-room architecture, documentation, decision log, contributor guides, and agent skill foundation under MIT License.
 - Core Shotbook TypeScript workspaces (`shared/`, `engine/`, `cli/`), Python media worker (`worker/`), and zero-edit starters (`saas-demo`, `short-reel`, `explainer`).
 - Deterministic brand tooling (`shotbook brand check|preview|init`), zero-dependency raster asset scanner (`shotbook assets --update-readme`), `shotbook init --brand-only`, `shotbook update [--check]`, build-time commit metadata in `shotbook --version`, and `shotbook doctor` skill/build sync verification.

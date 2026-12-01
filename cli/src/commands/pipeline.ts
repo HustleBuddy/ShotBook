@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   copyFileSync,
   existsSync,
@@ -6,10 +7,14 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
+  writeFileSync,
 } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import {
   analyzeRgb24Frame,
+  analyzeWavPcm,
+  buildCaptionGroups,
   compileProject,
   computeSampleTimestamps,
   computeSpeechMusicHeadroomDb,
@@ -17,8 +22,11 @@ import {
   evaluateAudioMix,
   evaluateFrameAudit,
   flattenWords,
+  formatAssFromCues,
+  lintProject,
   planSfxEvents,
   resolveScenes,
+  scanProjectAssets,
   writeStoryboardHtml,
 } from '@shotbook/engine'
 import type { FrameAuditReport, FrameAuditSample, PlannedSfxEvent } from '@shotbook/shared'
@@ -34,10 +42,11 @@ import {
   probeMediaDurationSec,
   probeVideoInfo,
   resolveHyperframesCommand,
+  resolveHyperframesGsapPath,
   resolveMusicPath,
   resolveProjectDir,
   resolveVoicePath,
-  runBinaryCommand,
+  runBinaryCommandAsync,
   runCommand,
 } from '../project.ts'
 
@@ -110,12 +119,22 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
   const sfxManifest = loadSfxManifest(projectDir)
   const sfxEvents = planSfxEvents(resolved, sfxManifest)
   const dims = aspectToDimensions(cfg.aspectRatio)
+  const width = shots.width ?? dims.width
+  const height = shots.height ?? dims.height
+  const assetScan = scanProjectAssets(projectDir)
+  const lintReport = lintProject({
+    projectDir,
+    resolved,
+    transcript,
+    brand,
+    assets: assetScan,
+  })
 
   const compiled = compileProject({
     projectDir,
     title: shots.title ?? cfg.name,
-    width: shots.width ?? dims.width,
-    height: shots.height ?? dims.height,
+    width,
+    height,
     fps: shots.fps ?? cfg.fps,
     brand,
     scenes: resolved,
@@ -125,6 +144,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     voiceDurationSec,
     voiceChannels: voiceInfo.channels,
     music: musicConfig,
+    gsapPath: resolveHyperframesGsapPath(),
   })
 
   const payload = {
@@ -137,6 +157,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     totalDurationSec: compiled.totalDurationSec,
     hyperframesDir: compiled.hyperframesDir,
     storyboardHtml: compiled.storyboardHtml,
+    ...(lintReport.warnings.length > 0 ? { warnings: lintReport.warnings } : {}),
   }
 
   if (opts.json) {
@@ -147,6 +168,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
   if (!brandFound) {
     warn('No brand/design.json found; building with neutral default tokens')
   }
+  for (const w of lintReport.warnings) warn(w)
   ok(
     `Matched ${resolved.length} scenes (${compiled.totalDurationSec.toFixed(1)} s) and built HyperFrames project`,
   )
@@ -154,7 +176,136 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
   info('  Next: shotbook storyboard')
 }
 
-export function storyboardCommand(opts: { projectDir?: string; json: boolean }): void {
+export function lintCommand(opts: { projectDir?: string; json: boolean }): void {
+  const projectDir = resolveProjectDir(opts.projectDir)
+  const cfg = loadProjectConfig(projectDir)
+  const { brand } = loadBrandDesign(projectDir)
+  const shots = loadShots(projectDir)
+  const { transcript } = loadTranscript(projectDir, cfg.transcript)
+  const resolved = resolveScenes(shots.scenes, transcript)
+  const report = lintProject({
+    projectDir,
+    resolved,
+    transcript,
+    brand,
+    assets: scanProjectAssets(projectDir),
+  })
+
+  if (!report.passed) process.exitCode = 1
+  if (opts.json) {
+    printSuccess({ projectDir, ...report }, true)
+    return
+  }
+
+  if (report.issues.length === 0) {
+    ok(`Lint passed across ${resolved.length} scenes with 0 warnings`)
+    return
+  }
+  for (const issue of report.issues) {
+    warn(`[${issue.severity.toUpperCase()} ${issue.code}] ${issue.message} — ${issue.hint}`)
+  }
+}
+
+interface CaptionSlice {
+  start: number
+  end: number
+  raw: string
+}
+
+function parseCaptionsCacheSlices(captionsHtmlPath: string): {
+  styleHash: string
+  slices: CaptionSlice[]
+} {
+  if (!existsSync(captionsHtmlPath)) return { styleHash: '', slices: [] }
+  const html = readFileSync(captionsHtmlPath, 'utf8')
+  const styleMatch = /<style>([\s\S]*?)<\/style>/i.exec(html)
+  const styleHash = createHash('sha256')
+    .update(styleMatch?.[1] ?? '')
+    .digest('hex')
+    .slice(0, 12)
+  const slices: CaptionSlice[] = []
+  const re =
+    /<div\b[^>]*data-start="([^"]+)"[^>]*data-duration="([^"]+)"[^>]*>[\s\S]*?<\/div><\/div>/g
+  for (const match of html.matchAll(re)) {
+    const start = Number.parseFloat(match[1] ?? '')
+    const dur = Number.parseFloat(match[2] ?? '')
+    if (Number.isFinite(start) && Number.isFinite(dur)) {
+      slices.push({ start, end: start + dur, raw: match[0] })
+    }
+  }
+  return { styleHash, slices }
+}
+
+function computeSceneStoryboardHash(opts: {
+  sceneHtmlPath: string
+  compositionsDir: string
+  startSec: number
+  endSec: number
+  captureTime: string
+  captionStyleHash: string
+  captionSlices: CaptionSlice[]
+}): string {
+  const hash = createHash('sha256')
+  hash.update(`${opts.startSec}:${opts.endSec}:${opts.captureTime}\n`)
+  if (existsSync(opts.sceneHtmlPath)) {
+    const html = readFileSync(opts.sceneHtmlPath, 'utf8')
+    hash.update(html)
+    for (const m of html.matchAll(/\bsrc="([^"]+)"/g)) {
+      const ref = m[1]
+      if (!ref || /^https?:\/\//i.test(ref)) continue
+      const abs = resolve(opts.compositionsDir, ref)
+      if (existsSync(abs)) {
+        const st = statSync(abs)
+        hash.update(`|${ref}:${st.size}:${Math.floor(st.mtimeMs)}`)
+      }
+    }
+  }
+  const t = Number.parseFloat(opts.captureTime)
+  if (Number.isFinite(t) && opts.captionSlices.length > 0) {
+    hash.update(`|cap:${opts.captionStyleHash}`)
+    for (const s of opts.captionSlices) {
+      if (s.end >= t - 0.15 && s.start <= t + 0.15) {
+        hash.update(s.raw)
+      }
+    }
+  }
+  return hash.digest('hex').slice(0, 20)
+}
+
+function rebuildContactSheetFromStills(stillPaths: string[], outPath: string): boolean {
+  if (stillPaths.length === 0) return false
+  const cols = Math.min(4, stillPaths.length)
+  const rows = Math.ceil(stillPaths.length / cols)
+  const inputs: string[] = []
+  const streams: string[] = []
+  for (let i = 0; i < stillPaths.length; i++) {
+    const p = stillPaths[i]
+    if (!p) continue
+    inputs.push('-i', p)
+    streams.push(`[${i}:v]scale=480:-1[s${i}]`)
+  }
+  const filter = `${streams.join(';')};${streams.map((_, i) => `[s${i}]`).join('')}concat=n=${stillPaths.length}:v=1:a=0,tile=${cols}x${rows}[sheet]`
+  const res = runCommand('ffmpeg', [
+    '-y',
+    '-v',
+    'error',
+    ...inputs,
+    '-filter_complex',
+    filter,
+    '-map',
+    '[sheet]',
+    '-frames:v',
+    '1',
+    outPath,
+  ])
+  return res.status === 0 && existsSync(outPath)
+}
+
+export function storyboardCommand(opts: {
+  projectDir?: string
+  force?: boolean
+  json: boolean
+}): void {
   const projectDir = resolveProjectDir(opts.projectDir)
   const manifestPath = join(projectDir, 'project', 'shotbook-build.json')
   if (!existsSync(manifestPath)) {
@@ -185,17 +336,26 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
 
   const hf = resolveHyperframesCommand()
   let renderedStills = 0
+  let cachedStills = 0
+  let capturedStills = 0
   let contactSheet: string | undefined
 
   if (hf && manifest.scenes.length > 0) {
     const projectHtmlDir = join(projectDir, 'project')
+    const compositionsDir = join(projectHtmlDir, 'compositions')
     const snapshotTmpDir = join(storyboardDir, '.hf-snapshots')
+    const cacheFile = join(storyboardDir, '.storyboard-cache.json')
     rmSync(snapshotTmpDir, { recursive: true, force: true })
 
-    // Remove previous scene stills so removed shots never linger in storyboard/
-    for (const entry of readdirSync(storyboardDir)) {
-      if (entry.toLowerCase().endsWith('.png')) {
-        rmSync(join(storyboardDir, entry), { force: true })
+    let prevCache: Record<string, string> = {}
+    if (!opts.force && existsSync(cacheFile)) {
+      try {
+        const parsed = JSON.parse(readFileSync(cacheFile, 'utf8')) as {
+          scenes?: Record<string, string>
+        }
+        prevCache = parsed.scenes ?? {}
+      } catch {
+        prevCache = {}
       }
     }
 
@@ -211,68 +371,123 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
       return String(t)
     })
 
-    const cap = runCommand(
-      hf.cmd,
-      [
-        ...hf.prefixArgs,
-        'snapshot',
-        '.',
-        `--at=${captureTimes.join(',')}`,
-        '--no-end',
-        '-o',
-        snapshotTmpDir,
-        '--json',
-      ],
-      projectHtmlDir,
+    const { styleHash: captionStyleHash, slices: captionSlices } = parseCaptionsCacheSlices(
+      join(compositionsDir, 'captions.html'),
     )
+    const nextCache: Record<string, string> = {}
+    const expectedPngNames = new Set<string>()
+    const dirtyIndices: number[] = []
 
-    try {
-      const parsed = parseTrailingJson<{
-        ok?: boolean
-        frames?: Array<{ path?: string; time?: number }>
-        contactSheets?: string[]
-      }>(cap.stdout)
-
-      const framePaths =
-        parsed?.frames?.map((f) => f.path).filter((p): p is string => Boolean(p)) ??
-        (existsSync(snapshotTmpDir)
-          ? readdirSync(snapshotTmpDir)
-              .filter((f) => f.toLowerCase().endsWith('.png'))
-              .sort()
-              .map((f) => join(snapshotTmpDir, f))
-          : [])
-
-      manifest.scenes.forEach((scene, idx) => {
-        const srcFrame = framePaths[idx]
-        if (!srcFrame || !existsSync(srcFrame)) return
-        const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
-        renameSync(srcFrame, stillPath)
-        if (existsSync(stillPath)) renderedStills++
+    manifest.scenes.forEach((scene, idx) => {
+      const stillName = `${scene.id}.png`
+      expectedPngNames.add(stillName)
+      const stillPath = confinePath(storyboardDir, stillName)
+      const sceneHash = computeSceneStoryboardHash({
+        sceneHtmlPath: join(compositionsDir, `${scene.id}.html`),
+        compositionsDir,
+        startSec: scene.startSec,
+        endSec: scene.endSec,
+        captureTime: captureTimes[idx] ?? '0',
+        captionStyleHash,
+        captionSlices,
       })
-
-      const sheetSrc = parsed?.contactSheets?.[0]
-      if (sheetSrc && existsSync(sheetSrc)) {
-        const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
-        copyFileSync(sheetSrc, sheetDst)
-        contactSheet = sheetDst
+      nextCache[scene.id] = sceneHash
+      if (!opts.force && existsSync(stillPath) && prevCache[scene.id] === sceneHash) {
+        cachedStills++
+      } else {
+        dirtyIndices.push(idx)
       }
-    } finally {
-      try {
-        rmSync(snapshotTmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-      } catch {
-        // Ignore transient Windows handle locks on temp snapshot folder
+    })
+
+    // Remove previous scene stills for deleted shots (or dirty shots when force-recapturing)
+    for (const entry of readdirSync(storyboardDir)) {
+      if (entry.toLowerCase().endsWith('.png') && !expectedPngNames.has(entry)) {
+        rmSync(join(storyboardDir, entry), { force: true })
       }
     }
 
-    if (cap.status !== 0 || renderedStills === 0) {
-      throw new CliError(
-        'STORYBOARD_CAPTURE_FAILED',
-        'HyperFrames is installed, but capturing storyboard stills failed.',
-        cap.stderr.trim() ||
-          cap.stdout.trim() ||
-          'Inspect `project/index.html` or run `hyperframes check` inside `project/`.',
+    if (dirtyIndices.length > 0) {
+      const dirtyTimes = dirtyIndices.map((idx) => captureTimes[idx] as string)
+      const cap = runCommand(
+        hf.cmd,
+        [
+          ...hf.prefixArgs,
+          'snapshot',
+          '.',
+          `--at=${dirtyTimes.join(',')}`,
+          '--no-end',
+          '-o',
+          snapshotTmpDir,
+          '--json',
+        ],
+        projectHtmlDir,
       )
+
+      try {
+        const parsed = parseTrailingJson<{
+          ok?: boolean
+          frames?: Array<{ path?: string; time?: number }>
+          contactSheets?: string[]
+        }>(cap.stdout)
+
+        const framePaths =
+          parsed?.frames?.map((f) => f.path).filter((p): p is string => Boolean(p)) ??
+          (existsSync(snapshotTmpDir)
+            ? readdirSync(snapshotTmpDir)
+                .filter((f) => f.toLowerCase().endsWith('.png'))
+                .sort()
+                .map((f) => join(snapshotTmpDir, f))
+            : [])
+
+        dirtyIndices.forEach((sceneIdx, frameIdx) => {
+          const scene = manifest.scenes[sceneIdx]
+          const srcFrame = framePaths[frameIdx]
+          if (!scene || !srcFrame || !existsSync(srcFrame)) return
+          const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
+          renameSync(srcFrame, stillPath)
+          if (existsSync(stillPath)) capturedStills++
+        })
+
+        const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
+        if (dirtyIndices.length === manifest.scenes.length) {
+          const sheetSrc = parsed?.contactSheets?.[0]
+          if (sheetSrc && existsSync(sheetSrc)) {
+            copyFileSync(sheetSrc, sheetDst)
+            contactSheet = sheetDst
+          }
+        } else {
+          const allStills = manifest.scenes.map((s) => confinePath(storyboardDir, `${s.id}.png`))
+          if (
+            allStills.every((p) => existsSync(p)) &&
+            rebuildContactSheetFromStills(allStills, sheetDst)
+          ) {
+            contactSheet = sheetDst
+          }
+        }
+      } finally {
+        try {
+          rmSync(snapshotTmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+        } catch {
+          // Ignore transient Windows handle locks on temp snapshot folder
+        }
+      }
+
+      if (cap.status !== 0 || capturedStills === 0) {
+        throw new CliError(
+          'STORYBOARD_CAPTURE_FAILED',
+          'HyperFrames is installed, but capturing storyboard stills failed.',
+          cap.stderr.trim() ||
+            cap.stdout.trim() ||
+            'Inspect `project/index.html` or run `hyperframes check` inside `project/`.',
+        )
+      }
+    } else {
+      const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
+      if (existsSync(sheetDst)) contactSheet = sheetDst
     }
+
+    renderedStills = cachedStills + capturedStills
+    writeFileSync(cacheFile, JSON.stringify({ version: 1, scenes: nextCache }, null, 2), 'utf8')
   }
 
   const storyboardHtml = writeStoryboardHtml({
@@ -290,6 +505,8 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
         storyboardDir,
         storyboardHtml,
         renderedStills,
+        cachedStills,
+        capturedStills,
         ...(contactSheet ? { contactSheet } : {}),
         hyperframesAvailable: Boolean(hf),
       },
@@ -299,7 +516,8 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
   }
 
   if (renderedStills > 0) {
-    ok(`Rendered ${renderedStills} storyboard PNG stills into ${storyboardDir}`)
+    const cacheNote = cachedStills > 0 ? ` (${capturedStills} updated, ${cachedStills} cached)` : ''
+    ok(`Rendered ${renderedStills} storyboard PNG stills into ${storyboardDir}${cacheNote}`)
   } else {
     ok(`Prepared interactive storyboard sheet at ${storyboardHtml}`)
     warn(
@@ -309,9 +527,18 @@ export function storyboardCommand(opts: { projectDir?: string; json: boolean }):
   info('\n  Next: review the storyboard, then run `shotbook render`')
 }
 
+const VALID_RENDER_QUALITIES = new Set(['draft', 'looks', 'delivery', 'standard', 'high'])
+
 export function renderCommand(opts: {
   outPath?: string
   projectDir?: string
+  quality?: string
+  gpu?: boolean
+  browserGpu?: boolean
+  noBrowserGpu?: boolean
+  fastCapture?: boolean
+  workers?: string
+  assCaptions?: boolean
   json: boolean
 }): void {
   const projectDir = resolveProjectDir(opts.projectDir)
@@ -322,6 +549,14 @@ export function renderCommand(opts: {
       'NOT_BUILT',
       'No compiled HyperFrames project found in project/.',
       'Run `shotbook build` and `shotbook storyboard` before rendering.',
+    )
+  }
+
+  if (opts.quality && !VALID_RENDER_QUALITIES.has(opts.quality)) {
+    throw new CliError(
+      'INVALID_FLAG',
+      `Unsupported --quality value "${opts.quality}".`,
+      'Use draft, looks, delivery, standard, or high.',
     )
   }
 
@@ -339,7 +574,108 @@ export function renderCommand(opts: {
     )
   }
 
-  const res = runCommand(hf.cmd, [...hf.prefixArgs, 'render', '.', '-o', outMp4], hfDir)
+  const hfArgs = [...hf.prefixArgs, 'render', '.']
+  if (opts.quality) hfArgs.push('--quality', opts.quality)
+  if (opts.gpu) hfArgs.push('--gpu')
+  if (opts.browserGpu) hfArgs.push('--browser-gpu')
+  if (opts.noBrowserGpu) hfArgs.push('--no-browser-gpu')
+  if (opts.fastCapture) hfArgs.push('--experimental-fast-capture')
+  if (opts.workers) hfArgs.push('--workers', opts.workers)
+
+  if (opts.assCaptions) {
+    const indexPath = join(hfDir, 'index.html')
+    const indexHtml = readFileSync(indexPath, 'utf8')
+    const hasCapOverlay = indexHtml.includes('data-composition-id="captions"')
+    const { brand } = loadBrandDesign(projectDir)
+    const dims = aspectToDimensions(cfg.aspectRatio)
+    const { transcript } = loadTranscript(projectDir, cfg.transcript)
+    const maxWordsPerCue = dims.height > dims.width ? 4 : 6
+    const cues = buildCaptionGroups(transcript, { maxWordsPerCue })
+
+    if (hasCapOverlay && cues.length > 0) {
+      const tempCompName = 'index.ass-render.html'
+      const tempCompPath = join(hfDir, tempCompName)
+      const tempRawMp4 = join(dirname(outMp4), `.${safeSlug(cfg.name)}.nocap.mp4`)
+      const assPath = join(projectDir, 'audio', 'captions.ass')
+      mkdirSync(dirname(assPath), { recursive: true })
+      writeFileSync(
+        assPath,
+        formatAssFromCues(cues, {
+          width: dims.width,
+          height: dims.height,
+          brand,
+          title: cfg.name,
+          maxWordsPerCue,
+        }),
+        'utf8',
+      )
+
+      const strippedHtml = indexHtml.replace(
+        /\s*<div[^>]*data-composition-id="captions"[^>]*><\/div>/g,
+        '',
+      )
+      writeFileSync(tempCompPath, strippedHtml, 'utf8')
+      try {
+        const res = runCommand(hf.cmd, [...hfArgs, '-c', tempCompName, '-o', tempRawMp4], hfDir)
+        if (res.status !== 0) {
+          throw new CliError(
+            'RENDER_FAILED',
+            'HyperFrames render failed.',
+            res.stderr.trim() || res.stdout.trim() || 'Inspect project/index.html.',
+          )
+        }
+        const relAss = relative(projectDir, assPath).replaceAll('\\', '/')
+        const crf =
+          opts.quality === 'draft'
+            ? '23'
+            : opts.quality === 'delivery' || opts.quality === 'high'
+              ? '14'
+              : '16'
+        const burn = runCommand(
+          'ffmpeg',
+          [
+            '-y',
+            '-v',
+            'error',
+            '-i',
+            tempRawMp4,
+            '-vf',
+            `ass='${relAss}'`,
+            '-c:v',
+            'libx264',
+            '-crf',
+            crf,
+            '-preset',
+            'veryfast',
+            '-c:a',
+            'copy',
+            outMp4,
+          ],
+          projectDir,
+        )
+        if (burn.status !== 0) {
+          throw new CliError(
+            'RENDER_FAILED',
+            'FFmpeg subtitle burn-in failed.',
+            burn.stderr.trim() || 'Verify FFmpeg libass support with `shotbook doctor`.',
+          )
+        }
+      } finally {
+        rmSync(tempCompPath, { force: true })
+        rmSync(tempRawMp4, { force: true })
+      }
+
+      if (opts.json) {
+        printSuccess({ outMp4, assCaptions: true }, true)
+        return
+      }
+      ok(`Rendered video (ASS captions) -> ${outMp4}`)
+      info('\n  Next: shotbook check')
+      return
+    }
+  }
+
+  const res = runCommand(hf.cmd, [...hfArgs, '-o', outMp4], hfDir)
   if (res.status !== 0) {
     throw new CliError(
       'RENDER_FAILED',
@@ -375,7 +711,18 @@ function probeMeanVolumeDbfs(filePath: string): number | null {
   return Number.isFinite(val) ? val : null
 }
 
-function sampleRenderFrames(opts: {
+function probeAudioMeanDbfs(filePath: string): number | null {
+  if (filePath.toLowerCase().endsWith('.wav')) {
+    try {
+      return analyzeWavPcm(new Uint8Array(readFileSync(filePath))).rmsDbfs
+    } catch {
+      // Fall back to FFmpeg volumedetect if WAV subformat isn't raw PCM/float
+    }
+  }
+  return probeMeanVolumeDbfs(filePath)
+}
+
+async function sampleRenderFrames(opts: {
   mediaFile: string
   projectDir: string
   videoWidth: number
@@ -383,65 +730,89 @@ function sampleRenderFrames(opts: {
   durationSec: number
   scenes?: Array<{ startSec: number; endSec: number; durationSec: number }>
   saveFrames?: boolean
-}): FrameAuditSample[] {
+}): Promise<FrameAuditSample[]> {
   const timestamps = computeSampleTimestamps(opts.durationSec, opts.scenes)
   if (timestamps.length === 0) return []
 
   const sampleW = opts.videoWidth >= opts.videoHeight ? 160 : 90
   const sampleH = Math.max(16, Math.round((sampleW * opts.videoHeight) / opts.videoWidth) & ~1)
-  const samples: FrameAuditSample[] = []
   const qcDir = opts.saveFrames ? join(opts.projectDir, 'renders', 'qc') : null
   if (qcDir) mkdirSync(qcDir, { recursive: true })
 
-  for (let i = 0; i < timestamps.length; i++) {
-    const t = timestamps[i]
-    if (t === undefined) continue
-    const rawRes = runBinaryCommand('ffmpeg', [
-      '-v',
-      'error',
-      '-ss',
-      String(t),
-      '-i',
-      opts.mediaFile,
-      '-frames:v',
-      '1',
-      '-vf',
-      `scale=${sampleW}:${sampleH}`,
-      '-f',
-      'rawvideo',
-      '-pix_fmt',
-      'rgb24',
-      '-',
-    ])
-    if (rawRes.status === 0 && rawRes.stdout.byteLength >= sampleW * sampleH * 3) {
-      samples.push(analyzeRgb24Frame(new Uint8Array(rawRes.stdout), sampleW, sampleH, t))
-    }
+  const results: Array<FrameAuditSample | null> = Array.from(
+    { length: timestamps.length },
+    () => null,
+  )
+  const concurrency = Math.min(4, timestamps.length)
+  let nextIdx = 0
 
-    if (qcDir) {
-      const pngPath = join(qcDir, `sample-${String(i + 1).padStart(2, '0')}-${t.toFixed(2)}s.png`)
-      runCommand('ffmpeg', [
-        '-y',
-        '-v',
-        'error',
-        '-ss',
-        String(t),
-        '-i',
-        opts.mediaFile,
-        '-frames:v',
-        '1',
-        pngPath,
-      ])
+  const worker = async () => {
+    while (nextIdx < timestamps.length) {
+      const idx = nextIdx++
+      const t = timestamps[idx]
+      if (t === undefined) continue
+
+      const args = qcDir
+        ? [
+            '-y',
+            '-v',
+            'error',
+            '-ss',
+            String(t),
+            '-i',
+            opts.mediaFile,
+            '-filter_complex',
+            `[0:v]split=2[full][thumb];[thumb]scale=${sampleW}:${sampleH}[scaled]`,
+            '-map',
+            '[full]',
+            '-frames:v',
+            '1',
+            join(qcDir, `sample-${String(idx + 1).padStart(2, '0')}-${t.toFixed(2)}s.png`),
+            '-map',
+            '[scaled]',
+            '-frames:v',
+            '1',
+            '-f',
+            'rawvideo',
+            '-pix_fmt',
+            'rgb24',
+            '-',
+          ]
+        : [
+            '-v',
+            'error',
+            '-ss',
+            String(t),
+            '-i',
+            opts.mediaFile,
+            '-frames:v',
+            '1',
+            '-vf',
+            `scale=${sampleW}:${sampleH}`,
+            '-f',
+            'rawvideo',
+            '-pix_fmt',
+            'rgb24',
+            '-',
+          ]
+
+      const rawRes = await runBinaryCommandAsync('ffmpeg', args)
+      if (rawRes.status === 0 && rawRes.stdout.byteLength >= sampleW * sampleH * 3) {
+        results[idx] = analyzeRgb24Frame(new Uint8Array(rawRes.stdout), sampleW, sampleH, t)
+      }
     }
   }
-  return samples
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
+  return results.filter((s): s is FrameAuditSample => s !== null)
 }
 
-export function checkCommand(opts: {
+export async function checkCommand(opts: {
   targetPath?: string
   saveFrames?: boolean
   projectDir?: string
   json: boolean
-}): void {
+}): Promise<void> {
   const projectDir = resolveProjectDir(opts.projectDir)
   const { brand } = loadBrandDesign(projectDir)
 
@@ -507,8 +878,8 @@ export function checkCommand(opts: {
     const voicePath = join(projectDir, 'project', buildManifest.voiceFile)
     const musicPath = join(projectDir, 'project', buildManifest.musicFile)
     if (existsSync(voicePath) && existsSync(musicPath)) {
-      const voiceMean = probeMeanVolumeDbfs(voicePath)
-      const musicMean = probeMeanVolumeDbfs(musicPath)
+      const voiceMean = probeAudioMeanDbfs(voicePath)
+      const musicMean = probeAudioMeanDbfs(musicPath)
       if (voiceMean !== null && musicMean !== null) {
         speechMusicHeadroomDb = computeSpeechMusicHeadroomDb(
           voiceMean,
@@ -526,7 +897,7 @@ export function checkCommand(opts: {
   const videoInfo = probeVideoInfo(mediaFile)
   let frameAudit: FrameAuditReport | undefined
   if (videoInfo.hasVideo && videoInfo.width && videoInfo.height && videoInfo.durationSec) {
-    const samples = sampleRenderFrames({
+    const samples = await sampleRenderFrames({
       mediaFile,
       projectDir,
       videoWidth: videoInfo.width,

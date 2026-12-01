@@ -21,7 +21,7 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]` | Opening punch, bold claim, big number callout |
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
 | `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
-| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison` with VS badge) or two-panel layouts (`split`) |
+| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
 | `endcard` | `src?: string`, `title?: string`, `subtitle?: string`, `cta?: string`, `label?: string` | Brand closing card with auto-resolved dark/light logo and high-contrast CTA pill |
 | `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
 
@@ -35,9 +35,9 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 ### Product UI, code, chat & B-roll
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`) |
+| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
 | `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
-| `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) |
+| `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
 
 ## Media Path Rules (strictly enforced by compiler)

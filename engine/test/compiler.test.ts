@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DEFAULT_BRAND, type SceneInput, type TranscriptDocument } from '@shotbook/shared'
 import { resolveScenes } from '../src/align.ts'
 import { compileProject, escapeHtml } from '../src/compiler.ts'
+import { lintProject } from '../src/lint.ts'
 
 describe('scene compiler', () => {
   test('escapes HTML safely, stages assets inside project/media, and compiles HyperFrames compositions', () => {
@@ -301,6 +302,97 @@ describe('scene compiler', () => {
           sfxEvents: [],
         }),
       ).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('stages local GSAP, keeps split tags optional, reserves caption clearance, and lints issues', () => {
+    const transcript: TranscriptDocument = {
+      durationSec: 6.0,
+      segments: [
+        {
+          startSec: 0,
+          endSec: 6.0,
+          text: 'Compare two views then inspect screen',
+          words: [
+            { word: 'Compare', startSec: 0.1, endSec: 0.5 },
+            { word: 'two', startSec: 0.55, endSec: 0.8 },
+            { word: 'views', startSec: 0.85, endSec: 1.2 },
+            { word: 'then', startSec: 1.4, endSec: 1.7 },
+            { word: 'inspect', startSec: 1.8, endSec: 2.3 },
+            { word: 'screen', startSec: 2.4, endSec: 2.9 },
+          ],
+        },
+      ],
+    }
+
+    const dir = mkdtempSync(join(tmpdir(), 'shotbook-opt-'))
+    try {
+      mkdirSync(join(dir, 'assets'), { recursive: true })
+      writeFileSync(join(dir, 'assets', 'ui.png'), 'png-bytes')
+      const fakeGsap = join(dir, 'gsap.min.js')
+      writeFileSync(fakeGsap, 'window.gsap={};')
+
+      const resolved = resolveScenes(
+        [
+          {
+            at: 'Compare two views',
+            kind: 'split',
+            left: { title: 'Left panel', body: 'Details' },
+            right: { src: 'assets/ui.png' },
+          },
+          {
+            at: 'then inspect screen',
+            kind: 'screen',
+            src: 'assets/missing.png',
+          },
+        ],
+        transcript,
+      )
+
+      const res = compileProject({
+        projectDir: dir,
+        title: 'Optimized',
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        brand: DEFAULT_BRAND,
+        scenes: resolved,
+        sfxEvents: [],
+        gsapPath: fakeGsap,
+      })
+
+      expect(existsSync(join(res.hyperframesDir, 'media', 'vendor', 'gsap.min.js'))).toBe(true)
+      const rootHtml = readFileSync(join(res.hyperframesDir, 'index.html'), 'utf8')
+      expect(rootHtml).toContain('src="./media/vendor/gsap.min.js"')
+      expect(rootHtml).not.toContain('cdn.jsdelivr.net')
+
+      const splitHtml = readFileSync(join(res.compositionsDir, 'scene-01.html'), 'utf8')
+      expect(splitHtml).toContain('src="../media/vendor/gsap.min.js"')
+      expect(splitHtml).not.toContain('>After<')
+      expect(splitHtml).not.toContain('>Before<')
+      // Captions enabled reserves bottom safe clearance inside .sb-stage (223px on 1080p)
+      expect(splitHtml).toContain('padding: 59px 59px 223px 59px;')
+
+      const hfJson = JSON.parse(
+        readFileSync(join(res.hyperframesDir, 'hyperframes.json'), 'utf8'),
+      ) as {
+        media?: { autoProxy?: boolean }
+      }
+      expect(hfJson.media?.autoProxy).toBe(false)
+
+      const lint = lintProject({
+        projectDir: dir,
+        resolved,
+        transcript,
+        brand: DEFAULT_BRAND,
+      })
+      expect(lint.passed).toBe(false)
+      expect(lint.issues.some((i) => i.code === 'MISSING_MEDIA' && i.sceneId === 'scene-02')).toBe(
+        true,
+      )
+      expect(lint.issues.some((i) => i.code === 'LONG_HOLD' && i.sceneId === 'scene-02')).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

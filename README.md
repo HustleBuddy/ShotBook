@@ -165,14 +165,15 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
 | `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
-| `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`) or BYOK HTTP (`--provider custom`) |
-| `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` |
+| `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`, emitting `audio/words.json` natively via `WordBoundary`) or BYOK HTTP (`--provider custom`) |
+| `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` (for human recordings or custom TTS) |
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
-| `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, and compile `project/` |
-| `shotbook storyboard` | Render one `scene-*.png` still per scene and prepare `storyboard/index.html` |
-| `shotbook render` | Encode final MP4 via HyperFrames into `renders/<name>_v01.mp4` |
+| `shotbook lint` | Validate `shots.json` media paths, scene hold durations, and transcript gaps before rendering |
+| `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, lint, and compile `project/` |
+| `shotbook storyboard` | Render one `scene-*.png` still per scene (caching unchanged stills) and prepare `storyboard/index.html` |
+| `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into `renders/<name>_v01.mp4` |
 | `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, and sampled video frames |
 | `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
 | `shotbook mcp` | *(Phase 2)* Local stdio MCP server for structured agent video editing |

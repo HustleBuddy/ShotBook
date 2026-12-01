@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
-import { buildCaptionGroups, formatAss, formatSrt } from '@shotbook/engine'
+import { buildCaptionGroups, formatAssFromCues, formatSrtFromCues } from '@shotbook/engine'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import {
   aspectToDimensions,
@@ -15,6 +15,8 @@ import {
 export function ttsCommand(opts: {
   scriptPath?: string
   outPath?: string
+  wordsOutPath?: string
+  noWords?: boolean
   provider: string
   voice?: string
   rate?: string
@@ -34,22 +36,38 @@ export function ttsCommand(opts: {
   const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'voice.mp3'))
   mkdirSync(dirname(outFile), { recursive: true })
 
+  const wordsFile =
+    !opts.noWords && opts.provider === 'edge'
+      ? resolve(projectDir, opts.wordsOutPath ?? join('audio', 'words.json'))
+      : undefined
+
   const args = ['--script', scriptFile, '--out', outFile, '--provider', opts.provider]
+  if (wordsFile) args.push('--words', wordsFile)
   if (opts.voice) args.push(`--voice=${opts.voice}`)
   if (opts.rate) args.push(`--rate=${opts.rate}`)
 
-  const data = runPythonWorker<{ provider: string; voice: string; outFile: string }>(
-    'tts',
-    args,
-    projectDir,
-  )
+  const data = runPythonWorker<{
+    provider: string
+    voice: string
+    outFile: string
+    characters: number
+    wordsFile?: string
+    wordCount?: number
+    durationSec?: number
+    summary?: Record<string, unknown>
+  }>('tts', args, projectDir)
   if (opts.json) {
     printSuccess(data, true)
     return
   }
 
   ok(`Generated voiceover via ${data.provider} (${data.voice}) -> ${data.outFile}`)
-  info('\n  Next: shotbook transcribe audio/voice.mp3')
+  if (data.wordsFile) {
+    info(`  Aligned ${data.wordCount ?? 0} words -> ${data.wordsFile}`)
+    info('\n  Next: shotbook tighten')
+  } else {
+    info('\n  Next: shotbook transcribe audio/voice.mp3')
+  }
 }
 
 export function transcribeCommand(opts: {
@@ -57,6 +75,8 @@ export function transcribeCommand(opts: {
   outPath?: string
   model?: string
   language?: string
+  device?: string
+  threads?: number
   projectDir?: string
   json: boolean
 }): void {
@@ -78,11 +98,15 @@ export function transcribeCommand(opts: {
   const args = ['--audio', audioFile, '--out', outFile]
   if (opts.model) args.push('--model', opts.model)
   if (opts.language) args.push('--language', opts.language)
+  if (opts.device) args.push('--device', opts.device)
+  if (opts.threads && opts.threads > 0) args.push('--threads', String(opts.threads))
 
-  const data = runPythonWorker<{ outFile: string; wordCount: number; durationSec: number }>(
-    'transcribe',
-    args,
-  )
+  const data = runPythonWorker<{
+    outFile: string
+    wordCount: number
+    durationSec: number
+    summary?: Record<string, unknown>
+  }>('transcribe', args)
   if (opts.json) {
     printSuccess(data, true)
     return
@@ -230,7 +254,7 @@ export function captionsCommand(opts: {
   if (writeSrt) {
     const srtPath = resolveOutputTarget('.srt')
     mkdirSync(dirname(srtPath), { recursive: true })
-    writeFileSync(srtPath, formatSrt(transcript, { maxWordsPerCue }), 'utf8')
+    writeFileSync(srtPath, formatSrtFromCues(cues), 'utf8')
     outFiles.push(srtPath)
   }
 
@@ -239,7 +263,7 @@ export function captionsCommand(opts: {
     mkdirSync(dirname(assPath), { recursive: true })
     writeFileSync(
       assPath,
-      formatAss(transcript, {
+      formatAssFromCues(cues, {
         width: dims.width,
         height: dims.height,
         brand,

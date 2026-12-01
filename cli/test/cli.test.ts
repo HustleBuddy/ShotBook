@@ -380,14 +380,39 @@ describe('shotbook CLI', () => {
       expect(sbRes.status).toBe(0)
       const sb = JSON.parse(sbRes.stdout) as {
         ok: boolean
-        data: { renderedStills: number; storyboardHtml: string; contactSheet?: string }
+        data: {
+          renderedStills: number
+          cachedStills?: number
+          capturedStills?: number
+          storyboardHtml: string
+          contactSheet?: string
+        }
       }
       expect(sb.ok).toBe(true)
       expect(sb.data.renderedStills).toBe(3)
+      expect(sb.data.capturedStills).toBe(3)
       expect(existsSync(join(proj, 'storyboard', 'scene-01.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-02.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-03.png'))).toBe(true)
       expect(readFileSync(sb.data.storyboardHtml, 'utf8')).toContain('src="scene-01.png"')
+
+      // Second storyboard run without edits should hit the per-scene cache with zero captures
+      const sbCachedRes = runCli(['storyboard', '--project', proj, '--json'])
+      expect(sbCachedRes.status).toBe(0)
+      const sbCached = JSON.parse(sbCachedRes.stdout) as {
+        ok: boolean
+        data: { renderedStills: number; cachedStills: number; capturedStills: number }
+      }
+      expect(sbCached.ok).toBe(true)
+      expect(sbCached.data.renderedStills).toBe(3)
+      expect(sbCached.data.cachedStills).toBe(3)
+      expect(sbCached.data.capturedStills).toBe(0)
+
+      const lintRes = runCli(['lint', '--project', proj, '--json'])
+      expect(lintRes.status).toBe(0)
+      const lintJson = JSON.parse(lintRes.stdout) as { ok: boolean; data: { passed: boolean } }
+      expect(lintJson.ok).toBe(true)
+      expect(lintJson.data.passed).toBe(true)
 
       const renderRes = runCli(['render', '--project', proj, '--json'])
       expect(renderRes.status).toBe(0)

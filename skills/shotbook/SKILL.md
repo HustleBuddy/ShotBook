@@ -73,27 +73,26 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 1. **Preflight & update Shotbook:**
    - If the user asked to *"Set up Shotbook"* (especially with `https://github.com/HustleBuddy/ShotBook`), don't stop just because `shotbook --version` already exists: run `shotbook update --json` (or `git pull --ff-only && bun install && bun run build && bun run cli skill` inside the checkout) so the CLI and skill match GitHub.
    - Run `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, `shotbook-build`, and `shotbook-skill` sync. Never stop early on optional tools.
-2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand check --json` and `shotbook brand preview --json`.
+2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
-   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), or configured BYOK HTTP TTS (`--provider custom`).
-4. **Transcribe, tighten & export captions:**
-   - `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`
-   - Run the skipped-span check in `references/script-and-audio.md` (`> 4 s` internal gaps / `> 5 s` tail gap).
-   - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`).
-   - `shotbook captions --json` -> exports `audio/captions.srt` and styled `audio/captions.ass` synced to `brand.captions` (while `brand.captions.enabled` also renders on-screen captions in `project/compositions/captions.html`).
+   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider custom`, run `shotbook transcribe` afterward.
+4. **Transcribe (if recorded/custom) & tighten:**
+   - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`.
+   - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`) and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`) directly so you can audit gaps (`> 4 s` internal / `> 5 s` tail) without extra shell scripts.
+   - Optional external subtitles (`audio/captions.srt` / `.ass` for YouTube upload): `shotbook captions --json` (not required before `build`, since `build` reads `words_tight.json` directly).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
    - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).
    - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
-6. **Build & Storyboard Gate (before rendering):**
-   - `shotbook build --json`
-   - `shotbook storyboard --json`
-   - Visually inspect generated storyboard stills (`storyboard/index.html` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
+6. **Build, Lint & Storyboard Gate (before rendering):**
+   - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
+   - `shotbook storyboard --json` (incremental cache skips unchanged stills; pass `--force` to re-snapshot all).
+   - Visually inspect generated storyboard stills (`storyboard/contact-sheet.jpg` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
-   - `shotbook render --json`
-   - `shotbook check --json` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames (blank/resolution/caption bounds).
-   - Sample and visually inspect transition frames from the rendered MP4.
+   - `shotbook render --json` (use a generous command timeout >= 120s instead of short polling loops; optional `--quality draft` for quick motion checks or `--ass-captions` for FFmpeg subtitle burn-in).
+   - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`.
+   - Visually inspect key `renders/qc/` frames directly.
 
 ## Guardrails
 

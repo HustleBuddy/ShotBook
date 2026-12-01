@@ -2,7 +2,7 @@
 
 Never mark an edit finished just because `shotbook render` exited `0`. Pass all four deterministic gates below and record creator preferences as dated rules.
 
-## Gate 1 — Compile & inspect `storyboard` before full render
+## Gate 1 — Compile, lint & inspect `storyboard` before full render
 
 Run build + storyboard stills first:
 
@@ -11,7 +11,7 @@ shotbook build --json
 shotbook storyboard --json
 ```
 
-Check build telemetry and **visually inspect** `storyboard/index.html` plus key `storyboard/scene-*.png` stills:
+`shotbook build --json` automatically surfaces lint `warnings` (long holds, missing media, code cards when screenshots exist, transcript gaps); use `shotbook lint --json` anytime for fast preflight validation, and `shotbook storyboard --json` caches unchanged stills automatically (pass `--force` to re-snapshot every scene). Check build telemetry and **visually inspect** `storyboard/contact-sheet.jpg` plus key `storyboard/scene-*.png` stills:
 
 - **Zero anchor drift:** Every `shots.json` `at` phrase resolved cleanly in sequential transcript order.
 - **Zero visual holds > brand pace:** Check long scenes against `brand.pace.maxHoldSec` (`3.5 s` default) and split long monologues with focused visuals (`callout`, `split`, `highlight`, `broll`).
@@ -25,10 +25,10 @@ Fix `shots.json` layout or copy issues here — re-rendering stills takes second
 
 ```bash
 shotbook render --json
-shotbook check --json
+shotbook check --json --save-frames
 ```
 
-Pass `--save-frames` to `shotbook check` to write sampled PNGs into `renders/qc/` for manual inspection.
+Use a command timeout `>= 120s` when running `shotbook render` instead of short polling loops. Optional render speed flags: `--quality draft` (fast motion iteration before final `looks` render) and `--ass-captions` (FFmpeg `.ass` subtitle burn-in instead of transparent HTML caption compositing). `--save-frames` writes sampled PNGs directly into `renders/qc/` for visual inspection.
 
 `shotbook check` runs Shotbook's built-in WAV PCM envelope/peak analyzer, FFmpeg `ebur128` meter, speech-vs-music RMS headroom check, and sampled RGB24 video frame audit:
 
@@ -39,25 +39,21 @@ Pass `--save-frames` to `shotbook check` to write sampled PNGs into `renders/qc/
 - **Sampled frame audit:** Samples frames across every scene (or evenly across the video) to verify non-blank content, exact output resolution matching `shotbook-build.json`, and valid `captions.maxBottomY` bounds.
 - **Failure rule:** If `passed` is `false` (`check` exits non-zero), fix audio gain/spacing or broken scenes, re-render, and re-run `shotbook check --json`. Never report audio or frames as clean without a passing measurement.
 
-## Gate 3 — Post-render FFmpeg frame QC
+## Gate 3 — Visual transition & QC frame inspection
 
-Coding agents cannot watch video playback continuously, so extract rendered frames around transitions and inspect them visually:
+Inspect the sampled stills in `renders/qc/` written by `shotbook check --json --save-frames`. Only when checking a specific transition cut or `highlight` entrance (`startSec - 0.06`, `startSec + 0.06`, `startSec + 0.35`), extract a targeted frame instead of re-scanning the entire MP4:
 
-1. **Scene-change spike check:**
-   ```bash
-   ffmpeg -y -i renders/out.mp4 -vf "select='gt(scene,0.25)',showinfo" -vsync vfr render_qc/scene-%03d.png
-   ```
-2. **Cut & highlight boundary check (`±0.06 s`):** Around key transitions and UI `highlight` box entrances (`startSec - 0.06`, `startSec + 0.06`, `startSec + 0.35`), extract targeted stills:
-   ```bash
-   ffmpeg -y -ss <t> -i renders/out.mp4 -frames:v 1 render_qc/cut-check.png
-   ```
-3. **Check for common render defects:**
-   - Stuck intermediate opacity/transform states right after a cut
-   - Text or highlight rectangles misaligned from UI buttons on `screen` scenes
-   - Unexpected OS taskbar, browser tabs, dev-tools chrome, or watermarks inside recorded clips
-   - Flash frames (`< 0.2 s` accidental slice between scenes)
+```bash
+ffmpeg -y -ss <t> -i renders/out.mp4 -frames:v 1 renders/qc/cut-check.png
+```
 
-Delete temporary `render_qc/` scratch frames once verified (unless the creator asks to keep QA snapshots).
+Check for common render defects:
+- Stuck intermediate opacity/transform states right after a cut
+- Text or highlight rectangles misaligned from UI buttons on `screen` scenes
+- Unexpected OS taskbar, browser tabs, dev-tools chrome, or watermarks inside recorded clips
+- Flash frames (`< 0.2 s` accidental slice between scenes)
+
+Delete temporary `renders/qc/` frames only if the creator doesn't want QA snapshots kept.
 
 ## Gate 4 — Persist creator feedback as dated brand rules
 

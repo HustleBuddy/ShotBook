@@ -63,12 +63,11 @@ If the creator asked for a one-shot brand setup (`"Set up Shotbook and set up my
 Never compute WCAG contrast ratios mentally or hand-code an untested `preview.html`:
 
 ```bash
-shotbook brand check --json
 shotbook brand preview --json
 ```
 
-1. **`shotbook brand check --json`** verifies deterministic WCAG 2.1 contrast (`>= 4.5:1` text on background/surface and `onAccent` on `accent`; `>= 3.0:1` accent/secondary UI contrast), checks `captions.maxBottomY` against aspect bounds, validates configured `logos.*` paths, and flags `assets/` warnings.
-2. **`shotbook brand preview --json`** generates a self-contained `brand/preview.html` showing all palette swatches, computed WCAG ratios, font specimens, `16:9` + `9:16` caption safe zones, dark/light logo cards, and uncropped/unoccluded `assets/` thumbnails. Inspect `brand/preview.html` visually before locking.
+1. **`shotbook brand preview --json`** runs Shotbook's deterministic WCAG 2.1 contrast (`>= 4.5:1` text on background/surface and `onAccent` on `accent`; `>= 3.0:1` accent/secondary UI contrast), `captions.maxBottomY`, `logos.*`, and `assets/` checks (`passed`, `contrast`, `warnings`), AND generates self-contained `brand/preview.html`. Run `shotbook brand check --json` standalone only if you want a pass/fail exit code without regenerating `preview.html`.
+2. Inspect `brand/preview.html` visually before locking.
 
 ## Step 4 — Lock files (`brand/design.json`, `brand/design.md`, `brand/preview.html`, `assets/README.md`)
 

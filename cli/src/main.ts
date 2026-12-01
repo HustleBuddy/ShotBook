@@ -17,6 +17,7 @@ import {
 import {
   buildCommand,
   checkCommand,
+  lintCommand,
   renderCommand,
   storyboardCommand,
 } from './commands/pipeline.ts'
@@ -46,6 +47,7 @@ ${c.bold('Voice & media')}
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
 
 ${c.bold('Build, storyboard & render')}
+  lint                     Validate shots.json media, holds, and transcript gaps before rendering
   build                    Match shots.json against words and compile HyperFrames scenes
   storyboard               Render one still per scene + storyboard/index.html review sheet
   render                   Render final MP4 via HyperFrames + FFmpeg
@@ -58,7 +60,7 @@ ${c.bold('Global options')}
   --version                Print version
   --help                   Show this help`
 
-export function main(argv = process.argv.slice(2)): void {
+export async function main(argv = process.argv.slice(2)): Promise<void> {
   const json = argv.includes('--json')
   const verbose = argv.includes('--verbose')
 
@@ -88,13 +90,24 @@ export function main(argv = process.argv.slice(2)): void {
         provider: { type: 'string', default: 'edge' },
         voice: { type: 'string' },
         rate: { type: 'string' },
+        words: { type: 'string' },
+        'no-words': { type: 'boolean', default: false },
         model: { type: 'string' },
         language: { type: 'string' },
+        device: { type: 'string' },
+        threads: { type: 'string' },
         orientation: { type: 'string', default: 'landscape' },
         transcript: { type: 'string' },
         format: { type: 'string', default: 'both' },
         'max-words': { type: 'string' },
         'save-frames': { type: 'boolean', default: false },
+        quality: { type: 'string' },
+        gpu: { type: 'boolean', default: false },
+        'browser-gpu': { type: 'boolean', default: false },
+        'no-browser-gpu': { type: 'boolean', default: false },
+        'fast-capture': { type: 'boolean', default: false },
+        workers: { type: 'string' },
+        'ass-captions': { type: 'boolean', default: false },
       },
     })
 
@@ -166,6 +179,8 @@ export function main(argv = process.argv.slice(2)): void {
         ttsCommand({
           scriptPath: rest[0],
           outPath,
+          wordsOutPath: typeof parsed.values.words === 'string' ? parsed.values.words : undefined,
+          noWords: Boolean(parsed.values['no-words']),
           provider: String(parsed.values.provider ?? 'edge'),
           voice: typeof parsed.values.voice === 'string' ? parsed.values.voice : undefined,
           rate: typeof parsed.values.rate === 'string' ? parsed.values.rate : undefined,
@@ -173,16 +188,32 @@ export function main(argv = process.argv.slice(2)): void {
           json,
         })
         break
-      case 'transcribe':
+      case 'transcribe': {
+        const rawThreads = parsed.values.threads
+        let threads: number | undefined
+        if (typeof rawThreads === 'string' && rawThreads.trim().length > 0) {
+          const parsedThreads = Number.parseInt(rawThreads, 10)
+          if (!Number.isFinite(parsedThreads) || parsedThreads < 1) {
+            throw new CliError(
+              'INVALID_FLAG',
+              `Invalid --threads value "${rawThreads}".`,
+              'Pass a positive integer like `--threads 4`.',
+            )
+          }
+          threads = parsedThreads
+        }
         transcribeCommand({
           audioPath: rest[0],
           outPath,
           model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
           language: typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
+          device: typeof parsed.values.device === 'string' ? parsed.values.device : undefined,
+          threads,
           projectDir,
           json,
         })
         break
+      }
       case 'tighten':
         tightenCommand({
           audioPath: rest[0],
@@ -234,17 +265,35 @@ export function main(argv = process.argv.slice(2)): void {
         })
         break
       }
+      case 'lint':
+        lintCommand({ projectDir, json })
+        break
       case 'build':
         buildCommand({ projectDir, json })
         break
       case 'storyboard':
-        storyboardCommand({ projectDir, json })
+        storyboardCommand({
+          projectDir,
+          force: Boolean(parsed.values.force),
+          json,
+        })
         break
       case 'render':
-        renderCommand({ outPath, projectDir, json })
+        renderCommand({
+          outPath,
+          projectDir,
+          quality: typeof parsed.values.quality === 'string' ? parsed.values.quality : undefined,
+          gpu: Boolean(parsed.values.gpu),
+          browserGpu: Boolean(parsed.values['browser-gpu']),
+          noBrowserGpu: Boolean(parsed.values['no-browser-gpu']),
+          fastCapture: Boolean(parsed.values['fast-capture']),
+          workers: typeof parsed.values.workers === 'string' ? parsed.values.workers : undefined,
+          assCaptions: Boolean(parsed.values['ass-captions']),
+          json,
+        })
         break
       case 'check':
-        checkCommand({
+        await checkCommand({
           targetPath: rest[0],
           saveFrames: Boolean(parsed.values['save-frames']),
           projectDir,
@@ -289,5 +338,5 @@ function isExecutedDirectly(): boolean {
 }
 
 if (isExecutedDirectly()) {
-  main()
+  void main()
 }

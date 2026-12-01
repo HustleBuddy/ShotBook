@@ -42,6 +42,25 @@ export function normalizeToken(raw: string): string {
   return NUMBER_WORDS[cleaned] ?? cleaned
 }
 
+function tokenizeForMatch(raw: string): string[] {
+  return raw
+    .split(/[\s./:\-—–]+/)
+    .map(normalizeToken)
+    .filter((t) => t.length > 0)
+}
+
+function buildNormalizedIndex(words: TranscriptWord[]): Array<{ token: string; origIdx: number }> {
+  const out: Array<{ token: string; origIdx: number }> = []
+  for (let origIdx = 0; origIdx < words.length; origIdx++) {
+    const w = words[origIdx]
+    if (!w) continue
+    for (const token of tokenizeForMatch(w.word)) {
+      out.push({ token, origIdx })
+    }
+  }
+  return out
+}
+
 export function flattenWords(transcript: TranscriptDocument): TranscriptWord[] {
   const out: TranscriptWord[] = []
   for (const segment of transcript.segments) {
@@ -60,11 +79,13 @@ function nearbyTranscriptSnippet(words: TranscriptWord[], fromIndex: number): st
 }
 
 /** Find the first sequential token match of `phrase` in `words` starting at or after `startIndex`. */
-export function findPhraseIndex(words: TranscriptWord[], phrase: string, startIndex = 0): number {
-  const wantTokens = phrase
-    .split(/\s+/)
-    .map(normalizeToken)
-    .filter((t) => t.length > 0)
+export function findPhraseIndex(
+  words: TranscriptWord[],
+  phrase: string,
+  startIndex = 0,
+  preNormalized?: Array<{ token: string; origIdx: number }>,
+): number {
+  const wantTokens = tokenizeForMatch(phrase)
   if (wantTokens.length === 0) {
     throw new AlignError(
       'EMPTY_ANCHOR',
@@ -73,20 +94,28 @@ export function findPhraseIndex(words: TranscriptWord[], phrase: string, startIn
     )
   }
 
-  const indexedWords = words
-    .map((w, origIdx) => ({ token: normalizeToken(w.word), origIdx }))
-    .filter((item) => item.origIdx >= startIndex && item.token.length > 0)
+  const allNormalized = preNormalized ?? buildNormalizedIndex(words)
 
-  for (let i = 0; i <= indexedWords.length - wantTokens.length; i++) {
+  let scanStart = 0
+  if (startIndex > 0) {
+    while (
+      scanStart < allNormalized.length &&
+      (allNormalized[scanStart]?.origIdx ?? 0) < startIndex
+    ) {
+      scanStart++
+    }
+  }
+
+  for (let i = scanStart; i <= allNormalized.length - wantTokens.length; i++) {
     let matched = true
     for (let k = 0; k < wantTokens.length; k++) {
-      if (indexedWords[i + k]?.token !== wantTokens[k]) {
+      if (allNormalized[i + k]?.token !== wantTokens[k]) {
         matched = false
         break
       }
     }
     if (matched) {
-      return indexedWords[i]?.origIdx ?? startIndex
+      return allNormalized[i]?.origIdx ?? startIndex
     }
   }
 
@@ -147,6 +176,8 @@ export function resolveScenes(
     )
   }
 
+  const normalizedWords = buildNormalizedIndex(words)
+
   const resolved: ResolvedScene[] = []
   const seenIds = new Set<string>()
   let cursor = 0
@@ -155,7 +186,7 @@ export function resolveScenes(
     const scene = scenes[idx]
     if (!scene) continue
     const id = validateSceneId(scene.id, idx, seenIds)
-    const wordIdx = findPhraseIndex(words, scene.at, cursor)
+    const wordIdx = findPhraseIndex(words, scene.at, cursor, normalizedWords)
     const startWord = words[wordIdx]
     if (!startWord) continue
     cursor = wordIdx + 1

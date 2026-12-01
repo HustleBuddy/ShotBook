@@ -5,10 +5,7 @@ import json
 import pathlib
 import sys
 
-from adapters.stock import fetch_stock_asset
-from adapters.tighten import tighten_audio
-from adapters.transcribe import transcribe_audio
-from adapters.tts import WorkerError, synthesize_tts
+from adapters.env import WorkerError
 
 
 def main() -> int:
@@ -18,6 +15,7 @@ def main() -> int:
     p_tts = sub.add_parser("tts")
     p_tts.add_argument("--script", required=True)
     p_tts.add_argument("--out", required=True)
+    p_tts.add_argument("--words")
     p_tts.add_argument("--provider", default="edge")
     p_tts.add_argument("--voice")
     p_tts.add_argument("--rate", default="+0%")
@@ -27,6 +25,8 @@ def main() -> int:
     p_tr.add_argument("--out", required=True)
     p_tr.add_argument("--model", default="base")
     p_tr.add_argument("--language")
+    p_tr.add_argument("--device")
+    p_tr.add_argument("--threads", type=int)
 
     p_tg = sub.add_parser("tighten")
     p_tg.add_argument("--audio", required=True)
@@ -42,21 +42,30 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.cmd == "tts":
+            from adapters.tts import synthesize_tts
+
             data = synthesize_tts(
                 pathlib.Path(args.script),
                 pathlib.Path(args.out),
                 provider=args.provider,
                 voice=args.voice,
                 rate=args.rate,
+                words_out_path=pathlib.Path(args.words) if args.words else None,
             )
         elif args.cmd == "transcribe":
+            from adapters.transcribe import transcribe_audio
+
             data = transcribe_audio(
                 pathlib.Path(args.audio),
                 pathlib.Path(args.out),
                 model_size=args.model,
                 language=args.language,
+                device=args.device,
+                cpu_threads=args.threads,
             )
         elif args.cmd == "tighten":
+            from adapters.tighten import tighten_audio
+
             data = tighten_audio(
                 pathlib.Path(args.audio),
                 pathlib.Path(args.out_audio),
@@ -64,6 +73,8 @@ def main() -> int:
                 pathlib.Path(args.transcript) if args.transcript else None,
             )
         elif args.cmd == "stock":
+            from adapters.stock import fetch_stock_asset
+
             data = fetch_stock_asset(
                 args.query,
                 pathlib.Path(args.out),

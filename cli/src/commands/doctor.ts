@@ -37,34 +37,55 @@ function checkCmd(
   }
 }
 
-function checkPythonModule(
-  name: string,
-  required: boolean,
-  py: { cmd: string; prefixArgs: string[] } | null,
-  moduleName: string,
-  installHint: string,
-): ToolCheck {
-  if (!py) {
-    return { name, required, installed: false, installHint: 'Install Python 3.10+ first.' }
-  }
-  const distName = moduleName.replaceAll('_', '-')
-  const code = `import importlib.util, importlib.metadata; spec = importlib.util.find_spec('${moduleName}'); ver = 'installed'
-if spec:
-    try: ver = importlib.metadata.version('${distName}')
-    except Exception: pass
-print(ver if spec else '')`
+function probePythonBundle(py: { cmd: string; prefixArgs: string[] } | null): {
+  pythonVersion?: string
+  modules: Record<string, string | null>
+} {
+  if (!py) return { modules: {} }
+  const code = `import importlib.metadata, importlib.util, json, sys
+mods = {}
+for m, d in [("faster_whisper", "faster-whisper"), ("edge_tts", "edge-tts")]:
+    if importlib.util.find_spec(m):
+        try:
+            mods[m] = importlib.metadata.version(d)
+        except Exception:
+            mods[m] = "installed"
+    else:
+        mods[m] = None
+print(json.dumps({"python": f"{sys.version_info[0]}.{sys.version_info[1]}.{sys.version_info[2]}", "modules": mods}))`
   const res = runCommand(py.cmd, [...py.prefixArgs, '-c', code])
-  const ver = firstLine(res.stdout)
-  if (res.status === 0 && ver.length > 0) {
-    return { name, required, installed: true, version: ver }
+  if (res.status === 0) {
+    try {
+      const parsed = JSON.parse(res.stdout.trim()) as {
+        python?: string
+        modules?: Record<string, string | null>
+      }
+      return {
+        pythonVersion: parsed.python,
+        modules: parsed.modules ?? {},
+      }
+    } catch {
+      // Fallback to basic version call
+    }
   }
-  return { name, required, installed: false, installHint }
+  const ver = firstLine(runCommand(py.cmd, [...py.prefixArgs, '--version']).stdout)
+  return { pythonVersion: ver || undefined, modules: {} }
 }
 
 export function collectDoctorReport(): DoctorReport {
   const py = findPythonCommand()
   const hf = resolveHyperframesCommand()
+  const pyInfo = probePythonBundle(py)
   const isWin = process.platform === 'win32'
+
+  const makePyModuleCheck = (name: string, moduleName: string, installHint: string): ToolCheck => {
+    if (!py) {
+      return { name, required: false, installed: false, installHint: 'Install Python 3.10+ first.' }
+    }
+    const ver = pyInfo.modules[moduleName]
+    if (ver) return { name, required: false, installed: true, version: ver }
+    return { name, required: false, installed: false, installHint }
+  }
 
   const tools: ToolCheck[] = [
     checkCmd('bun', true, 'bun', ['--version'], 'Install Bun: https://bun.sh'),
@@ -107,7 +128,7 @@ export function collectDoctorReport(): DoctorReport {
           name: 'python',
           required: true,
           installed: true,
-          version: firstLine(runCommand(py.cmd, [...py.prefixArgs, '--version']).stdout),
+          version: pyInfo.pythonVersion ?? '3.10+',
         }
       : {
           name: 'python',
@@ -115,17 +136,13 @@ export function collectDoctorReport(): DoctorReport {
           installed: false,
           installHint: 'Install Python 3.10+: https://www.python.org/downloads/',
         },
-    checkPythonModule(
+    makePyModuleCheck(
       'faster-whisper',
-      false,
-      py,
       'faster_whisper',
       'Install local transcription: pip install faster-whisper',
     ),
-    checkPythonModule(
+    makePyModuleCheck(
       'edge-tts',
-      false,
-      py,
       'edge_tts',
       'Install free fallback TTS: pip install edge-tts (optional if recording your own voice)',
     ),
