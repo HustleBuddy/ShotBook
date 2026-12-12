@@ -2,7 +2,7 @@
   "name": "shotbook",
   "version": "0.1.0",
   "type": "module",
-  "description": "Edit videos in code: voiceover or script in, storyboard and verified MP4 out. CLI + agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode.",
+  "description": "Edit on-brand videos in code: voiceover or script plus your brand assets in, storyboard and verified MP4 out. CLI + agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode.",
   "license": "MIT",
   "keywords": [
     "video",
@@ -13,7 +13,9 @@
     "codex",
     "whisper",
     "storyboard",
-    "cli"
+    "cli",
+    "brand",
+    "brand-assets"
   ],
   "homepage": "https://github.com/HustleBuddy/ShotBook#readme",
   "repository": {

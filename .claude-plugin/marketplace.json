@@ -5,13 +5,13 @@
     "url": "https://github.com/HustleBuddy"
   },
   "metadata": {
-    "description": "Shotbook: edit videos in code with your coding agent."
+    "description": "Shotbook: on-brand videos from your voiceover, edited in code by your coding agent."
   },
   "plugins": [
     {
       "name": "shotbook",
       "source": "./",
-      "description": "Edit videos in code from your voiceover or script with the shotbook CLI.",
+      "description": "On-brand videos from your voiceover or script: uses your logos, screenshots, colors, and fonts, with a storyboard review before render.",
       "version": "0.1.0",
       "category": "media"
     }

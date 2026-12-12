@@ -1,7 +1,7 @@
 {
   "name": "shotbook",
   "version": "0.1.0",
-  "description": "Edit videos in code from your voiceover or script: brand intake, word-anchored scenes, storyboards, HyperFrames render, and loudness/frame checks. Needs the shotbook CLI (npx shotbook).",
+  "description": "Turn your voiceover or script into an on-brand video, edited in code. Shotbook learns your brand from your website, logos, screenshots, mascots, and YouTube or Instagram, then plans word-synced scenes with your own assets, shows a storyboard, renders the MP4 with HyperFrames, and checks loudness and frames. Runs locally through the shotbook CLI (npx shotbook).",
   "author": {
     "name": "HustleBuddy",
     "url": "https://github.com/HustleBuddy"
@@ -9,5 +9,15 @@
   "homepage": "https://github.com/HustleBuddy/ShotBook",
   "repository": "https://github.com/HustleBuddy/ShotBook",
   "license": "MIT",
-  "keywords": ["video", "video-editing", "hyperframes", "storyboard", "voiceover"]
+  "keywords": [
+    "video",
+    "video-editing",
+    "brand",
+    "brand-assets",
+    "storyboard",
+    "voiceover",
+    "captions",
+    "hyperframes",
+    "motion-graphics"
+  ]
 }
