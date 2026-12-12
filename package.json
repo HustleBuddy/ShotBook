@@ -1,5 +1,5 @@
 {
-  "name": "shotbook",
+  "name": "shotbook-monorepo",
   "private": true,
   "type": "module",
   "description": "Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.",

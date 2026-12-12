@@ -27,3 +27,7 @@ Thumbs.db
 renders/
 storyboard/
 tasks/
+
+# Copied into the npm package at build time
+cli/LICENSE
+cli/NOTICE

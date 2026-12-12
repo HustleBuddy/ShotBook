@@ -1,17 +1,50 @@
 {
-  "name": "shotbook-cli",
-  "private": true,
+  "name": "shotbook",
+  "version": "0.1.0",
   "type": "module",
-  "description": "Shotbook CLI: edit videos in code from voiceover to verified MP4.",
+  "description": "Edit videos in code: voiceover or script in, storyboard and verified MP4 out. CLI + agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode.",
   "license": "MIT",
+  "keywords": [
+    "video",
+    "video-editing",
+    "hyperframes",
+    "agent-skill",
+    "claude-code",
+    "codex",
+    "whisper",
+    "storyboard",
+    "cli"
+  ],
+  "homepage": "https://github.com/HustleBuddy/ShotBook#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HustleBuddy/ShotBook.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/HustleBuddy/ShotBook/issues"
+  },
   "bin": {
     "shotbook": "./dist/shotbook.mjs"
   },
-  "scripts": {
-    "build": "bun build src/main.ts --target=node --format=esm --outfile=dist/shotbook.mjs && bun -e \"const fs=require('node:fs'),p=require('node:path');for(const d of ['starters','skills','worker']){const dst=p.join('dist',d);fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.join('..',d),dst,{recursive:true,filter:(s)=>!s.includes('__pycache__')&&!s.includes('.pytest_cache')&&!s.includes('node_modules')})}\"",
-    "typecheck": "tsc -p ."
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
   },
-  "dependencies": {
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --target=node --format=esm --outfile=dist/shotbook.mjs && bun -e \"const fs=require('node:fs'),p=require('node:path');for(const f of ['LICENSE','NOTICE'])fs.copyFileSync(p.join('..',f),f);for(const d of ['starters','skills','worker']){const dst=p.join('dist',d);fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(p.join('..',d),dst,{recursive:true,filter:(s)=>!p.relative('..',s).split(p.sep).includes('tests')&&!s.includes('__pycache__')&&!s.includes('.pytest_cache')&&!s.includes('node_modules')})}\"",
+    "typecheck": "tsc -p .",
+    "prepublishOnly": "bun run build"
+  },
+  "devDependencies": {
     "@shotbook/engine": "workspace:*",
     "@shotbook/shared": "workspace:*"
   }

@@ -70,7 +70,7 @@ Starters:
 
 Always pass `--json` when running `shotbook` CLI commands programmatically so stdout returns `{ "ok": true, "data": ... }` or structured `{ "ok": false, "error": { "code", "message", "hint" } }`.
 
-1. **Preflight tools:** `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, and `shotbook-skill` sync (run `shotbook skill` if missing or outdated). Never stop early on optional tools.
+1. **Preflight tools:** `shotbook doctor --json`. If `shotbook` is not on `PATH`, run every command in this skill as `npx -y shotbook@latest <command>` instead (Node.js 22+), or offer `npm i -g shotbook`. Then — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, and `shotbook-skill` sync (run `shotbook skill` if missing or outdated). Never stop early on optional tools.
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand check --json` and `shotbook brand preview --json`.
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.

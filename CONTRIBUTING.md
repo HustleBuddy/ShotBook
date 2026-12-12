@@ -17,7 +17,7 @@ This doc covers how to set up Shotbook, make a change, and get a PR merged. It's
 
 ```bash
 git clone https://github.com/HustleBuddy/ShotBook.git
-cd shotbook
+cd ShotBook
 bun install
 ```
 

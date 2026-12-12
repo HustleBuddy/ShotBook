@@ -26,6 +26,19 @@ describe('shotbook CLI', () => {
     expect(parsed.data.version).toBe('0.1.0')
   })
 
+  test('npm package and Claude Code plugin versions match SHOTBOOK_VERSION', () => {
+    const res = runCli(['--version', '--json'])
+    const { version } = (JSON.parse(res.stdout) as { data: { version: string } }).data
+    const readJson = (...p: string[]) =>
+      JSON.parse(readFileSync(join(REPO_ROOT, ...p), 'utf8')) as {
+        version?: string
+        plugins?: { version: string }[]
+      }
+    expect(readJson('cli', 'package.json').version).toBe(version)
+    expect(readJson('.claude-plugin', 'plugin.json').version).toBe(version)
+    expect(readJson('.claude-plugin', 'marketplace.json').plugins?.[0]?.version).toBe(version)
+  })
+
   test('returns structured JSON error for unknown command', () => {
     const res = runCli(['nonexistent', '--json'])
     expect(res.status).toBe(1)

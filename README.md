@@ -44,17 +44,44 @@ flowchart LR
 
 ## Quick start
 
-### Easiest way: ask an AI coding agent
+### 1. Install
 
-Open Claude Code, Codex, Cursor, Gemini CLI, OpenCode, or Antigravity and paste a plain-English prompt—Shotbook's built-in [agent skill](skills/shotbook/SKILL.md) handles setup, timing, and checks for you.
+Shotbook runs locally next to a coding agent (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Antigravity). Browser chat apps such as ChatGPT or claude.ai can't run it.
 
-**Set up Shotbook and your brand:**
+**Any agent (npm):**
 
-```text
-Set up Shotbook (https://github.com/HustleBuddy/ShotBook) on my computer and set up my brand from https://example.com
+```bash
+npx shotbook doctor   # checks FFmpeg, HyperFrames, Python, Whisper and prints fixes
+npx shotbook skill    # installs the agent skill for every coding agent it finds
 ```
 
-**Make a video:**
+Prefer a global command? `npm i -g shotbook`, then use `shotbook <command>` everywhere below.
+
+**Claude Code (plugin):**
+
+```text
+/plugin install shotbook --marketplace HustleBuddy/ShotBook
+```
+
+On older Claude Code versions: `/plugin marketplace add HustleBuddy/ShotBook`, then `/plugin install shotbook@shotbook`. The plugin ships the skill; the skill runs the CLI through `npx shotbook` when it isn't installed globally.
+
+### Prerequisites
+
+| Dependency | Requirement | Used for |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org) | 22+ | The `shotbook` CLI and HyperFrames |
+| [FFmpeg](https://ffmpeg.org) | `ffmpeg` & `ffprobe` on `PATH` | Silence tightening (`tighten`) and loudness checks (`check`) |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | `npm i -g hyperframes` | Storyboard PNG capture and MP4 video rendering |
+| [Python](https://www.python.org) | 3.10+ | Media worker |
+| `faster-whisper` & `edge-tts` | `pip install faster-whisper edge-tts Pillow` | Needed for local transcription (`transcribe`) and free Edge TTS (`tts`) |
+
+### 2. Ask your agent
+
+Open your coding agent and paste a plain-English prompt. The [agent skill](skills/shotbook/SKILL.md) handles setup, timing, and checks for you.
+
+```text
+Set up Shotbook on my computer and set up my brand from https://example.com
+```
 
 ```text
 Make a 60-second video for Example Brand about our product launch.
@@ -62,87 +89,51 @@ Make a 60-second video for Example Brand about our product launch.
 
 *(You can also mention your YouTube/Instagram `@handle`, voice recording, or screenshots folder.)*
 
-### Prerequisites
+### 3. Or drive the CLI yourself
 
-| Dependency | Requirement | Used for |
-| --- | --- | --- |
-| [Bun](https://bun.sh) | 1.4+ | Running the CLI from source, workspaces, and tests |
-| [Node.js](https://nodejs.org) | 22+ | Built CLI (`dist/shotbook.mjs`) and HyperFrames |
-| [FFmpeg](https://ffmpeg.org) | `ffmpeg` & `ffprobe` on `PATH` | Silence tightening (`tighten`) and loudness checks (`check`) |
-| [HyperFrames](https://github.com/heygen-com/hyperframes) | `npm i -g hyperframes` | Storyboard PNG capture and MP4 video rendering |
-| [Python](https://www.python.org) | 3.10+ | Media worker (`worker/`) |
-| `faster-whisper` & `edge-tts` | `pip install -r worker/requirements.txt` | Needed for local transcription (`transcribe`) and free Edge TTS (`tts`) |
-
-### 1. Clone and install
+Create a starter project (`saas-demo` `16:9`, `short-reel` `9:16`, or `explainer` `16:9`). Every starter includes a sample `audio/words.json` and `shots.json`, so you can preview the storyboard before recording audio:
 
 ```bash
-git clone https://github.com/HustleBuddy/ShotBook.git
-cd shotbook
-bun install
+npx shotbook init saas-demo my-first-video
+npx shotbook build --project my-first-video
+npx shotbook storyboard --project my-first-video
 ```
 
-Optional Python worker packages (needed when running `transcribe` or `tts --provider edge`):
+Open `my-first-video/storyboard/index.html` (and the `scene-*.png` stills when HyperFrames is installed).
+
+Drop your own recording at `my-first-video/audio/voice.mp3` (or `.wav`), **or** generate narration from `script.txt`, then transcribe word timings and optionally trim long pauses:
 
 ```bash
-pip install -r worker/requirements.txt
-```
-
-### 2. Check your environment and install the agent skill
-
-```bash
-bun run cli doctor
-bun run cli skill
-```
-
-### 3. Create a starter project
-
-Create the project outside the Shotbook checkout (for example `../my-first-video`) so your repo tree stays clean:
-
-```bash
-bun run cli init saas-demo ../my-first-video
-```
-
-Available starters: `saas-demo` (`16:9`), `short-reel` (`9:16`), and `explainer` (`16:9`).
-
-### 4. Try the starter storyboard right away
-
-Every starter includes a sample `audio/words.json` and `shots.json`, so you can compile and preview the storyboard immediately before recording audio:
-
-```bash
-bun run cli build --project ../my-first-video
-bun run cli storyboard --project ../my-first-video
-```
-
-Open `../my-first-video/storyboard/index.html` (and the `scene-*.png` stills when HyperFrames is installed).
-
-### 5. Add your voiceover (or generate a draft from `script.txt`)
-
-Drop your own recording at `../my-first-video/audio/voice.mp3` (or `.wav`), **or** generate narration from `script.txt`:
-
-```bash
-bun run cli tts script.txt --project ../my-first-video
-```
-
-Transcribe word-level timings and optionally trim long pauses:
-
-```bash
-bun run cli transcribe audio/voice.mp3 --project ../my-first-video
-bun run cli tighten audio/voice.mp3 --project ../my-first-video
+npx shotbook tts script.txt --project my-first-video
+npx shotbook transcribe audio/voice.mp3 --project my-first-video
+npx shotbook tighten audio/voice.mp3 --project my-first-video
 ```
 
 Fetch license-checked stock imagery (`Pexels -> Wikimedia Commons -> AI prompt handoff`) if your scenes need B-roll:
 
 ```bash
-bun run cli stock "developer desk dark lighting" --project ../my-first-video
+npx shotbook stock "developer desk dark lighting" --project my-first-video
 ```
 
-### 6. Build, review, render, and verify
+Build, review, render, and verify:
 
 ```bash
-bun run cli build --project ../my-first-video
-bun run cli storyboard --project ../my-first-video
-bun run cli render --project ../my-first-video
-bun run cli check --project ../my-first-video
+npx shotbook build --project my-first-video
+npx shotbook storyboard --project my-first-video
+npx shotbook render --project my-first-video
+npx shotbook check --project my-first-video
+```
+
+### Run from source
+
+For contributors (needs [Bun](https://bun.sh) 1.4+):
+
+```bash
+git clone https://github.com/HustleBuddy/ShotBook.git
+cd ShotBook
+bun install
+pip install -r worker/requirements.txt
+bun run cli doctor        # same commands as above, via `bun run cli <command>`
 ```
 
 ## CLI commands

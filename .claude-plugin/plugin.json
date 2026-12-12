@@ -1,0 +1,13 @@
+{
+  "name": "shotbook",
+  "version": "0.1.0",
+  "description": "Edit videos in code from your voiceover or script: brand intake, word-anchored scenes, storyboards, HyperFrames render, and loudness/frame checks. Needs the shotbook CLI (npx shotbook).",
+  "author": {
+    "name": "HustleBuddy",
+    "url": "https://github.com/HustleBuddy"
+  },
+  "homepage": "https://github.com/HustleBuddy/ShotBook",
+  "repository": "https://github.com/HustleBuddy/ShotBook",
+  "license": "MIT",
+  "keywords": ["video", "video-editing", "hyperframes", "storyboard", "voiceover"]
+}

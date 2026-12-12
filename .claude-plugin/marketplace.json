@@ -1,0 +1,19 @@
+{
+  "name": "shotbook",
+  "owner": {
+    "name": "HustleBuddy",
+    "url": "https://github.com/HustleBuddy"
+  },
+  "metadata": {
+    "description": "Shotbook: edit videos in code with your coding agent."
+  },
+  "plugins": [
+    {
+      "name": "shotbook",
+      "source": "./",
+      "description": "Edit videos in code from your voiceover or script with the shotbook CLI.",
+      "version": "0.1.0",
+      "category": "media"
+    }
+  ]
+}
