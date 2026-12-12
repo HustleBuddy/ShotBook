@@ -2,7 +2,7 @@
   "name": "shotbook-monorepo",
   "private": true,
   "type": "module",
-  "description": "Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.",
+  "description": "Turn your voiceover or script into an on-brand video, edited in code.",
   "license": "MIT",
   "packageManager": "bun@1.4.4",
   "workspaces": [

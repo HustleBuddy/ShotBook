@@ -52,6 +52,26 @@ describe('shotbook CLI', () => {
     expect(readJson('.claude-plugin', 'marketplace.json').plugins?.[0]?.version).toBe(version)
   })
 
+  test('npm package and READMEs carry the plugin description and keywords', () => {
+    const readJson = (...p: string[]) =>
+      JSON.parse(readFileSync(join(REPO_ROOT, ...p), 'utf8')) as {
+        description: string
+        keywords: string[]
+      }
+    const plugin = readJson('plugins', 'shotbook', '.claude-plugin', 'plugin.json')
+    const npm = readJson('cli', 'package.json')
+    // Shared pitch: the plugin description up to its install note
+    const pitch = plugin.description.split(' Runs locally')[0] ?? ''
+    expect(pitch.length).toBeGreaterThan(100)
+    expect(npm.description.startsWith(pitch)).toBe(true)
+    for (const kw of plugin.keywords) expect(npm.keywords).toContain(kw)
+
+    const tagline = pitch.split('. ')[0] ?? ''
+    for (const readme of [join(REPO_ROOT, 'README.md'), join(REPO_ROOT, 'cli', 'README.md')]) {
+      expect(readFileSync(readme, 'utf8')).toContain(`**${tagline}.**`)
+    }
+  })
+
   test('Claude Code plugin skill copy matches skills/shotbook (run `bun run sync:plugin`)', () => {
     const src = join(REPO_ROOT, 'skills', 'shotbook')
     const copy = join(REPO_ROOT, 'plugins', 'shotbook', 'skills', 'shotbook')

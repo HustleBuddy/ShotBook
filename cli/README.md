@@ -1,8 +1,10 @@
 # Shotbook
 
-Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.
+**Turn your voiceover or script into an on-brand video, edited in code.**
 
-Shotbook is a CLI plus an agent skill. Your coding agent (Claude Code, Codex, Cursor, Gemini CLI, OpenCode) plans word-anchored scenes from your brand and voiceover; Shotbook aligns them, renders with [HyperFrames](https://github.com/heygen-com/hyperframes), and verifies loudness, peaks, and frames.
+Shotbook learns your brand from your website, logos, screenshots, mascots, and YouTube or Instagram, then plans word-synced scenes with your own assets, shows a storyboard, renders the MP4 with [HyperFrames](https://github.com/heygen-com/hyperframes), and checks loudness and frames.
+
+It is a CLI plus an agent skill: your coding agent (Claude Code, Codex, Cursor, Gemini CLI, OpenCode) drives it for you.
 
 > Pre-release (`v0.1.x`). Runs locally on your computer. Browser chat apps (ChatGPT, claude.ai) can't run it.
 

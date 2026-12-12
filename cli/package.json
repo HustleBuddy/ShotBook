@@ -2,20 +2,23 @@
   "name": "shotbook",
   "version": "0.1.0",
   "type": "module",
-  "description": "Edit on-brand videos in code: voiceover or script plus your brand assets in, storyboard and verified MP4 out. CLI + agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode.",
+  "description": "Turn your voiceover or script into an on-brand video, edited in code. Shotbook learns your brand from your website, logos, screenshots, mascots, and YouTube or Instagram, then plans word-synced scenes with your own assets, shows a storyboard, renders the MP4 with HyperFrames, and checks loudness and frames. CLI + agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode.",
   "license": "MIT",
   "keywords": [
     "video",
     "video-editing",
+    "brand",
+    "brand-assets",
+    "storyboard",
+    "voiceover",
+    "captions",
     "hyperframes",
+    "motion-graphics",
     "agent-skill",
     "claude-code",
     "codex",
     "whisper",
-    "storyboard",
-    "cli",
-    "brand",
-    "brand-assets"
+    "cli"
   ],
   "homepage": "https://github.com/HustleBuddy/ShotBook#readme",
   "repository": {

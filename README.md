@@ -1,13 +1,15 @@
 # Shotbook
 
-**Give it your voiceover or script. Get a storyboard, then a finished video, edited in code.**
+**Turn your voiceover or script into an on-brand video, edited in code.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
 [![Bun](https://img.shields.io/badge/Runtime-Bun-black.svg)](https://bun.sh/)
 [![Copyright](https://img.shields.io/badge/%C2%A9-Sagar-111111.svg)](NOTICE)
 
-Shotbook is an open-source, voice-first video creation CLI and compiler built from scratch for developers and AI coding agents. Bring your own voiceover recording (or generate one from a script with free **Edge TTS** or a custom BYOK HTTP provider), lock reusable brand tokens once, review one still frame per shot in a storyboard, and render an MP4 verified against `-14 LUFS` loudness and SFX peak spacing.
+Shotbook learns your brand from your website, logos, screenshots, mascots, and YouTube or Instagram, then plans word-synced scenes with your own assets, shows a storyboard, renders the MP4 with [HyperFrames](https://github.com/heygen-com/hyperframes), and checks loudness and frames.
+
+It is an open-source, voice-first video CLI and agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode. Bring your own voiceover recording (or generate one from a script with free **Edge TTS** or a custom BYOK HTTP provider), lock reusable brand tokens once, review one still frame per shot in a storyboard, and render an MP4 verified against `-14 LUFS` loudness and SFX peak spacing.
 
 > Shotbook is pre-release (`v0.1.0`): the Phase 1 CLI, TypeScript scene/audio engine, Python worker adapters, three starter templates, and agent skill work locally today. Local web dashboard, MCP server, and cloud rendering are planned in [docs/roadmap.md](docs/roadmap.md).
 
@@ -17,6 +19,7 @@ Shotbook is an open-source, voice-first video creation CLI and compiler built fr
 | --- | --- |
 | Scrub timeline clips manually | Anchor every scene to exact spoken words (`at`) |
 | Re-time cuts whenever voiceover changes | Re-run `build` against `words_tight.json` |
+| Hunt for logos, screenshots, and brand colors for every video | Learn the brand once from your website, assets, and YouTube or Instagram, then reuse it |
 | Reconfigure brand colors and fonts per project | Reuse `brand/design.json` tokens across videos |
 | Render full video just to spot layout bugs | Review `storyboard/index.html` and `scene-*.png` stills first |
 | Eyeball loudness and sound-effect spacing | Verify `-14 LUFS`, true peak, and `>= 0.35 s` SFX gaps via `shotbook check` |
