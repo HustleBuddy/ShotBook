@@ -72,7 +72,13 @@ print(json.dumps({"python": f"{sys.version_info[0]}.{sys.version_info[1]}.{sys.v
   return { pythonVersion: ver || undefined, modules: {} }
 }
 
-export function collectDoctorReport(): DoctorReport {
+/**
+ * `fromSource` is true when running from a Shotbook source checkout (Bun is needed there to
+ * build and test). npm installs run on Node alone, so Bun is not checked for them.
+ */
+export function collectDoctorReport(opts: { fromSource?: boolean } = {}): DoctorReport {
+  const repo = resolveShotbookRepoRoot()
+  const fromSource = opts.fromSource ?? repo !== null
   const py = findPythonCommand()
   const hf = resolveHyperframesCommand()
   const pyInfo = probePythonBundle(py)
@@ -88,7 +94,17 @@ export function collectDoctorReport(): DoctorReport {
   }
 
   const tools: ToolCheck[] = [
-    checkCmd('bun', true, 'bun', ['--version'], 'Install Bun: https://bun.sh'),
+    ...(fromSource
+      ? [
+          checkCmd(
+            'bun',
+            true,
+            'bun',
+            ['--version'],
+            'Install Bun: https://bun.sh (needed to run Shotbook from source)',
+          ),
+        ]
+      : []),
     checkCmd('node', true, 'node', ['--version'], 'Install Node.js 22+: https://nodejs.org'),
     checkCmd(
       'ffmpeg',
@@ -161,18 +177,18 @@ export function collectDoctorReport(): DoctorReport {
       name: 'shotbook-skill',
       required: false,
       installed: false,
-      installHint: `Outdated in ${skillSync.outdatedAgents.join(', ')}; run: shotbook skill`,
+      version: 'outdated',
+      installHint: `Outdated in ${skillSync.outdatedAgents.join(', ')}; run: shotbook skill (or npx shotbook skill)`,
     })
   } else if (skillSync.status === 'missing') {
     tools.push({
       name: 'shotbook-skill',
       required: false,
       installed: false,
-      installHint: `Missing in ${skillSync.missingAgents.join(', ')}; run: shotbook skill`,
+      installHint: `Not installed in ${skillSync.missingAgents.join(', ')}; run: shotbook skill (or npx shotbook skill)`,
     })
   }
 
-  const repo = resolveShotbookRepoRoot()
   const buildInfo = readBuildInfo()
   if (repo?.hasGit && buildInfo?.commit) {
     const headRes = runCommand('git', ['rev-parse', '--short', 'HEAD'], repo.repoRoot)
@@ -205,7 +221,7 @@ export function doctorCommand(json: boolean): void {
   const rows = report.tools.map((t) => [
     t.installed ? c.green('✓') : t.required ? c.red('✗') : c.yellow('!'),
     t.name,
-    t.installed ? (t.version ?? 'installed') : 'missing',
+    t.version ?? (t.installed ? 'installed' : 'missing'),
     t.installed ? '' : (t.installHint ?? ''),
   ])
 

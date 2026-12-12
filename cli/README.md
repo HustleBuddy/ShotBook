@@ -11,11 +11,12 @@ It is a CLI plus an agent skill: your coding agent (Claude Code, Codex, Cursor, 
 ## Install
 
 ```bash
-npx shotbook doctor   # check FFmpeg, HyperFrames, Python, Whisper; prints fixes
-npx shotbook skill    # teach your installed coding agents to use Shotbook
+npm i -g shotbook
+shotbook doctor   # check FFmpeg, HyperFrames, Python, Whisper; prints fixes
+shotbook skill    # teach your installed coding agents to use Shotbook
 ```
 
-Or install globally: `npm i -g shotbook`.
+Just trying it? Every command also runs without installing as `npx shotbook <command>`.
 
 Claude Code users can install the skill as a plugin instead:
 
@@ -36,9 +37,9 @@ Claude Code users can install the skill as a plugin instead:
 ## Quick start
 
 ```bash
-npx shotbook init saas-demo my-first-video
-npx shotbook build --project my-first-video
-npx shotbook storyboard --project my-first-video
+shotbook init saas-demo my-first-video
+shotbook build --project my-first-video
+shotbook storyboard --project my-first-video
 ```
 
 Then ask your agent: *"Make a 60-second video for my product launch."*

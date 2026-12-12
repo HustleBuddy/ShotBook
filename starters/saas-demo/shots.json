@@ -15,14 +15,30 @@
       "lines": [
         "$ shotbook transcribe audio/voice.mp3",
         "$ shotbook build && shotbook storyboard",
-        "✓ 3 scenes aligned and ready"
+        "✓ 4 scenes aligned and ready"
       ],
       "highlightLines": [3]
     },
     {
       "at": "review every still",
       "kind": "flow",
-      "items": [{ "label": "Voiceover" }, { "label": "Storyboard" }, { "label": "Verified MP4" }]
+      "items": [
+        {
+          "label": "Voiceover"
+        },
+        {
+          "label": "Storyboard"
+        },
+        {
+          "label": "Verified MP4"
+        }
+      ]
+    },
+    {
+      "at": "ship in minutes",
+      "kind": "headline",
+      "lines": ["SHIP IN", "MINUTES"],
+      "accentWords": ["MINUTES"]
     }
   ]
 }

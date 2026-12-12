@@ -4,8 +4,19 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Fixed
+
+- `shotbook doctor` no longer marks Bun as required for npm installs; Bun is only checked when running from a source checkout.
+- `shotbook doctor` labels the skill as "outdated" or "not installed" correctly, and its fix hints include `npx shotbook skill`.
+- The `saas-demo` starter builds with zero lint warnings (its last scene is split so no scene holds longer than 3 s).
+- `shotbook --help` describes `update` for both npm and source installs.
+
 ### Changed
 
+- npm package description, keywords, and README match the Claude Code plugin (on-brand videos from your brand assets).
+- READMEs lead with `npm i -g shotbook`, so the CLI's printed next steps work as shown; `npx shotbook` stays as the no-install option.
 - The Claude Code plugin lives in `plugins/shotbook/` (manifest, icon, synced skill copy) so it ships only the skill; the install command is unchanged.
 
 ## [0.1.0] - 2026-12-12
@@ -29,5 +40,6 @@ First public release.
 - Deterministic sampled RGB24 frame audit (blank/resolution/caption bounds checks) and speech-vs-music RMS headroom validation in `shotbook check` (`--save-frames` support).
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running Biome lint, TypeScript checks, `bun test`, CLI bundle build, and `pytest worker/`.
 
-[Unreleased]: https://github.com/HustleBuddy/ShotBook/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/HustleBuddy/ShotBook/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/HustleBuddy/ShotBook/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HustleBuddy/ShotBook/releases/tag/v0.1.0

@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
+import { collectDoctorReport } from '../src/commands/doctor.ts'
 import { checkSkillSync, skillCommand } from '../src/commands/skill.ts'
 import {
   loadBrandDesign,
@@ -31,12 +32,20 @@ function runCli(args: string[], cwd = REPO_ROOT) {
 }
 
 describe('shotbook CLI', () => {
+  test('doctor requires Bun only when running from source', () => {
+    const npmReport = collectDoctorReport({ fromSource: false })
+    expect(npmReport.tools.find((t) => t.name === 'bun')).toBeUndefined()
+    const sourceReport = collectDoctorReport({ fromSource: true })
+    expect(sourceReport.tools.find((t) => t.name === 'bun')?.required).toBe(true)
+    // Each report probes FFmpeg, Python, and HyperFrames, which can take several seconds
+  }, 60_000)
+
   test('prints version in JSON envelope', () => {
     const res = runCli(['--version', '--json'])
     expect(res.status).toBe(0)
     const parsed = JSON.parse(res.stdout) as { ok: boolean; data: { version: string } }
     expect(parsed.ok).toBe(true)
-    expect(parsed.data.version).toBe('0.1.0')
+    expect(parsed.data.version).toBe('0.1.1')
   })
 
   test('npm package and Claude Code plugin versions match SHOTBOOK_VERSION', () => {
@@ -111,7 +120,7 @@ describe('shotbook CLI', () => {
         data: { sceneCount: number; storyboardHtml: string }
       }
       expect(built.ok).toBe(true)
-      expect(built.data.sceneCount).toBe(3)
+      expect(built.data.sceneCount).toBe(4)
       expect(existsSync(built.data.storyboardHtml)).toBe(true)
 
       // Ensure dist/shotbook.mjs is freshly built, then verify import has no side effect and direct node run works
@@ -141,7 +150,7 @@ describe('shotbook CLI', () => {
         commit?: string
         builtAt?: string
       }
-      expect(versionData.version).toBe('0.1.0')
+      expect(versionData.version).toBe('0.1.1')
       expect(versionData.commit).toBeTruthy()
       expect(existsSync(join(REPO_ROOT, 'cli', 'dist', 'build-info.json'))).toBe(true)
       expect(
@@ -446,8 +455,8 @@ describe('shotbook CLI', () => {
         }
       }
       expect(sb.ok).toBe(true)
-      expect(sb.data.renderedStills).toBe(3)
-      expect(sb.data.capturedStills).toBe(3)
+      expect(sb.data.renderedStills).toBe(4)
+      expect(sb.data.capturedStills).toBe(4)
       expect(existsSync(join(proj, 'storyboard', 'scene-01.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-02.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-03.png'))).toBe(true)
@@ -461,8 +470,8 @@ describe('shotbook CLI', () => {
         data: { renderedStills: number; cachedStills: number; capturedStills: number }
       }
       expect(sbCached.ok).toBe(true)
-      expect(sbCached.data.renderedStills).toBe(3)
-      expect(sbCached.data.cachedStills).toBe(3)
+      expect(sbCached.data.renderedStills).toBe(4)
+      expect(sbCached.data.cachedStills).toBe(4)
       expect(sbCached.data.capturedStills).toBe(0)
 
       const lintRes = runCli(['lint', '--project', proj, '--json'])
@@ -516,7 +525,7 @@ describe('shotbook CLI', () => {
       expect(checked.ok).toBe(true)
       expect(checked.data.passed).toBe(true)
       expect(checked.data.frameAudit?.passed).toBe(true)
-      expect(checked.data.frameAudit?.sampledCount).toBe(3)
+      expect(checked.data.frameAudit?.sampledCount).toBe(4)
       expect(checked.data.frameAudit?.blankFrames).toBe(0)
     } finally {
       try {

@@ -11,7 +11,7 @@ Shotbook learns your brand from your website, logos, screenshots, mascots, and Y
 
 It is an open-source, voice-first video CLI and agent skill for Claude Code, Codex, Cursor, Gemini CLI, and OpenCode. Bring your own voiceover recording (or generate one from a script with free **Edge TTS** or a custom BYOK HTTP provider), lock reusable brand tokens once, review one still frame per shot in a storyboard, and render an MP4 verified against `-14 LUFS` loudness and SFX peak spacing.
 
-> Shotbook is pre-release (`v0.1.0`): the Phase 1 CLI, TypeScript scene/audio engine, Python worker adapters, three starter templates, and agent skill work locally today. Local web dashboard, MCP server, and cloud rendering are planned in [docs/roadmap.md](docs/roadmap.md).
+> Shotbook is pre-release (`v0.1.x`): the Phase 1 CLI, TypeScript scene/audio engine, Python worker adapters, three starter templates, and agent skill work locally today. Local web dashboard, MCP server, and cloud rendering are planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Why Shotbook?
 
@@ -54,11 +54,12 @@ Shotbook runs locally next to a coding agent (Claude Code, Codex, Cursor, Gemini
 **Any agent (npm):**
 
 ```bash
-npx shotbook doctor   # checks FFmpeg, HyperFrames, Python, Whisper and prints fixes
-npx shotbook skill    # installs the agent skill for every coding agent it finds
+npm i -g shotbook
+shotbook doctor   # checks FFmpeg, HyperFrames, Python, Whisper and prints fixes
+shotbook skill    # installs the agent skill for every coding agent it finds
 ```
 
-Prefer a global command? `npm i -g shotbook`, then use `shotbook <command>` everywhere below.
+Just trying it? Every command also runs without installing as `npx shotbook <command>`.
 
 **Claude Code (plugin):**
 
@@ -97,9 +98,9 @@ Make a 60-second video for Example Brand about our product launch.
 Create a starter project (`saas-demo` `16:9`, `short-reel` `9:16`, or `explainer` `16:9`). Every starter includes a sample `audio/words.json` and `shots.json`, so you can preview the storyboard before recording audio:
 
 ```bash
-npx shotbook init saas-demo my-first-video
-npx shotbook build --project my-first-video
-npx shotbook storyboard --project my-first-video
+shotbook init saas-demo my-first-video
+shotbook build --project my-first-video
+shotbook storyboard --project my-first-video
 ```
 
 Open `my-first-video/storyboard/index.html` (and the `scene-*.png` stills when HyperFrames is installed).
@@ -107,24 +108,24 @@ Open `my-first-video/storyboard/index.html` (and the `scene-*.png` stills when H
 Drop your own recording at `my-first-video/audio/voice.mp3` (or `.wav`), **or** generate narration from `script.txt`, then transcribe word timings and optionally trim long pauses:
 
 ```bash
-npx shotbook tts script.txt --project my-first-video
-npx shotbook transcribe audio/voice.mp3 --project my-first-video
-npx shotbook tighten audio/voice.mp3 --project my-first-video
+shotbook tts script.txt --project my-first-video
+shotbook transcribe audio/voice.mp3 --project my-first-video
+shotbook tighten audio/voice.mp3 --project my-first-video
 ```
 
 Fetch license-checked stock imagery (`Pexels -> Wikimedia Commons -> AI prompt handoff`) if your scenes need B-roll:
 
 ```bash
-npx shotbook stock "developer desk dark lighting" --project my-first-video
+shotbook stock "developer desk dark lighting" --project my-first-video
 ```
 
 Build, review, render, and verify:
 
 ```bash
-npx shotbook build --project my-first-video
-npx shotbook storyboard --project my-first-video
-npx shotbook render --project my-first-video
-npx shotbook check --project my-first-video
+shotbook build --project my-first-video
+shotbook storyboard --project my-first-video
+shotbook render --project my-first-video
+shotbook check --project my-first-video
 ```
 
 ### Run from source
@@ -153,7 +154,7 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | Command | What it does |
 | --- | --- |
 | `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, `edge-tts`, and skill sync |
-| `shotbook update [--check]` | Pull latest Shotbook checkout, rebuild CLI, and sync agent skills |
+| `shotbook update [--check]` | Update Shotbook and sync agent skills (source checkout: pull and rebuild; npm: prints the upgrade command) |
 | `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
 | `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
@@ -257,7 +258,7 @@ pytest worker/
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| Phase 1 | Local CLI, 20 scene kinds, brand/asset checker, word aligner, captions, storyboard, HyperFrames render, `ebur128`/PCM + frame audit, CI, agent skill | Implemented (`v0.1.0` pre-release) |
+| Phase 1 | Local CLI, 20 scene kinds, brand/asset checker, word aligner, captions, storyboard, HyperFrames render, `ebur128`/PCM + frame audit, CI, agent skill | Implemented (`v0.1.x` pre-release) |
 | Phase 2 | Local `127.0.0.1` storyboard dashboard, `shotbook mcp`, multi-aspect export presets, procedural SFX pack generator (`shotbook sfx init`), additional BYOK TTS adapters | Planned |
 | Phase 3 | Cloud rendering API, managed AI credits, shareable storyboard review links | Planned |
 | Phase 4 | Webhooks, GitHub Actions, vertical scene packs, community plugins | Planned |

@@ -1,6 +1,6 @@
 {
   "name": "shotbook",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn your voiceover or script into an on-brand video, edited in code. Shotbook learns your brand from your website, logos, screenshots, mascots, and YouTube or Instagram, then plans word-synced scenes with your own assets, shows a storyboard, renders the MP4 with HyperFrames, and checks loudness and frames. Runs locally through the shotbook CLI (npx shotbook).",
   "author": {
     "name": "HustleBuddy",

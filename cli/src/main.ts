@@ -33,7 +33,7 @@ ${c.bold('Usage')}
 
 ${c.bold('Setup & project')}
   doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
-  update [--check]         Pull latest Shotbook checkout, rebuild CLI, and sync agent skills
+  update [--check]         Update Shotbook (npm or source checkout) and sync agent skills
   init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
   brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
   assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
