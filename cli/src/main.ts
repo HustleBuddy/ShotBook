@@ -17,11 +17,14 @@ import {
 import {
   buildCommand,
   checkCommand,
+  lintCommand,
   renderCommand,
   storyboardCommand,
 } from './commands/pipeline.ts'
 import { skillCommand } from './commands/skill.ts'
+import { updateCommand } from './commands/update.ts'
 import { CliError, c, printError, printSuccess } from './output.ts'
+import { readBuildInfo } from './project.ts'
 
 const HELP = `${c.bold('shotbook')} — edit videos in code from voiceover to verified MP4
 
@@ -30,6 +33,7 @@ ${c.bold('Usage')}
 
 ${c.bold('Setup & project')}
   doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
+  update [--check]         Pull latest Shotbook checkout, rebuild CLI, and sync agent skills
   init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
   brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
   assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
@@ -43,6 +47,7 @@ ${c.bold('Voice & media')}
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
 
 ${c.bold('Build, storyboard & render')}
+  lint                     Validate shots.json media, holds, and transcript gaps before rendering
   build                    Match shots.json against words and compile HyperFrames scenes
   storyboard               Render one still per scene + storyboard/index.html review sheet
   render                   Render final MP4 via HyperFrames + FFmpeg
@@ -55,7 +60,7 @@ ${c.bold('Global options')}
   --version                Print version
   --help                   Show this help`
 
-export function main(argv = process.argv.slice(2)): void {
+export async function main(argv = process.argv.slice(2)): Promise<void> {
   const json = argv.includes('--json')
   const verbose = argv.includes('--verbose')
 
@@ -71,6 +76,7 @@ export function main(argv = process.argv.slice(2)): void {
         verbose: { type: 'boolean', default: false },
         quiet: { type: 'boolean', default: false },
         off: { type: 'boolean', default: false },
+        check: { type: 'boolean', default: false },
         force: { type: 'boolean', default: false },
         'brand-only': { type: 'boolean', default: false },
         'update-readme': { type: 'boolean', default: false },
@@ -84,23 +90,46 @@ export function main(argv = process.argv.slice(2)): void {
         provider: { type: 'string', default: 'edge' },
         voice: { type: 'string' },
         rate: { type: 'string' },
+        words: { type: 'string' },
+        'no-words': { type: 'boolean', default: false },
         model: { type: 'string' },
         language: { type: 'string' },
+        device: { type: 'string' },
+        threads: { type: 'string' },
         orientation: { type: 'string', default: 'landscape' },
         transcript: { type: 'string' },
         format: { type: 'string', default: 'both' },
         'max-words': { type: 'string' },
         'save-frames': { type: 'boolean', default: false },
+        quality: { type: 'string' },
+        gpu: { type: 'boolean', default: false },
+        'browser-gpu': { type: 'boolean', default: false },
+        'no-browser-gpu': { type: 'boolean', default: false },
+        'fast-capture': { type: 'boolean', default: false },
+        workers: { type: 'string' },
+        'ass-captions': { type: 'boolean', default: false },
       },
     })
 
     const [cmd, ...rest] = parsed.positionals
     if (parsed.values.version) {
+      const buildInfo = readBuildInfo()
       if (json) {
-        printSuccess({ version: SHOTBOOK_VERSION }, true)
+        printSuccess(
+          {
+            version: SHOTBOOK_VERSION,
+            ...(buildInfo?.commit ? { commit: buildInfo.commit } : {}),
+            ...(buildInfo?.builtAt ? { builtAt: buildInfo.builtAt } : {}),
+          },
+          true,
+        )
         return
       }
-      console.log(`shotbook ${SHOTBOOK_VERSION}`)
+      console.log(
+        buildInfo?.commit
+          ? `shotbook ${SHOTBOOK_VERSION} (${buildInfo.commit})`
+          : `shotbook ${SHOTBOOK_VERSION}`,
+      )
       return
     }
     if (!cmd || parsed.values.help) {
@@ -150,6 +179,8 @@ export function main(argv = process.argv.slice(2)): void {
         ttsCommand({
           scriptPath: rest[0],
           outPath,
+          wordsOutPath: typeof parsed.values.words === 'string' ? parsed.values.words : undefined,
+          noWords: Boolean(parsed.values['no-words']),
           provider: String(parsed.values.provider ?? 'edge'),
           voice: typeof parsed.values.voice === 'string' ? parsed.values.voice : undefined,
           rate: typeof parsed.values.rate === 'string' ? parsed.values.rate : undefined,
@@ -157,16 +188,32 @@ export function main(argv = process.argv.slice(2)): void {
           json,
         })
         break
-      case 'transcribe':
+      case 'transcribe': {
+        const rawThreads = parsed.values.threads
+        let threads: number | undefined
+        if (typeof rawThreads === 'string' && rawThreads.trim().length > 0) {
+          const parsedThreads = Number.parseInt(rawThreads, 10)
+          if (!Number.isFinite(parsedThreads) || parsedThreads < 1) {
+            throw new CliError(
+              'INVALID_FLAG',
+              `Invalid --threads value "${rawThreads}".`,
+              'Pass a positive integer like `--threads 4`.',
+            )
+          }
+          threads = parsedThreads
+        }
         transcribeCommand({
           audioPath: rest[0],
           outPath,
           model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
           language: typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
+          device: typeof parsed.values.device === 'string' ? parsed.values.device : undefined,
+          threads,
           projectDir,
           json,
         })
         break
+      }
       case 'tighten':
         tightenCommand({
           audioPath: rest[0],
@@ -218,17 +265,35 @@ export function main(argv = process.argv.slice(2)): void {
         })
         break
       }
+      case 'lint':
+        lintCommand({ projectDir, json })
+        break
       case 'build':
         buildCommand({ projectDir, json })
         break
       case 'storyboard':
-        storyboardCommand({ projectDir, json })
+        storyboardCommand({
+          projectDir,
+          force: Boolean(parsed.values.force),
+          json,
+        })
         break
       case 'render':
-        renderCommand({ outPath, projectDir, json })
+        renderCommand({
+          outPath,
+          projectDir,
+          quality: typeof parsed.values.quality === 'string' ? parsed.values.quality : undefined,
+          gpu: Boolean(parsed.values.gpu),
+          browserGpu: Boolean(parsed.values['browser-gpu']),
+          noBrowserGpu: Boolean(parsed.values['no-browser-gpu']),
+          fastCapture: Boolean(parsed.values['fast-capture']),
+          workers: typeof parsed.values.workers === 'string' ? parsed.values.workers : undefined,
+          assCaptions: Boolean(parsed.values['ass-captions']),
+          json,
+        })
         break
       case 'check':
-        checkCommand({
+        await checkCommand({
           targetPath: rest[0],
           saveFrames: Boolean(parsed.values['save-frames']),
           projectDir,
@@ -239,6 +304,13 @@ export function main(argv = process.argv.slice(2)): void {
         skillCommand({
           off: Boolean(parsed.values.off),
           quiet: Boolean(parsed.values.quiet),
+          json,
+        })
+        break
+      case 'update':
+        updateCommand({
+          check: Boolean(parsed.values.check),
+          force: Boolean(parsed.values.force),
           json,
         })
         break
@@ -266,5 +338,5 @@ function isExecutedDirectly(): boolean {
 }
 
 if (isExecutedDirectly()) {
-  main()
+  void main()
 }

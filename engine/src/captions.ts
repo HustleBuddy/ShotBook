@@ -141,18 +141,22 @@ export function formatSrtTimestamp(sec: number): string {
   return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`
 }
 
-/** Render a TranscriptDocument or word array into a `.srt` subtitle file. */
-export function formatSrt(
-  input: TranscriptDocument | TranscriptWord[],
-  opts: CaptionGroupOptions = {},
-): string {
-  const cues = buildCaptionGroups(input, opts)
+/** Render pre-grouped CaptionCue[] into a `.srt` subtitle string. */
+export function formatSrtFromCues(cues: CaptionCue[]): string {
   return cues
     .map(
       (cue) =>
         `${cue.index}\n${formatSrtTimestamp(cue.startSec)} --> ${formatSrtTimestamp(cue.endSec)}\n${cue.text}\n`,
     )
     .join('\n')
+}
+
+/** Render a TranscriptDocument or word array into a `.srt` subtitle file. */
+export function formatSrt(
+  input: TranscriptDocument | TranscriptWord[],
+  opts: CaptionGroupOptions = {},
+): string {
+  return formatSrtFromCues(buildCaptionGroups(input, opts))
 }
 
 /** Format seconds into SubStation Alpha timestamp (`H:MM:SS.cc`). */
@@ -192,11 +196,8 @@ function escapeAssText(raw: string): string {
     .replace(/\r?\n/g, '\\N')
 }
 
-/** Render styled `.ass` subtitles synced to `BrandDesign.captions` safe margins. */
-export function formatAss(
-  input: TranscriptDocument | TranscriptWord[],
-  opts: AssFormatOptions = {},
-): string {
+/** Render pre-grouped CaptionCue[] as styled `.ass` subtitles synced to `BrandDesign.captions`. */
+export function formatAssFromCues(cues: CaptionCue[], opts: AssFormatOptions = {}): string {
   const width = Math.max(128, Math.round(opts.width ?? 1920))
   const height = Math.max(128, Math.round(opts.height ?? 1080))
   const brand = opts.brand ?? DEFAULT_BRAND
@@ -208,7 +209,6 @@ export function formatAss(
   const primaryColor = cssColorToAss(brand.colors.text, '&H00FAFAFA')
   const secondaryColor = cssColorToAss(brand.colors.accent, '&H005EC522')
 
-  const cues = buildCaptionGroups(input, opts)
   const dialogueLines = cues.map(
     (cue) =>
       `Dialogue: 0,${formatAssTimestamp(cue.startSec)},${formatAssTimestamp(cue.endSec)},Default,,0,0,0,,${escapeAssText(cue.text)}`,
@@ -230,4 +230,12 @@ Style: Default,${fontFamily},${fontSize},${primaryColor},${secondaryColor},&H000
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ${dialogueLines.join('\n')}
 `
+}
+
+/** Render styled `.ass` subtitles synced to `BrandDesign.captions` safe margins. */
+export function formatAss(
+  input: TranscriptDocument | TranscriptWord[],
+  opts: AssFormatOptions = {},
+): string {
+  return formatAssFromCues(buildCaptionGroups(input, opts), opts)
 }

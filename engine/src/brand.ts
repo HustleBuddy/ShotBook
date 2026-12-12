@@ -1,4 +1,12 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  statSync,
+} from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import type {
   AspectRatio,
@@ -352,6 +360,26 @@ function collectAssetFiles(dir: string, rootDir: string, out: string[]): void {
   }
 }
 
+function inspectImageHeaderFromFile(
+  absPath: string,
+  ext: string,
+  sizeBytes: number,
+): { width: number; height: number; hasAlpha: boolean } | null {
+  const headSize = Math.min(sizeBytes, 65_536)
+  if (headSize > 0) {
+    const buf = Buffer.allocUnsafe(headSize)
+    const fd = openSync(absPath, 'r')
+    try {
+      const bytesRead = readSync(fd, buf, 0, headSize, 0)
+      const parsed = inspectImageHeader(new Uint8Array(buf.buffer, buf.byteOffset, bytesRead), ext)
+      if (parsed || sizeBytes <= headSize) return parsed
+    } finally {
+      closeSync(fd)
+    }
+  }
+  return inspectImageHeader(new Uint8Array(readFileSync(absPath)), ext)
+}
+
 /** Scan `assets/` (or parent `../assets/`) for media files, dimensions, alpha, and catalog issues. */
 export function scanProjectAssets(projectDir: string): AssetScanReport {
   const resolvedProject = resolve(projectDir)
@@ -390,7 +418,7 @@ export function scanProjectAssets(projectDir: string): AssetScanReport {
     let hasAlpha: boolean | undefined
 
     if (IMAGE_EXTS.has(ext)) {
-      const header = inspectImageHeader(new Uint8Array(readFileSync(abs)), ext)
+      const header = inspectImageHeaderFromFile(abs, ext, st.size)
       if (header) {
         width = header.width
         height = header.height
@@ -544,6 +572,7 @@ export function evaluateBrandDesign(
     aspectRatio?: AspectRatio
     width?: number
     height?: number
+    scan?: AssetScanReport
   },
 ): BrandCheckReport {
   const theme = inferBrandTheme(brand)
@@ -627,7 +656,7 @@ export function evaluateBrandDesign(
     }
   }
 
-  const scan = scanProjectAssets(opts.projectDir)
+  const scan = opts.scan ?? scanProjectAssets(opts.projectDir)
   const assetWarnings = [...scan.warnings]
   for (const a of scan.assets) {
     for (const w of a.warnings) assetWarnings.push(`${a.path}: ${w}`)

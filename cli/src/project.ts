@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analyzeWavPcm } from '@shotbook/engine'
@@ -58,6 +58,61 @@ export function runBinaryCommand(cmd: string, args: string[], cwd?: string): Com
   }
 }
 
+function spawnBufferAsync(
+  cmd: string,
+  args: string[],
+  cwd?: string,
+): Promise<{ status: number; stdout: Buffer; stderr: Buffer; errorMessage?: string }> {
+  return new Promise((resolvePromise) => {
+    const child = spawn(cmd, args, { cwd, windowsHide: true })
+    const outChunks: Buffer[] = []
+    const errChunks: Buffer[] = []
+    child.stdout?.on('data', (chunk: Buffer) => outChunks.push(chunk))
+    child.stderr?.on('data', (chunk: Buffer) => errChunks.push(chunk))
+    child.on('error', (err) => {
+      resolvePromise({
+        status: 1,
+        stdout: Buffer.alloc(0),
+        stderr: Buffer.alloc(0),
+        errorMessage: err.message,
+      })
+    })
+    child.on('close', (code) => {
+      resolvePromise({
+        status: code ?? 1,
+        stdout: Buffer.concat(outChunks),
+        stderr: Buffer.concat(errChunks),
+      })
+    })
+  })
+}
+
+export async function runCommandAsync(
+  cmd: string,
+  args: string[],
+  cwd?: string,
+): Promise<CommandOutput> {
+  const res = await spawnBufferAsync(cmd, args, cwd)
+  return {
+    status: res.status,
+    stdout: res.stdout.toString('utf8'),
+    stderr: res.errorMessage ?? res.stderr.toString('utf8'),
+  }
+}
+
+export async function runBinaryCommandAsync(
+  cmd: string,
+  args: string[],
+  cwd?: string,
+): Promise<CommandBinaryOutput> {
+  const res = await spawnBufferAsync(cmd, args, cwd)
+  return {
+    status: res.status,
+    stdout: res.stdout,
+    stderr: res.errorMessage ?? res.stderr.toString('utf8'),
+  }
+}
+
 export interface VideoProbeInfo {
   durationSec?: number
   hasVideo: boolean
@@ -110,44 +165,151 @@ export function repoAssetPath(...segments: string[]): string | null {
   return candidates.find((p) => existsSync(p)) ?? null
 }
 
-/** Resolve a JS entrypoint for HyperFrames so Windows Node never spawns `npx.cmd` without a shell. */
-export function resolveHyperframesCommand(): { cmd: string; prefixArgs: string[] } | null {
-  const candidates: string[] = []
-  const localBin = join(process.cwd(), 'node_modules', 'hyperframes', 'package.json')
-  if (existsSync(localBin)) candidates.push(localBin)
+export interface ShotbookBuildInfo {
+  commit?: string
+  builtAt?: string
+}
 
-  const npmGlobal = runCommand(process.platform === 'win32' ? 'where.exe' : 'which', [
-    'hyperframes',
-  ])
-  if (npmGlobal.status === 0 && process.platform !== 'win32') {
-    return { cmd: 'hyperframes', prefixArgs: [] }
+/** Read build-time commit metadata generated in `cli/dist/build-info.json`. */
+export function readBuildInfo(): ShotbookBuildInfo | null {
+  const infoPath = repoAssetPath('build-info.json') ?? repoAssetPath('dist', 'build-info.json')
+  if (!infoPath) return null
+  try {
+    const parsed = JSON.parse(readFileSync(infoPath, 'utf8')) as {
+      commit?: unknown
+      builtAt?: unknown
+    }
+    const commit =
+      typeof parsed.commit === 'string' && parsed.commit.trim() ? parsed.commit.trim() : undefined
+    const builtAt =
+      typeof parsed.builtAt === 'string' && parsed.builtAt.trim()
+        ? parsed.builtAt.trim()
+        : undefined
+    return commit || builtAt
+      ? { ...(commit ? { commit } : {}), ...(builtAt ? { builtAt } : {}) }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** Resolve the Shotbook repository root through symlinks/junctions when running from a checkout. */
+export function resolveShotbookRepoRoot(): { repoRoot: string; hasGit: boolean } | null {
+  let dir: string
+  try {
+    dir = dirname(realpathSync(fileURLToPath(import.meta.url)))
+  } catch {
+    dir = dirname(fileURLToPath(import.meta.url))
+  }
+  for (let i = 0; i < 6; i++) {
+    const pkgPath = join(dir, 'package.json')
+    if (existsSync(pkgPath) && existsSync(join(dir, 'cli', 'package.json'))) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { name?: string }
+        if (pkg.name === 'shotbook-monorepo') {
+          return { repoRoot: dir, hasGit: existsSync(join(dir, '.git')) }
+        }
+      } catch {
+        // Ignore unreadable package.json
+      }
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return null
+}
+
+let cachedHyperframesPkgRoot: string | null | undefined
+let cachedHyperframesCmd: { cmd: string; prefixArgs: string[] } | null | undefined
+
+function findHyperframesPackageJson(): string | null {
+  const candidates: string[] = [
+    join(process.cwd(), 'node_modules', 'hyperframes', 'package.json'),
+    join(dirname(process.execPath), 'node_modules', 'hyperframes', 'package.json'),
+  ]
+  if (process.env.APPDATA) {
+    candidates.push(join(process.env.APPDATA, 'npm', 'node_modules', 'hyperframes', 'package.json'))
+  }
+  for (const c of candidates) {
+    if (existsSync(c)) return c
   }
 
-  // On Windows, inspect global npm prefix for hyperframes JS bin rather than spawning `.cmd`
-  const npmRootRes = runCommand('node', [
-    '-e',
-    "const p=require('node:path'),f=require('node:fs');const b=p.dirname(process.execPath);for(const c of [p.join(b,'node_modules','hyperframes','package.json'),p.join(process.env.APPDATA||'','npm','node_modules','hyperframes','package.json')]){if(f.existsSync(c)){console.log(c);break}}",
-  ])
-  const foundPkg = npmRootRes.stdout.trim()
-  if (foundPkg) candidates.push(foundPkg)
+  // Fallback for nvm/custom global npm prefixes on Windows or Unix
+  if (process.platform === 'win32') {
+    const whereRes = runCommand('where.exe', ['hyperframes'])
+    if (whereRes.status === 0) {
+      for (const line of whereRes.stdout.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        const fromBinDir = join(dirname(trimmed), 'node_modules', 'hyperframes', 'package.json')
+        if (existsSync(fromBinDir)) return fromBinDir
+      }
+    }
+    const npmRootRes = runCommand('node', [
+      '-e',
+      "const p=require('node:path'),f=require('node:fs');const b=p.dirname(process.execPath);for(const c of [p.join(b,'node_modules','hyperframes','package.json'),p.join(process.env.APPDATA||'','npm','node_modules','hyperframes','package.json')]){if(f.existsSync(c)){console.log(c);break}}",
+    ])
+    const foundPkg = npmRootRes.stdout.trim()
+    if (foundPkg && existsSync(foundPkg)) return foundPkg
+  }
+  return null
+}
 
-  for (const pkgPath of candidates) {
+/** Resolve a JS entrypoint for HyperFrames so Windows Node never spawns `npx.cmd` without a shell. */
+export function resolveHyperframesCommand(): { cmd: string; prefixArgs: string[] } | null {
+  if (cachedHyperframesCmd !== undefined) return cachedHyperframesCmd
+
+  const pkgPath = findHyperframesPackageJson()
+  if (pkgPath) {
     try {
+      const pkgRoot = dirname(pkgPath)
       const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
         bin?: string | Record<string, string>
       }
       const relBin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.hyperframes
       if (relBin) {
-        const jsEntry = resolve(dirname(pkgPath), relBin)
+        const jsEntry = resolve(pkgRoot, relBin)
         if (existsSync(jsEntry)) {
-          return { cmd: 'node', prefixArgs: [jsEntry] }
+          cachedHyperframesPkgRoot = pkgRoot
+          cachedHyperframesCmd = { cmd: 'node', prefixArgs: [jsEntry] }
+          return cachedHyperframesCmd
         }
       }
     } catch {
       // Ignore unreadable package metadata
     }
   }
+
+  if (process.platform !== 'win32') {
+    const whichRes = runCommand('which', ['hyperframes'])
+    if (whichRes.status === 0) {
+      cachedHyperframesPkgRoot = null
+      cachedHyperframesCmd = { cmd: 'hyperframes', prefixArgs: [] }
+      return cachedHyperframesCmd
+    }
+  }
+
+  cachedHyperframesPkgRoot = null
+  cachedHyperframesCmd = null
   return null
+}
+
+/** Resolve local GSAP UMD bundle shipped inside installed HyperFrames, if available. */
+export function resolveHyperframesGsapPath(): string | undefined {
+  if (cachedHyperframesPkgRoot === undefined) resolveHyperframesCommand()
+  const roots: string[] = []
+  if (cachedHyperframesPkgRoot) roots.push(cachedHyperframesPkgRoot)
+  if (process.env.APPDATA) {
+    roots.push(join(process.env.APPDATA, 'npm', 'node_modules', 'hyperframes'))
+  }
+  for (const root of roots) {
+    for (const ver of ['gsap@3.15.0', 'gsap@3.14.2']) {
+      const candidate = join(root, 'dist', 'vendor', 'npm', ver, 'dist', 'gsap.min.js')
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
 }
 
 function readJsonFile<T>(filePath: string, label: string): T {
@@ -476,7 +638,10 @@ export function loadSfxManifest(projectDir: string): Map<string, SfxManifestEntr
   return out
 }
 
+let cachedPythonCmd: { cmd: string; prefixArgs: string[] } | null | undefined
+
 export function findPythonCommand(): { cmd: string; prefixArgs: string[] } | null {
+  if (cachedPythonCmd !== undefined) return cachedPythonCmd
   for (const candidate of [
     { cmd: 'python', prefixArgs: [] },
     { cmd: 'python3', prefixArgs: [] },
@@ -488,9 +653,11 @@ export function findPythonCommand(): { cmd: string; prefixArgs: string[] } | nul
       'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}.{sys.version_info[2]}"); sys.exit(0 if sys.version_info >= (3, 10) else 2)',
     ])
     if (res.status === 0 && res.stdout.trim().length > 0) {
+      cachedPythonCmd = candidate
       return candidate
     }
   }
+  cachedPythonCmd = null
   return null
 }
 

@@ -14,7 +14,7 @@
       "name": "shotbook",
       "version": "0.1.0",
       "bin": {
-        "shotbook": "./dist/shotbook.mjs",
+        "shotbook": "dist/shotbook.mjs",
       },
       "devDependencies": {
         "@shotbook/engine": "workspace:*",

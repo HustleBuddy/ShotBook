@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { checkSkillSync, skillCommand } from '../src/commands/skill.ts'
-import { loadBrandDesign, resolveHyperframesCommand } from '../src/project.ts'
+import {
+  loadBrandDesign,
+  resolveHyperframesCommand,
+  resolveShotbookRepoRoot,
+} from '../src/project.ts'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..')
 const CLI_ENTRY = join(REPO_ROOT, 'cli', 'src', 'main.ts')
@@ -88,12 +92,31 @@ describe('shotbook CLI', () => {
         windowsHide: true,
       })
       expect(nodeVersionRes.status).toBe(0)
-      expect(JSON.parse(nodeVersionRes.stdout).data.version).toBe('0.1.0')
+      const versionData = JSON.parse(nodeVersionRes.stdout).data as {
+        version: string
+        commit?: string
+        builtAt?: string
+      }
+      expect(versionData.version).toBe('0.1.0')
+      expect(versionData.commit).toBeTruthy()
+      expect(existsSync(join(REPO_ROOT, 'cli', 'dist', 'build-info.json'))).toBe(true)
       expect(
         existsSync(
           join(REPO_ROOT, 'cli', 'dist', 'skills', 'shotbook', 'references', 'brand-onboarding.md'),
         ),
       ).toBe(true)
+
+      expect(resolveShotbookRepoRoot()?.repoRoot).toBe(REPO_ROOT)
+      const updateCheck = runCli(['update', '--check', '--json'])
+      expect(updateCheck.status).toBe(0)
+      const updateJson = JSON.parse(updateCheck.stdout) as {
+        ok: boolean
+        data: { mode: string; localCommit: string; distMatchesHead: boolean }
+      }
+      expect(updateJson.ok).toBe(true)
+      expect(updateJson.data.mode).toBe('git')
+      expect(updateJson.data.localCommit).toBeTruthy()
+      expect(updateJson.data.distMatchesHead).toBe(true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
@@ -370,14 +393,39 @@ describe('shotbook CLI', () => {
       expect(sbRes.status).toBe(0)
       const sb = JSON.parse(sbRes.stdout) as {
         ok: boolean
-        data: { renderedStills: number; storyboardHtml: string; contactSheet?: string }
+        data: {
+          renderedStills: number
+          cachedStills?: number
+          capturedStills?: number
+          storyboardHtml: string
+          contactSheet?: string
+        }
       }
       expect(sb.ok).toBe(true)
       expect(sb.data.renderedStills).toBe(3)
+      expect(sb.data.capturedStills).toBe(3)
       expect(existsSync(join(proj, 'storyboard', 'scene-01.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-02.png'))).toBe(true)
       expect(existsSync(join(proj, 'storyboard', 'scene-03.png'))).toBe(true)
       expect(readFileSync(sb.data.storyboardHtml, 'utf8')).toContain('src="scene-01.png"')
+
+      // Second storyboard run without edits should hit the per-scene cache with zero captures
+      const sbCachedRes = runCli(['storyboard', '--project', proj, '--json'])
+      expect(sbCachedRes.status).toBe(0)
+      const sbCached = JSON.parse(sbCachedRes.stdout) as {
+        ok: boolean
+        data: { renderedStills: number; cachedStills: number; capturedStills: number }
+      }
+      expect(sbCached.ok).toBe(true)
+      expect(sbCached.data.renderedStills).toBe(3)
+      expect(sbCached.data.cachedStills).toBe(3)
+      expect(sbCached.data.capturedStills).toBe(0)
+
+      const lintRes = runCli(['lint', '--project', proj, '--json'])
+      expect(lintRes.status).toBe(0)
+      const lintJson = JSON.parse(lintRes.stdout) as { ok: boolean; data: { passed: boolean } }
+      expect(lintJson.ok).toBe(true)
+      expect(lintJson.data.passed).toBe(true)
 
       const renderRes = runCli(['render', '--project', proj, '--json'])
       expect(renderRes.status).toBe(0)

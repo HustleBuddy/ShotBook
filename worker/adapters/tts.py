@@ -5,15 +5,53 @@ import base64
 import binascii
 import json
 import pathlib
+import subprocess
 from typing import Any
 
 from adapters.env import WorkerError, load_env_key_with_source
 from adapters.net import open_safe_https
+from adapters.transcript_utils import build_script_aligned_transcript, summarize_transcript
 
 DEFAULT_EDGE_VOICE = "en-US-AndrewNeural"
 
 
-async def _run_edge_tts(text: str, out_path: pathlib.Path, voice: str, rate: str) -> None:
+def _probe_audio_duration_optional(audio_path: pathlib.Path) -> float | None:
+    try:
+        proc = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(audio_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            val = float(proc.stdout.strip())
+            if val > 0:
+                return round(val, 3)
+    except Exception:
+        pass
+    return None
+
+
+def _derive_language_from_voice(voice: str) -> str:
+    prefix = voice.split("-", 1)[0].strip().lower()
+    return prefix if len(prefix) in (2, 3) else "en"
+
+
+async def _run_edge_tts(
+    text: str,
+    out_path: pathlib.Path,
+    voice: str,
+    rate: str,
+) -> list[dict[str, Any]]:
     try:
         import edge_tts  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -23,8 +61,45 @@ async def _run_edge_tts(text: str, out_path: pathlib.Path, voice: str, rate: str
             "Install it with `pip install edge-tts`, or provide your own audio/voice.mp3.",
         ) from exc
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
-    await asyncio.wait_for(communicate.save(str(out_path)), timeout=60)
+    communicate = edge_tts.Communicate(
+        text=text,
+        voice=voice,
+        rate=rate,
+        boundary="WordBoundary",
+    )
+    boundaries: list[dict[str, Any]] = []
+    tmp_path = out_path.with_suffix(f"{out_path.suffix}.part")
+
+    async def _stream_all() -> None:
+        with tmp_path.open("wb") as fh:
+            async for chunk in communicate.stream():
+                ctype = chunk.get("type")
+                if ctype == "audio":
+                    data = chunk.get("data")
+                    if data:
+                        fh.write(data)
+                elif ctype == "WordBoundary":
+                    offset_ticks = float(chunk.get("offset", 0))
+                    dur_ticks = float(chunk.get("duration", 0))
+                    start_sec = offset_ticks / 10_000_000.0
+                    end_sec = (offset_ticks + dur_ticks) / 10_000_000.0
+                    word_txt = str(chunk.get("text", "")).strip()
+                    if word_txt:
+                        boundaries.append(
+                            {
+                                "word": word_txt,
+                                "startSec": round(start_sec, 3),
+                                "endSec": round(max(start_sec + 0.02, end_sec), 3),
+                            }
+                        )
+
+    try:
+        await asyncio.wait_for(_stream_all(), timeout=60)
+        tmp_path.replace(out_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return boundaries
 
 
 def _run_custom_http_tts(text: str, out_path: pathlib.Path, voice: str, rate: str) -> None:
@@ -90,8 +165,9 @@ def synthesize_tts(
     provider: str = "edge",
     voice: str | None = None,
     rate: str = "+0%",
+    words_out_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Synthesize script text into an audio file via Edge TTS or a pluggable BYOK adapter."""
+    """Synthesize script text into audio (and native WordBoundary words.json for Edge TTS)."""
     if not script_path.is_file():
         raise WorkerError(
             "NO_SCRIPT",
@@ -109,10 +185,11 @@ def synthesize_tts(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     chosen_voice = voice or DEFAULT_EDGE_VOICE
+    boundaries: list[dict[str, Any]] = []
 
     if provider == "edge":
         try:
-            asyncio.run(_run_edge_tts(text, out_path, chosen_voice, rate))
+            boundaries = asyncio.run(_run_edge_tts(text, out_path, chosen_voice, rate))
         except TimeoutError as exc:
             raise WorkerError(
                 "TTS_TIMEOUT",
@@ -128,9 +205,31 @@ def synthesize_tts(
             "Use `--provider edge` (free default), `--provider custom`, or supply your own audio/voice.mp3.",
         )
 
-    return {
+    result: dict[str, Any] = {
         "provider": provider,
         "voice": chosen_voice,
         "outFile": str(out_path),
         "characters": len(text),
     }
+
+    if words_out_path is not None and boundaries:
+        probed_dur = _probe_audio_duration_optional(out_path)
+        transcript = build_script_aligned_transcript(
+            text,
+            boundaries,
+            duration_sec=probed_dur,
+            language=_derive_language_from_voice(chosen_voice),
+        )
+        words_out_path.parent.mkdir(parents=True, exist_ok=True)
+        words_out_path.write_text(json.dumps(transcript, indent=2), encoding="utf8")
+        summary = summarize_transcript(transcript)
+        result.update(
+            {
+                "wordsFile": str(words_out_path),
+                "wordCount": summary["wordCount"],
+                "durationSec": summary["durationSec"],
+                "summary": summary,
+            }
+        )
+
+    return result

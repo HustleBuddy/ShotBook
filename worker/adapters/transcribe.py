@@ -1,10 +1,12 @@
 """Word-level voiceover transcription adapter using local faster-whisper."""
 
 import json
+import os
 import pathlib
 from typing import Any
 
-from adapters.tts import WorkerError
+from adapters.env import WorkerError
+from adapters.transcript_utils import summarize_transcript
 
 
 def transcribe_audio(
@@ -12,6 +14,8 @@ def transcribe_audio(
     out_path: pathlib.Path,
     model_size: str = "base",
     language: str | None = None,
+    device: str | None = None,
+    cpu_threads: int | None = None,
 ) -> dict[str, Any]:
     """Run local faster-whisper with word timestamps and write TranscriptDocument JSON."""
     if not audio_path.is_file():
@@ -30,7 +34,14 @@ def transcribe_audio(
             "Install it with `pip install faster-whisper` and verify with `shotbook doctor`.",
         ) from exc
 
-    model = WhisperModel(model_size, device="cpu", compute_type="int8")
+    chosen_device = (device or os.environ.get("SHOTBOOK_WHISPER_DEVICE") or "cpu").strip() or "cpu"
+    compute_type = "float16" if chosen_device == "cuda" else "int8"
+    threads = cpu_threads if cpu_threads and cpu_threads > 0 else min(8, os.cpu_count() or 4)
+    model_kwargs: dict[str, Any] = {"device": chosen_device, "compute_type": compute_type}
+    if chosen_device == "cpu":
+        model_kwargs["cpu_threads"] = threads
+
+    model = WhisperModel(model_size, **model_kwargs)
     segments_iter, info = model.transcribe(
         str(audio_path),
         language=language,
@@ -39,7 +50,6 @@ def transcribe_audio(
     )
 
     segments: list[dict[str, Any]] = []
-    word_count = 0
     for seg in segments_iter:
         words = []
         for w in seg.words or []:
@@ -53,7 +63,6 @@ def transcribe_audio(
                     "endSec": round(float(w.end), 3),
                 }
             )
-            word_count += 1
         segments.append(
             {
                 "startSec": round(float(seg.start), 3),
@@ -71,9 +80,11 @@ def transcribe_audio(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(doc, indent=2), encoding="utf8")
 
+    summary = summarize_transcript(doc)
     return {
         "outFile": str(out_path),
         "language": doc["language"],
         "durationSec": doc["durationSec"],
-        "wordCount": word_count,
+        "wordCount": summary["wordCount"],
+        "summary": summary,
     }

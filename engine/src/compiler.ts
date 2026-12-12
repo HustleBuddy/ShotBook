@@ -41,6 +41,7 @@ export interface CompileOptions {
   voiceDurationSec?: number
   voiceChannels?: number
   music?: CompileMusicInput
+  gsapPath?: string
 }
 
 export interface CompileResult {
@@ -289,7 +290,7 @@ function renderSplitSide(
   htmlSubdir: string,
   mediaDir: string,
 ): string {
-  const title = String(side?.title ?? side?.label ?? defaultLabel)
+  const title = String(side?.title ?? side?.label ?? defaultLabel).trim()
   const rawSrc = typeof side?.src === 'string' ? side.src : undefined
   const body = typeof side?.body === 'string' ? side.body : ''
   const src = resolveSceneMediaSrc(rawSrc, projectDir, htmlSubdir, mediaDir)
@@ -299,7 +300,8 @@ function renderSplitSide(
       ? `<video class="sb-panel-media" src="${escapeHtml(src)}" muted playsinline data-start="0" data-duration="${durationSec}"></video>`
       : `<img class="sb-panel-media" src="${escapeHtml(src)}" alt="" />`
   }
-  return `<div class="sb-panel${accent ? ' sb-panel-accent' : ''}${mediaHtml ? '' : ' sb-panel-text-only'}"><div class="sb-tag">${escapeHtml(title)}</div>${mediaHtml}${body ? `<div class="sb-panel-body">${escapeHtml(body)}</div>` : ''}</div>`
+  const tagHtml = title ? `<div class="sb-tag">${escapeHtml(title)}</div>` : ''
+  return `<div class="sb-panel${accent ? ' sb-panel-accent' : ''}${mediaHtml ? '' : ' sb-panel-text-only'}">${tagHtml}${mediaHtml}${body ? `<div class="sb-panel-body">${escapeHtml(body)}</div>` : ''}</div>`
 }
 
 function renderWindowMedia(
@@ -388,8 +390,8 @@ function renderSceneInnerHtml(
       </div>`
     case 'split':
       return `<div class="sb-split">
-        ${renderSplitSide(input.left, 'Before', false, durationSec, projectDir, htmlSubdir, mediaDir)}
-        ${renderSplitSide(input.right, 'After', true, durationSec, projectDir, htmlSubdir, mediaDir)}
+        ${renderSplitSide(input.left, '', false, durationSec, projectDir, htmlSubdir, mediaDir)}
+        ${renderSplitSide(input.right, '', true, durationSec, projectDir, htmlSubdir, mediaDir)}
       </div>`
     case 'barchart': {
       const items = input.items ?? []
@@ -589,10 +591,21 @@ function renderSceneInnerHtml(
   }
 }
 
-function buildSceneCss(width: number, height: number): string {
+function computeCaptionBottomClearancePx(
+  brand: BrandDesign,
+  width: number,
+  height: number,
+): number {
+  if (!brand.captions.enabled) return 0
+  const layout = resolveCaptionLayout(brand, width, height)
+  return Math.max(0, height - layout.maxBottomY + Math.round(layout.fontSizePx * 1.9))
+}
+
+function buildSceneCss(width: number, height: number, captionClearancePx = 0): string {
   const shortEdge = Math.min(width, height)
   const isPortrait = height > width
   const pad = Math.round(shortEdge * 0.055)
+  const bottomPad = Math.max(pad, captionClearancePx)
   const centerMax = Math.round(width * 0.86)
   const headlineSize = Math.round(shortEdge * (isPortrait ? 0.072 : 0.096))
   const titleSize = Math.round(shortEdge * (isPortrait ? 0.052 : 0.066))
@@ -601,7 +614,7 @@ function buildSceneCss(width: number, height: number): string {
   const metricSize = Math.round(shortEdge * 0.088)
   const splitCols = isPortrait ? '1fr' : '1fr 1fr'
   const compCols = isPortrait ? '1fr' : '1fr auto 1fr'
-  const splitHeight = isPortrait ? '74%' : '76%'
+  const splitHeight = isPortrait ? '74%' : captionClearancePx > pad ? '88%' : '76%'
   const flowDir = isPortrait ? 'column' : 'row'
   const codeSize = Math.max(28, Math.round(shortEdge * (isPortrait ? 0.026 : 0.028)))
 
@@ -609,7 +622,7 @@ function buildSceneCss(width: number, height: number): string {
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: var(--sb-bg); color: var(--sb-text); font-family: var(--sb-font-body); }
 #root { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; background: var(--sb-bg); }
-.sb-stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: ${pad}px; }
+.sb-stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: ${pad}px ${pad}px ${bottomPad}px ${pad}px; }
 .sb-center { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; max-width: ${centerMax}px; }
 .sb-headline .sb-line { font-family: var(--sb-font-display); font-size: ${headlineSize}px; font-weight: 800; line-height: 1.06; letter-spacing: -0.02em; }
 .sb-accent { color: var(--sb-accent); }
@@ -759,6 +772,12 @@ function buildSceneMotionScript(
   return `(function () {\n      ${lines.join('\n      ')}\n    })();`
 }
 
+export interface SceneHtmlRenderCache {
+  gsapUrl?: string
+  fontHead?: { linkTags: string; fontFacesCss: string }
+  prebuiltCss?: string
+}
+
 /** Render a standalone HyperFrames-compatible HTML document for one resolved Shotbook scene. */
 export function renderSceneHtml(
   scene: ResolvedScene,
@@ -770,13 +789,19 @@ export function renderSceneHtml(
   mediaDir = join(resolve(projectDir), 'project', 'media'),
   visualDurationSec?: number,
   visualStartSec?: number,
+  renderCache?: SceneHtmlRenderCache,
 ): string {
   const safeW = finiteNumber(width, 1920, 128, 7680)
   const safeH = finiteNumber(height, 1080, 128, 7680)
   const safeDur = finiteNumber(visualDurationSec ?? scene.durationSec, 1, 0.01, 36000)
   const safeStart = visualStartSec ?? scene.startSec
   const escapedId = escapeHtml(scene.id)
-  const { linkTags, fontFacesCss } = buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
+  const { linkTags, fontFacesCss } =
+    renderCache?.fontHead ?? buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
+  const gsapUrl = renderCache?.gsapUrl ?? GSAP_CDN_URL
+  const styleBody =
+    renderCache?.prebuiltCss ??
+    `${fontFacesCss ? `${fontFacesCss}\n` : ''}${brandCssVars(brand)}\n${buildSceneCss(safeW, safeH, computeCaptionBottomClearancePx(brand, safeW, safeH))}`
 
   return `<!doctype html>
 <html lang="en">
@@ -784,8 +809,8 @@ export function renderSceneHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${safeW}, height=${safeH}" />
   <title>${escapedId} (${escapeHtml(scene.kind)})</title>
-  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${GSAP_CDN_URL}"></script>
-  <style>${fontFacesCss ? `${fontFacesCss}\n` : ''}${brandCssVars(brand)}\n${buildSceneCss(safeW, safeH)}</style>
+  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${escapeHtml(gsapUrl)}"></script>
+  <style>${styleBody}</style>
 </head>
 <body>
   <div id="root" data-composition-id="${escapedId}" data-width="${safeW}" data-height="${safeH}" data-start="0" data-duration="${safeDur}">
@@ -810,6 +835,7 @@ function renderCaptionsCompositionHtml(
   projectDir = process.cwd(),
   htmlSubdir = join(projectDir, 'project', 'compositions'),
   mediaDir = join(resolve(projectDir), 'project', 'media'),
+  renderCache?: { gsapUrl?: string; fontHead?: { linkTags: string; fontFacesCss: string } },
 ): string | null {
   const maxWordsPerCue = height > width ? 4 : 6
   const cues = buildCaptionGroups(words, { maxWordsPerCue })
@@ -823,7 +849,9 @@ function renderCaptionsCompositionHtml(
   const bottomPx = Math.max(40, layout.marginBottomPx)
   const sidePad = Math.max(48, Math.round(safeW * 0.1))
   const maxPillWidth = Math.round(safeW * 0.8)
-  const { linkTags, fontFacesCss } = buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
+  const { linkTags, fontFacesCss } =
+    renderCache?.fontHead ?? buildBrandFontHead(brand, projectDir, htmlSubdir, mediaDir)
+  const gsapUrl = renderCache?.gsapUrl ?? GSAP_CDN_URL
 
   const cueElements: string[] = []
   const tweenLines: string[] = ['const tl = gsap.timeline({ paused: true });']
@@ -853,7 +881,7 @@ function renderCaptionsCompositionHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${safeW}, height=${safeH}" />
   <title>Captions</title>
-  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${GSAP_CDN_URL}"></script>
+  ${linkTags ? `${linkTags}\n  ` : ''}<script src="${escapeHtml(gsapUrl)}"></script>
   <style>${fontFacesCss ? `${fontFacesCss}\n` : ''}${brandCssVars(brand)}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${safeW}px; height: ${safeH}px; overflow: hidden; background: transparent; pointer-events: none; font-family: var(--sb-font-body); }
@@ -1034,6 +1062,21 @@ export function compileProject(opts: CompileOptions): CompileResult {
   const safeFps = finiteNumber(opts.fps, 30, 1, 120)
   const totalDurationSec = roundMs(opts.scenes.reduce((acc, s) => Math.max(acc, s.endSec), 0))
 
+  let compGsapUrl = GSAP_CDN_URL
+  let rootGsapUrl = GSAP_CDN_URL
+  if (opts.gsapPath && existsSync(opts.gsapPath)) {
+    const stagedGsap = join(mediaDir, 'vendor', 'gsap.min.js')
+    copyIfChanged(opts.gsapPath, stagedGsap)
+    compGsapUrl = relative(compositionsDir, stagedGsap).replaceAll('\\', '/')
+    rootGsapUrl = `./${relative(hyperframesDir, stagedGsap).replaceAll('\\', '/')}`
+  }
+
+  const fontHead = buildBrandFontHead(opts.brand, projectDir, compositionsDir, mediaDir)
+  const captionClearancePx = computeCaptionBottomClearancePx(opts.brand, safeW, safeH)
+  const prebuiltCss = `${fontHead.fontFacesCss ? `${fontHead.fontFacesCss}\n` : ''}${brandCssVars(opts.brand)}\n${buildSceneCss(safeW, safeH, captionClearancePx)}`
+  const renderCache: SceneHtmlRenderCache = { gsapUrl: compGsapUrl, fontHead, prebuiltCss }
+
+  let hasVideoAssets = false
   const sceneFiles: string[] = []
   const sceneTimelineSlots: Array<{
     id: string
@@ -1054,6 +1097,12 @@ export function compileProject(opts: CompileOptions): CompileResult {
     }
     seenIds.add(scene.id)
 
+    for (const ref of [scene.input.src, scene.input.left?.src, scene.input.right?.src]) {
+      if (typeof ref === 'string' && VIDEO_EXT_RE.test(ref.trim())) {
+        hasVideoAssets = true
+      }
+    }
+
     // Start scene 0 at t=0 when speech begins near 0s so frame 0 renders immediately (no blank thumbnail)
     const visualStart =
       idx === 0 && scene.startSec > 0 && scene.startSec <= 0.35 ? 0 : scene.startSec
@@ -1073,6 +1122,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
         mediaDir,
         visualDur,
         visualStart,
+        renderCache,
       ),
       'utf8',
     )
@@ -1097,6 +1147,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
       projectDir,
       compositionsDir,
       mediaDir,
+      { gsapUrl: compGsapUrl, fontHead },
     )
     if (capHtml) {
       const capPath = confinePath(compositionsDir, 'captions.html')
@@ -1160,7 +1211,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
           assets: 'media',
         },
         media: {
-          autoProxy: true,
+          autoProxy: hasVideoAssets,
         },
       },
       null,
@@ -1186,7 +1237,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${safeW}, height=${safeH}" />
   <title>${escapeHtml(opts.title)}</title>
-  <script src="${GSAP_CDN_URL}"></script>
+  <script src="${escapeHtml(rootGsapUrl)}"></script>
   <style>${brandCssVars(opts.brand)}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${safeW}px; height: ${safeH}px; overflow: hidden; background: var(--sb-bg); color: var(--sb-text); font-family: var(--sb-font-body); }

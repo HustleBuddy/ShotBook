@@ -94,4 +94,18 @@ describe('exact-word alignment', () => {
       resolveScenes([{ id: '../evil', at: 'नमस्ते', kind: 'headline' }], unicodeTranscript),
     ).toThrow(AlignError)
   })
+
+  test('matches decimals and hyphenated words across whole or split transcript tokens', () => {
+    const words = [
+      { word: 'About', startSec: 0.1, endSec: 0.3 },
+      { word: '13.8', startSec: 0.35, endSec: 0.9 },
+      { word: 'billion', startSec: 0.95, endSec: 1.3 },
+      { word: 'real-time', startSec: 1.4, endSec: 1.9 },
+      { word: 'copilot', startSec: 1.95, endSec: 2.3 },
+    ]
+    expect(findPhraseIndex(words, 'About 13')).toBe(0)
+    expect(findPhraseIndex(words, 'About 13.8')).toBe(0)
+    expect(findPhraseIndex(words, 'real time copilot')).toBe(3)
+    expect(findPhraseIndex(words, 'real-time copilot')).toBe(3)
+  })
 })

@@ -5,9 +5,11 @@ import pathlib
 import re
 import subprocess
 import tempfile
+import wave
 from typing import Any
 
-from adapters.tts import WorkerError
+from adapters.env import WorkerError
+from adapters.transcript_utils import summarize_transcript
 
 _NUM_RE = r"(-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
 SILENCE_START_RE = re.compile(rf"silence_start:\s*{_NUM_RE}")
@@ -152,6 +154,17 @@ def _probe_duration(audio_path: pathlib.Path) -> float:
         ) from exc
 
 
+def _wav_duration(wav_path: pathlib.Path) -> float | None:
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            rate = wf.getframerate()
+            if rate > 0:
+                return wf.getnframes() / float(rate)
+    except (OSError, wave.Error):
+        return None
+    return None
+
+
 def tighten_audio(
     audio_path: pathlib.Path,
     out_audio: pathlib.Path,
@@ -191,67 +204,93 @@ def tighten_audio(
     keeps = compute_keep_segments(total_dur, cuts) or [(0.0, total_dur)]
 
     out_audio.parent.mkdir(parents=True, exist_ok=True)
-    filter_parts = [
-        f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]"
-        for idx, (s, e) in enumerate(keeps)
-    ]
-    concat_inputs = "".join(f"[a{idx}]" for idx in range(len(keeps)))
-    filter_complex = (
-        ";".join(filter_parts)
-        + f";{concat_inputs}concat=n={len(keeps)}:v=0:a=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11[out]"
-    )
-
     base_cmd = ["ffmpeg", "-y", "-i", str(audio_path)]
-    tail_args = ["-map", "[out]", "-ar", "48000", "-ac", "2", str(out_audio)]
 
-    if len(filter_complex) < 16000:
+    if not cuts:
         render = subprocess.run(
-            [*base_cmd, "-filter_complex", filter_complex, *tail_args],
+            [
+                *base_cmd,
+                "-af",
+                "aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                str(out_audio),
+            ],
             capture_output=True,
             text=True,
             check=False,
         )
     else:
-        script_file = tempfile.NamedTemporaryFile(
-            mode="w", suffix=".txt", encoding="utf8", delete=False
+        filter_parts = [
+            f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]"
+            for idx, (s, e) in enumerate(keeps)
+        ]
+        concat_inputs = "".join(f"[a{idx}]" for idx in range(len(keeps)))
+        filter_complex = (
+            ";".join(filter_parts)
+            + f";{concat_inputs}concat=n={len(keeps)}:v=0:a=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11[out]"
         )
-        script_path = pathlib.Path(script_file.name)
-        try:
-            script_file.write(filter_complex)
-            script_file.close()
+        tail_args = ["-map", "[out]", "-ar", "48000", "-ac", "2", str(out_audio)]
+
+        if len(filter_complex) < 16000:
             render = subprocess.run(
-                [*base_cmd, "-/filter_complex", str(script_path), *tail_args],
+                [*base_cmd, "-filter_complex", filter_complex, *tail_args],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            if render.returncode != 0 and "Unrecognized option '/filter_complex'" in render.stderr:
+        else:
+            script_file = tempfile.NamedTemporaryFile(
+                mode="w", suffix=".txt", encoding="utf8", delete=False
+            )
+            script_path = pathlib.Path(script_file.name)
+            try:
+                script_file.write(filter_complex)
+                script_file.close()
                 render = subprocess.run(
-                    [*base_cmd, "-filter_complex_script", str(script_path), *tail_args],
+                    [*base_cmd, "-/filter_complex", str(script_path), *tail_args],
                     capture_output=True,
                     text=True,
                     check=False,
                 )
-        finally:
-            script_path.unlink(missing_ok=True)
+                if render.returncode != 0 and "Unrecognized option '/filter_complex'" in render.stderr:
+                    render = subprocess.run(
+                        [*base_cmd, "-filter_complex_script", str(script_path), *tail_args],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+            finally:
+                script_path.unlink(missing_ok=True)
     if render.returncode != 0:
         raise WorkerError("FFMPEG_TIGHTEN_FAILED", "FFmpeg tighten failed.", render.stderr.strip())
 
     trimmed_sec = round(sum(e - s for s, e in cuts), 3)
-    final_dur = _probe_duration(out_audio)
+    final_dur = _wav_duration(out_audio)
+    if final_dur is None:
+        final_dur = _probe_duration(out_audio)
 
     wrote_words = False
+    summary: dict[str, Any] | None = None
     if transcript_path and transcript_path.is_file():
         orig = json.loads(transcript_path.read_text(encoding="utf8"))
-        remapped = remap_transcript_for_cuts(orig, cuts)
+        remapped = remap_transcript_for_cuts(orig, cuts) if cuts else dict(orig)
         remapped["durationSec"] = round(final_dur, 3)
         out_words.parent.mkdir(parents=True, exist_ok=True)
         out_words.write_text(json.dumps(remapped, indent=2), encoding="utf8")
         wrote_words = True
+        summary = summarize_transcript(remapped)
 
     return {
         "outAudio": str(out_audio),
         "outWords": str(out_words) if wrote_words else None,
         "trimmedSec": trimmed_sec,
         "finalDurationSec": round(final_dur, 3),
+        **(
+            {"wordCount": summary["wordCount"], "summary": summary}
+            if summary is not None
+            else {}
+        ),
     }

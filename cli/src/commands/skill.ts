@@ -105,13 +105,37 @@ export function checkSkillSync(home = homedir(), env = process.env): SkillSyncRe
   }
 }
 
+/** Mirror `skills/shotbook/` into all detected coding agent directories without printing output. */
+export function syncSkillsQuiet(home = homedir()): { agents: string[]; folders: string[] } {
+  const found = detectAgents(home).filter((a) => existsSync(a.home))
+  const folders = [...new Set(found.map((a) => join(a.skills, SKILL_NAME)))]
+  const names = found.map((a) => a.name).filter((n) => n !== 'Other agents')
+  if (folders.length === 0) return { agents: [], folders: [] }
+
+  const skillDir = repoAssetPath('skills', SKILL_NAME)
+  if (!skillDir || !existsSync(join(skillDir, 'SKILL.md'))) {
+    throw new CliError(
+      'NO_SKILL',
+      "This copy of shotbook doesn't include skills/shotbook/SKILL.md.",
+      'Run Shotbook from the repository or reinstall the CLI.',
+    )
+  }
+
+  for (const dir of folders) {
+    // Replace cleanly so removed or renamed reference files never linger across upgrades
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    cpSync(skillDir, dir, { recursive: true })
+  }
+  return { agents: names, folders }
+}
+
 export function skillCommand(
   opts: { off: boolean; quiet: boolean; json: boolean },
   home = homedir(),
 ): void {
   const found = detectAgents(home).filter((a) => existsSync(a.home))
   const folders = [...new Set(found.map((a) => join(a.skills, SKILL_NAME)))]
-  const names = found.map((a) => a.name).filter((n) => n !== 'Other agents')
 
   if (opts.off) {
     for (const dir of folders) rmSync(dir, { recursive: true, force: true })
@@ -135,24 +159,10 @@ export function skillCommand(
     )
   }
 
-  const skillDir = repoAssetPath('skills', SKILL_NAME)
-  if (!skillDir || !existsSync(join(skillDir, 'SKILL.md'))) {
-    throw new CliError(
-      'NO_SKILL',
-      "This copy of shotbook doesn't include skills/shotbook/SKILL.md.",
-      'Run Shotbook from the repository or reinstall the CLI.',
-    )
-  }
-
-  for (const dir of folders) {
-    // Replace cleanly so removed or renamed reference files never linger across upgrades
-    rmSync(dir, { recursive: true, force: true })
-    mkdirSync(dir, { recursive: true })
-    cpSync(skillDir, dir, { recursive: true })
-  }
+  const { agents: names, folders: syncedFolders } = syncSkillsQuiet(home)
 
   if (opts.json) {
-    printSuccess({ agents: names, folders }, true)
+    printSuccess({ agents: names, folders: syncedFolders }, true)
     return
   }
   const label = names.length > 0 ? names.join(', ') : 'your coding agents'

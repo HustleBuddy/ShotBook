@@ -6,7 +6,13 @@ import {
   renderBrandPreviewHtml,
   scanProjectAssets,
 } from '@shotbook/engine'
-import { type BrandDesign, type BrandLogos, type BrandTheme, DEFAULT_BRAND } from '@shotbook/shared'
+import {
+  type AssetScanReport,
+  type BrandDesign,
+  type BrandLogos,
+  type BrandTheme,
+  DEFAULT_BRAND,
+} from '@shotbook/shared'
 import { CliError, c, info, ok, printSuccess, table, warn } from '../output.ts'
 import {
   aspectToDimensions,
@@ -70,8 +76,7 @@ function buildDarkDefaults(name: string): BrandDesign {
   }
 }
 
-function inferLogosFromAssets(projectDir: string): BrandLogos | undefined {
-  const scan = scanProjectAssets(projectDir)
+function inferLogosFromAssets(scan: AssetScanReport): BrandLogos | undefined {
   if (!scan.exists || scan.assets.length === 0) return undefined
   const darkLogo = scan.assets.find((a) => a.kind === 'logo-dark')?.path
   const lightLogo = scan.assets.find((a) => a.kind === 'logo-light')?.path
@@ -150,8 +155,8 @@ export function brandCommand(opts: {
     const brandName = opts.name?.trim() || (existing.found ? existing.brand.name : cfg.name)
     const baseBrand =
       resolvedTheme === 'light' ? buildLightDefaults(brandName) : buildDarkDefaults(brandName)
-    const logos = existing.brand.logos ?? inferLogosFromAssets(projectDir)
     const scan = scanProjectAssets(projectDir)
+    const logos = existing.brand.logos ?? inferLogosFromAssets(scan)
 
     const mergedBrand: BrandDesign = {
       ...(existing.found && !opts.force ? existing.brand : baseBrand),
@@ -213,6 +218,7 @@ export function brandCommand(opts: {
       aspectRatio: cfg.aspectRatio,
       width: dims.width,
       height: dims.height,
+      scan,
     })
     const previewPath = join(brandDir, 'preview.html')
     const html = renderBrandPreviewHtml({
@@ -245,14 +251,15 @@ export function brandCommand(opts: {
   const cfg = loadProjectConfig(projectDir)
   const { brand, found: brandFound } = loadBrandDesign(projectDir)
   const dims = aspectToDimensions(cfg.aspectRatio)
+  const scan = scanProjectAssets(projectDir)
   const report = evaluateBrandDesign(brand, {
     brandFound,
     projectDir,
     aspectRatio: cfg.aspectRatio,
     width: dims.width,
     height: dims.height,
+    scan,
   })
-  const scan = scanProjectAssets(projectDir)
 
   if (action === 'preview') {
     const outFile = opts.outPath
