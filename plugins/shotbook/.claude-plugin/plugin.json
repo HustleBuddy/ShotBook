@@ -8,6 +8,9 @@
   },
   "homepage": "https://github.com/HustleBuddy/ShotBook",
   "repository": "https://github.com/HustleBuddy/ShotBook",
+  "documentationUrl": "https://github.com/HustleBuddy/ShotBook#readme",
+  "supportUrl": "https://github.com/HustleBuddy/ShotBook/issues",
+  "privacyPolicyUrl": "https://github.com/HustleBuddy/ShotBook/blob/main/PRIVACY.md",
   "license": "MIT",
   "keywords": [
     "video",
