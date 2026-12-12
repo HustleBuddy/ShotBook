@@ -72,7 +72,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 
 1. **Preflight & update Shotbook:**
    - If `shotbook` is not on `PATH`, run every command in this skill as `npx -y shotbook@latest <command>` instead (Node.js 22+), or offer `npm i -g shotbook`.
-   - If the user asked to *"Set up Shotbook"* (especially with `https://github.com/HustleBuddy/ShotBook`), don't stop just because `shotbook --version` already exists: run `shotbook update --json` (or `git pull --ff-only && bun install && bun run build && bun run cli skill` inside the checkout) so the CLI and skill match GitHub.
+   - If the user asked to *"Set up Shotbook"* (especially with a link to the Shotbook repository), don't stop just because `shotbook --version` already exists: run `shotbook update --json` (or `git pull --ff-only && bun install && bun run build && bun run cli skill` inside the checkout) so the CLI and skill match GitHub.
    - Run `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, `shotbook-build`, and `shotbook-skill` sync. Never stop early on optional tools.
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
@@ -100,6 +100,6 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 - **Own voice first:** Never force synthetic TTS if the user wants to record or already supplied `audio/voice.*`.
 - **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy.
 - **No guessing:** When brand handles, local paths, voice choice, or missing recordings are ambiguous, ask crisp option questions.
-- **No leaked secrets:** Never echo `.env` secrets (`PEXELS_API_KEY`, `TTS_API_KEY`, etc.) in stdout, logs, storyboards, or committed files.
+- **No leaked secrets:** Never print, log, or commit API keys. Optional keys stay in the user's own `.env` and are read only by the local CLI.
 - **Verify before claiming ready:** Never report audio levels without `shotbook check --json` or visual polish without checking storyboard and rendered frames.
 - **Dated brand rules:** Append every locked visual or audio rule from creator feedback to `brand/design.md` with today's date (`YYYY-MM-DD`).
