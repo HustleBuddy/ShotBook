@@ -4,8 +4,13 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
+First public release.
+
 ### Added
 
+- npm distribution: the CLI publishes as `shotbook` (`npx shotbook doctor`, `npx shotbook skill`), and the repo is a Claude Code plugin marketplace (`/plugin install shotbook --marketplace HustleBuddy/ShotBook`).
 - Native Edge TTS `WordBoundary` alignment (`worker/adapters/tts.py`, `worker/adapters/transcript_utils.py`) writing script-exact `audio/words.json` and pacing `summary` (`wpm`, `tailGapSec`, `largeGaps`) during `shotbook tts` without invoking `faster-whisper`.
 - Pre-storyboard validation (`shotbook lint` and non-fatal `warnings` inside `shotbook build --json`) checking missing media paths, long scene holds, placeholder scenes, synthetic code cards with existing screenshots, and transcript gaps.
 - Incremental `shotbook storyboard` still caching (`storyboard/.storyboard-cache.json`, `--force` override) and `shotbook render` speed/quality flags (`--quality`, `--gpu`, `--browser-gpu`, `--fast-capture`, `--workers`, `--ass-captions`).
@@ -19,3 +24,6 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 - `shotbook captions` command exporting `.srt` and brand-styled `.ass` subtitle files from word timestamps synced to `brand/design.json`.
 - Deterministic sampled RGB24 frame audit (blank/resolution/caption bounds checks) and speech-vs-music RMS headroom validation in `shotbook check` (`--save-frames` support).
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running Biome lint, TypeScript checks, `bun test`, CLI bundle build, and `pytest worker/`.
+
+[Unreleased]: https://github.com/HustleBuddy/ShotBook/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/HustleBuddy/ShotBook/releases/tag/v0.1.0
