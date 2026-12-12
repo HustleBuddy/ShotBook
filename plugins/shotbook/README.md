@@ -8,4 +8,4 @@ Install:
 /plugin install shotbook --marketplace HustleBuddy/ShotBook
 ```
 
-The skill drives the `shotbook` CLI (`npx shotbook`). See the [main README](../../README.md) for requirements.
+The skill drives the `shotbook` CLI, which you install yourself with `npm i -g shotbook`. See the [main README](../../README.md) for requirements.

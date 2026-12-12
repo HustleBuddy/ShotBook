@@ -70,9 +70,9 @@ Starters:
 
 Always pass `--json` when running `shotbook` CLI commands programmatically so stdout returns `{ "ok": true, "data": ... }` or structured `{ "ok": false, "error": { "code", "message", "hint" } }`.
 
-1. **Preflight & update Shotbook:**
-   - If `shotbook` is not on `PATH`, run every command in this skill as `npx -y shotbook@latest <command>` instead (Node.js 22+), or offer `npm i -g shotbook`.
-   - If the user asked to *"Set up Shotbook"* (especially with a link to the Shotbook repository), don't stop just because `shotbook --version` already exists: run `shotbook update --json` (or `git pull --ff-only && bun install && bun run build && bun run cli skill` inside the checkout) so the CLI and skill match GitHub.
+1. **Preflight:**
+   - Shotbook needs its CLI (Node.js 22+). If `shotbook --version` fails, stop and ask the user to install it themselves with `npm i -g shotbook`; don't install or run packages on their behalf.
+   - Don't update Shotbook on your own. If `shotbook doctor` reports an outdated CLI or skill, tell the user and let them run `npm i -g shotbook@latest` and `shotbook skill` when they choose.
    - Run `shotbook doctor --json` — inspect installed `ffmpeg`, `hyperframes`, `python`, `faster-whisper`, `edge-tts`, `shotbook-build`, and `shotbook-skill` sync. Never stop early on optional tools.
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
