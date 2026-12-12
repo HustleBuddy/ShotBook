@@ -231,6 +231,7 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
 | `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
 | `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
 | `skills/shotbook/` | Modular agent skill (`SKILL.md` + 5 workflow guides in `references/`) installed via `shotbook skill` |
+| `plugins/shotbook/` | Claude Code plugin (manifest, icon, and a synced copy of the skill) listed by `.claude-plugin/marketplace.json` |
 
 For detailed flows and design rationale, see [docs/architecture.md](docs/architecture.md).
 

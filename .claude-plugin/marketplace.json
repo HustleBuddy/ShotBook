@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "shotbook",
-      "source": "./",
+      "source": "./plugins/shotbook",
       "description": "On-brand videos from your voiceover or script: uses your logos, screenshots, colors, and fonts, with a storyboard review before render.",
       "version": "0.1.0",
       "category": "media"

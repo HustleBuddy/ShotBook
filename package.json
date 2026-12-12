@@ -16,7 +16,8 @@
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "cli": "bun cli/src/main.ts"
+    "cli": "bun cli/src/main.ts",
+    "sync:plugin": "bun -e \"const fs=require('node:fs');const d='plugins/shotbook/skills/shotbook';fs.rmSync(d,{recursive:true,force:true});fs.cpSync('skills/shotbook',d,{recursive:true})\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

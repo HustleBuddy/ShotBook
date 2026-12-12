@@ -1,0 +1,71 @@
+# Scene Catalog, Stock Media & SFX Rules (`scene-catalog`)
+
+Author `shots.json` using Shotbook's 20 original scene kinds, sequential word anchors, relative media rules, license-verified B-roll, and peak-aligned sound effects.
+
+## Anchoring & structure (`shots.json`)
+
+Every scene requires:
+- `"at"`: an exact phrase matching `audio/words_tight.json` (or `audio/words.json`) in strictly increasing spoken order.
+- `"kind"`: one of the 20 `SceneKind` values below.
+- Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
+- Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
+- Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
+
+Never hardcode start/end seconds — Shotbook computes each scene's window sequentially until the next scene's `at` match (or end of transcript).
+
+## The 20 Scene Kinds & Supported Fields
+
+### Text, chapters & comparisons
+| Kind | Supported fields | Best used when |
+| --- | --- | --- |
+| `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]` | Opening punch, bold claim, big number callout |
+| `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
+| `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
+| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
+| `endcard` | `src?: string`, `title?: string`, `subtitle?: string`, `cta?: string`, `label?: string` | Brand closing card with auto-resolved dark/light logo and high-contrast CTA pill |
+| `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
+
+### Data & flows
+| Kind | Supported fields | Best used when |
+| --- | --- | --- |
+| `barchart` | `label?, title?, value?, min?, max?, unit?, items?: [{ label?, value?, color?, atWord? }]` | Single metric bar or multi-bar comparative benchmarks |
+| `gauge` / `progress` | `label?: string`, `value?: number`, `min?: number`, `max?: number`, `unit?: string` | Semicircular dial meter (`gauge`) or milestone bar (`progress`) |
+| `flow` / `graph` | `title?, label?, items?: [{ label?, text?, atWord? }]` | Step-by-step directional pipelines (`flow`) or node cards (`graph`) |
+
+### Product UI, code, chat & B-roll
+| Kind | Supported fields | Best used when |
+| --- | --- | --- |
+| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
+| `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
+| `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
+| `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
+
+## Media Path Rules (strictly enforced by compiler)
+
+1. Check `assets/README.md` (and `shotbook assets --json`) first — whenever a beat refers to the creator's product or logo, reference their real image (`assets/...`, or `../assets/...` from child video folders under a shared channel root) in `screen`, `browser`, `clip`, `split`, or `endcard` rather than generic stock.
+2. Every `src` **must be a relative path inside the project directory** (or inside the immediate sibling channel-root `../assets/` directory). Remote URLs (`https://`), absolute paths, other `..` escapes, and `.svg` paths in scene media tags are rejected by the compiler.
+3. Supported extensions: raster `.png`, `.jpg`, `.webp` and video `.mp4`, `.webm`, `.mov`.
+
+## Stock & AI Visual Waterfall (`shotbook stock`)
+
+When a beat needs B-roll that does not live in `assets/`:
+
+```bash
+shotbook stock "<concrete visual query>" --orientation landscape --json
+```
+
+Use `--orientation portrait` for `9:16` reels or `square` for `1:1`.
+
+1. **Tier 1 (Pexels API):** Uses `PEXELS_API_KEY` from `.env` when present.
+2. **Tier 2 (Wikimedia Commons):** Automatic fallback checking orientation, resolution, and safe commercial licenses (writes provenance to `assets/broll/stock_manifest.json`).
+3. **Tier 3 (AI prompt handoff):** If neither Pexels nor Wikimedia yields a clean match, `shotbook stock` returns `"status": "needs_ai_generation"` with a ready `prompt` tailored to your project context. Refine it using `brand/design.json` colors and save the generated raster image inside `assets/broll/`.
+4. Always inspect downloaded or generated images visually before shipping, and include `CC BY` credits from `stock_manifest.json` in video descriptions when publishing.
+
+## Sound Effects (`sfx/`)
+
+- Place starter or custom `.wav` cues inside `sfx/` (or run Shotbook's built-in WAV analyzer automatically).
+- Align transition sounds cleanly via object cues when timing matters:
+  ```json
+  "sfx": { "name": "whoosh", "align": "peak", "volume": 0.45 }
+  ```
+- Maintain at least `brand.audio.minSfxGapSec` (`0.35 s`) between sequential cues; avoid stacking SFX on dense speech bursts.

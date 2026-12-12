@@ -4,6 +4,10 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- The Claude Code plugin lives in `plugins/shotbook/` (manifest, icon, synced skill copy) so it ships only the skill; the install command is unchanged.
+
 ## [0.1.0] - 2026-12-12
 
 First public release.

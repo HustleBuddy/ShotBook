@@ -24,6 +24,7 @@ This file is for AI coding agents and people working in this repo. `CLAUDE.md` a
 | `dashboard/` | Local storyboard & brand preview server (`shotbook dashboard` on `127.0.0.1`) |
 | `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
 | `skills/shotbook/` | The `shotbook` agent skill: `shotbook skill` installs it across coding agents (D-007) |
+| `plugins/shotbook/` | Claude Code plugin; its `skills/shotbook/` is a copy kept in sync by `bun run sync:plugin` (never edit the copy) |
 | `site/` | Landing page and user guide (`shotbook.com`), including `.md` twins and `llms.txt` for agents |
 | `scripts/` | Build, packaging, and release helpers |
 | `docs/` | Product, engineering, and DX docs |
@@ -39,6 +40,7 @@ bun test                            # TypeScript unit and schema tests
 bun run typecheck                   # TypeScript across every package
 bun run lint                        # Biome format and lint check
 bun run cli <command>               # run the CLI from source, e.g. bun run cli doctor
+bun run sync:plugin                 # after editing skills/shotbook/, refresh the plugin copy
 
 # Worker tests (when touching worker/ adapters)
 pytest worker/                      # Python tests for alignment, stock, tighten, TTS adapters
@@ -61,7 +63,7 @@ pytest worker/                      # Python tests for alignment, stock, tighten
 - **Boring code.** Keep modules small with explicit contracts. If a reviewer has to decode a clever line, rewrite it (`docs/dx-principles.md`).
 - **Plain words.** User-facing text, CLI output, errors, and docs follow `docs/writing-style.md`. Every error answers: *What happened? Why? What do I do now?*
 - **Verify audio and frames.** Never claim audio sounds right without running `shotbook check` measurements, and never claim a render looks right without checking storyboard/output frames.
-- **Docs move with code.** If CLI flags, scene schemas, or behavior change, update `docs/` and `skills/shotbook/` in the same commit.
+- **Docs move with code.** If CLI flags, scene schemas, or behavior change, update `docs/` and `skills/shotbook/` in the same commit, then run `bun run sync:plugin`.
 - **Every release ships cleanly.** Update `CHANGELOG.md` under Keep a Changelog rules (`## [x.y.z] - YYYY-MM-DD`) and tag releases consistently.
 
 ## Releasing

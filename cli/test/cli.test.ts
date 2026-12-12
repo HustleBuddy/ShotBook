@@ -1,8 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  type Dirent,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { checkSkillSync, skillCommand } from '../src/commands/skill.ts'
 import {
   loadBrandDesign,
@@ -39,8 +48,23 @@ describe('shotbook CLI', () => {
         plugins?: { version: string }[]
       }
     expect(readJson('cli', 'package.json').version).toBe(version)
-    expect(readJson('.claude-plugin', 'plugin.json').version).toBe(version)
+    expect(readJson('plugins', 'shotbook', '.claude-plugin', 'plugin.json').version).toBe(version)
     expect(readJson('.claude-plugin', 'marketplace.json').plugins?.[0]?.version).toBe(version)
+  })
+
+  test('Claude Code plugin skill copy matches skills/shotbook (run `bun run sync:plugin`)', () => {
+    const src = join(REPO_ROOT, 'skills', 'shotbook')
+    const copy = join(REPO_ROOT, 'plugins', 'shotbook', 'skills', 'shotbook')
+    const list = (root: string): string[] =>
+      (readdirSync(root, { recursive: true, withFileTypes: true }) as Dirent[])
+        .filter((e) => e.isFile())
+        .map((e) => relative(root, join(e.parentPath, e.name)).replaceAll('\\', '/'))
+        .sort()
+    const read = (p: string) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n')
+    expect(list(copy)).toEqual(list(src))
+    for (const rel of list(src)) {
+      expect(read(join(copy, rel))).toBe(read(join(src, rel)))
+    }
   })
 
   test('returns structured JSON error for unknown command', () => {
