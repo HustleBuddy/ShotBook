@@ -45,6 +45,21 @@ Audit the `summary` returned by `tts`, `transcribe`, or `tighten` directly (`lar
 3. **Edge check (`startSec` near `0`):** Make sure the opening spoken phrase wasn't clipped or misrecognized (especially brand/product names).
 4. If words are missing or misspelled, verify against the source audio / `script.txt` (or split/re-transcribe that range) rather than guessing timings.
 
+## 3a. Non-English and mixed-language narration (Hinglish, Spanglish, …)
+
+Word anchors only work when `words.json` spells words the way `shots.json` does. Mixed-language scripts break this quietly, so settle the language before writing any `at` phrase:
+
+1. **Ask which script the captions use.** For Hinglish, romanized (`"Live call pe answer"`) or Devanagari (`"लाइव कॉल पे"`)? Write `script.txt`, `at` phrases, and on-screen text in that one script only.
+2. **Pass `--language` when transcribing.** Without it Whisper guesses from the first seconds, and may switch scripts or translate mid-file:
+   ```bash
+   shotbook transcribe audio/voice.mp3 --language en --json   # romanized Hinglish
+   shotbook transcribe audio/voice.mp3 --language hi --json   # Devanagari Hindi
+   ```
+   `--language en` keeps Latin script but can anglicize Hindi words (`"pe"` -> `"pay"`). Add `--model small` (or `medium`) when the default `base` model mishears mixed speech.
+3. **Compare `words.json` with `script.txt` before writing `shots.json`.** Fix misspelled word *text* in `audio/words.json` so it matches what the creator said and wrote, keeping every `startSec`/`endSec` unchanged. Then run `shotbook tighten`.
+4. **Anchor on stable words.** Prefer `at` phrases built from product names, numbers, and English terms that Whisper transcribes consistently, not short regional particles (`pe`, `ko`, `hai`).
+5. **Pick a matching TTS voice.** Edge TTS reads romanized Hinglish most naturally with `en-IN-PrabhatNeural` (male) or `en-IN-NeerjaNeural` (female); use `hi-IN-MadhurNeural` / `hi-IN-SwaraNeural` only for Devanagari scripts. List voices with `edge-tts --list-voices`. Edge TTS words come from `script.txt`, so steps 2–3 apply only to recorded or custom audio.
+
 ## 4. Pause tightening & speaking rate (`WPM`)
 
 Trim dead air safely without breaking `shots.json` (because scenes anchor to words, not raw clock timestamps):

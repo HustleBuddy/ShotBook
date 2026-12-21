@@ -11,6 +11,7 @@ Never design in a vacuum if the creator already has visual footprints. Inspect s
    - If `assets/README.md` still references another tool (such as `edit_kit` or `shots.py`), preserve its useful beat notes and translate scene suggestions to Shotbook's scene kinds (or run `shotbook assets --update-readme --json`).
    - If the folder already contains starter demo files (`script.txt`, `shots.json`, `audio/words.json`) from an earlier template, flag or replace them so the workspace never mixes sample `"Stop fighting timeline editors"` copy with the real brand.
 2. **Local folder / UI codebase / brand pack:**
+   - Read `DESIGN.md` / `design.md` first if present: design-system specs usually lock palette, fonts, radii, and light vs dark surfaces, so don't re-ask anything they answer. If they conflict with older notes (for example an `assets/README.md` naming a different background hex), trust the design spec and flag the mismatch to the creator.
    - Scan `tailwind.config.*`, CSS custom properties (`:root` variables in `globals.css`, `theme.css`, `tokens.css`), `brand/`, `docs/`, logo PNGs/WebPs, UI screenshots, and previous `shots.json` files.
 3. **Website URL (extract everything visible before assuming missing):**
    - **Theme polarity:** check whether the site defaults to light mode (e.g., `#F8FAFC` / `#FFFFFF`) or dark mode (`dark:` / `.dark` tokens) vs the product app itself — record `theme` (`"dark"` | `"light"`) and note dual-surface logo rules.

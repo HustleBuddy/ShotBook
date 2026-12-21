@@ -536,3 +536,28 @@ describe('shotbook CLI', () => {
     }
   }, 240_000)
 })
+
+describe('per-command help', () => {
+  test('`<command> --help` prints that command and its flags', () => {
+    const res = runCli(['transcribe', '--help'])
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('Usage: shotbook transcribe')
+    expect(res.stdout).toContain('--language')
+  })
+
+  test('every dispatched command has help text', () => {
+    const main = readFileSync(CLI_ENTRY, 'utf8')
+    const commands = [...main.matchAll(/case '([a-z-]+)':/g)].map((m) => m[1] ?? '')
+    expect(commands.length).toBeGreaterThan(10)
+    const missing = commands.filter((cmd) => {
+      const out = runCli([cmd, '--help']).stdout
+      return !out.includes(`Usage: shotbook ${cmd}`)
+    })
+    expect(missing).toEqual([])
+  })
+
+  test('unknown command with --help falls back to global help', () => {
+    const res = runCli(['nope', '--help'])
+    expect(res.stdout).toContain('Setup & project')
+  })
+})

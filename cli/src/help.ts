@@ -1,0 +1,125 @@
+/** Per-command usage text shown by `shotbook <command> --help`. */
+export const COMMAND_HELP: Record<string, string> = {
+  doctor: `Usage: shotbook doctor [--json]
+
+Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync.`,
+
+  update: `Usage: shotbook update [--check] [--force] [--json]
+
+Update Shotbook (npm or source checkout) and sync agent skills.
+
+  --check                  Only report whether an update is available
+  --force                  Source checkout with local changes: skip git pull,
+                           still rebuild and sync skills`,
+
+  init: `Usage: shotbook init [starter] [dir] [--brand-only] [--json]
+
+Create a project from a starter: saas-demo, short-reel, or explainer.
+
+  --brand-only             Scaffold brand/ only, without starter script, shots, or audio`,
+
+  brand: `Usage: shotbook brand <check|preview|init> [options] [--json]
+
+  check                    Validate WCAG contrast, caption bounds, logos, and assets
+  preview                  Run check and write brand/preview.html
+  init                     Scaffold brand/design.json and brand/design.md
+
+Options for init:
+  --name <name>            Brand name
+  --theme <dark|light>     Default video theme
+  --website <url>          Website to record under sources
+  --youtube <@handle>      YouTube handle
+  --instagram <@handle>    Instagram handle
+  --force                  Overwrite existing brand files
+
+  --out <file>             Write the preview to another path`,
+
+  assets: `Usage: shotbook assets [--update-readme] [--json]
+
+Scan assets/ for dimensions, transparency, and roles.
+
+  --update-readme          Rewrite assets/README.md from the scan`,
+
+  skill: `Usage: shotbook skill [--off] [--quiet] [--json]
+
+Install the Shotbook skill into detected coding agents.
+
+  --off                    Remove the installed skill copies
+  --quiet                  Print nothing on success`,
+
+  tts: `Usage: shotbook tts [script.txt] [options] [--json]
+
+Generate a voiceover. Edge TTS also writes script-exact audio/words.json.
+
+  --provider <edge|custom> Edge TTS (free, default) or your BYOK endpoint from .env
+  --voice <name>           Voice, e.g. en-US-AndrewNeural or en-IN-PrabhatNeural
+                           (list them with: edge-tts --list-voices)
+  --rate <percent>         Speaking rate, e.g. "+5%"
+  --out <file>             Audio output (default audio/voice.mp3)
+  --words <file>           Word timings output (default audio/words.json)
+  --no-words               Skip writing word timings`,
+
+  transcribe: `Usage: shotbook transcribe [audio] [options] [--json]
+
+Write word-level timestamps to audio/words.json with local faster-whisper.
+
+  --language <code>        Spoken language, e.g. en or hi (default: auto-detect).
+                           Set it for any non-English or mixed-language narration.
+  --model <size>           Whisper model: tiny, base (default), small, medium, large-v3
+  --device <cpu|cuda>      Where to run Whisper (default cpu)
+  --threads <n>            CPU threads
+  --out <file>             Output path (default audio/words.json)`,
+
+  tighten: `Usage: shotbook tighten [audio] [--transcript <file>] [--json]
+
+Trim long pauses, normalize loudness, and remap word timings to
+audio/voice_tight.wav and audio/words_tight.json.`,
+
+  captions: `Usage: shotbook captions [transcript] [options] [--json]
+
+Export .srt and styled .ass captions from word timestamps.
+
+  --format <srt|ass|both>  Which files to write (default both)
+  --max-words <n>          Most words per caption
+  --out <file>             Output path`,
+
+  stock: `Usage: shotbook stock "<query>" [options] [--json]
+
+Fetch license-safe B-roll: Pexels, then Wikimedia Commons, then an AI prompt.
+
+  --orientation <landscape|portrait|square>  Default landscape
+  --out <dir>              Where to save the file`,
+
+  lint: `Usage: shotbook lint [--json]
+
+Validate shots.json media, holds, and transcript gaps without building.`,
+
+  build: `Usage: shotbook build [--json]
+
+Match shots.json against the transcript and compile HyperFrames scenes.`,
+
+  storyboard: `Usage: shotbook storyboard [--force] [--json]
+
+Render one still per scene plus storyboard/index.html.
+
+  --force                  Re-snapshot every scene, ignoring the cache`,
+
+  render: `Usage: shotbook render [options] [--json]
+
+Render the final MP4 via HyperFrames and FFmpeg.
+
+  --quality <level>        draft, looks, standard, delivery, or high
+  --ass-captions           Burn in .ass subtitles with FFmpeg
+  --gpu                    Use GPU video encoding
+  --browser-gpu            Force GPU in the capture browser
+  --no-browser-gpu         Disable GPU in the capture browser
+  --fast-capture           Use HyperFrames' experimental fast capture
+  --workers <n>            Parallel capture workers
+  --out <file>             Output path`,
+
+  check: `Usage: shotbook check [file] [--save-frames] [--json]
+
+Audit loudness (-14 LUFS), true peak, SFX spacing, and sampled frames.
+
+  --save-frames            Write sampled frames to renders/qc/`,
+}

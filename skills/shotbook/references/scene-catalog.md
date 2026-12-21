@@ -45,6 +45,16 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 1. Check `assets/README.md` (and `shotbook assets --json`) first — whenever a beat refers to the creator's product or logo, reference their real image (`assets/...`, or `../assets/...` from child video folders under a shared channel root) in `screen`, `browser`, `clip`, `split`, or `endcard` rather than generic stock.
 2. Every `src` **must be a relative path inside the project directory** (or inside the immediate sibling channel-root `../assets/` directory). Remote URLs (`https://`), absolute paths, other `..` escapes, and `.svg` paths in scene media tags are rejected by the compiler.
 3. Supported extensions: raster `.png`, `.jpg`, `.webp` and video `.mp4`, `.webm`, `.mov`.
+4. If an `assets/README.md` uses another tool's vocabulary (`still=True`, a `full` shot kind, `edit_kit`), map it to Shotbook kinds: a still screenshot is `screen` / `browser` with an image `src`, and a full-bleed image or video is `broll` or `clip`.
+
+## Recording the creator's own product
+
+Some apps hide their windows from screen capture on purpose: interview or meeting overlays, password managers, DRM video players, and Electron apps that call `setContentProtection(true)`. OBS, Windows Game Bar, macOS screen recording, and browser tab capture all record those windows as blank or black.
+
+- **Check before asking for a recording.** Search the creator's repo for `setContentProtection`, `SetWindowDisplayAffinity`, or `NSWindowSharingNone`, or ask whether the app is meant to be invisible on screen share.
+- **If it is protected,** ask the creator to record with that protection turned off (a dev or demo build, or a settings toggle if the app has one), or use existing still screenshots and transparent UI cutouts from `assets/` in `screen` / `split` scenes.
+- **Never fake a protected capture** with a generated image that claims to be real product UI.
+- **Selling the hidden-window feature itself?** Show it as a `comparison` or `split` scene (what the user sees vs what a viewer sees) built from real screenshots.
 
 ## Stock & AI Visual Waterfall (`shotbook stock`)
 

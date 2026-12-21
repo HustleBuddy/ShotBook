@@ -19,7 +19,7 @@ Before asking questions or starting a new edit, inspect what already exists in t
 1. Check `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`who_i_am.md`, `how_you_work.md`, `voice.md`, `competitors.md`).
 2. Run `shotbook assets --json` (and inspect `assets/README.md` if present) before selecting or generating screenshots, logos, or mascots. If `assets/README.md` contains non-Shotbook kit terms (`edit_kit`, `shots.py`), translate or refresh it with `shotbook assets --update-readme --json`.
 3. Check for mismatched starter placeholder files (`script.txt`, `shots.json`, `audio/words.json`) when setting up a brand inside an existing folder — never leave generic `"Stop fighting timeline editors"` starter copy mixed into a brand setup without warning or replacing it.
-4. If inside an app or product repo without `brand/design.json`, check `package.json`, `tailwind.config.*`, CSS token files (`globals.css`, `theme.css`), `README.md`, and `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` first so you never re-ask answers the repo already holds.
+4. If inside an app or product repo without `brand/design.json`, check `DESIGN.md` / `design.md` (design-system specs often list exact colors, fonts, and light vs dark surfaces), `package.json`, `tailwind.config.*`, CSS token files (`globals.css`, `theme.css`), `README.md`, and `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` first so you never re-ask answers the repo already holds.
 
 ## New user & brand resource intake
 
@@ -77,13 +77,14 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
-   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider custom`, run `shotbook transcribe` afterward.
+   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`, with a `--voice` matching the script's language and accent), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider custom`, run `shotbook transcribe` afterward.
 4. **Transcribe (if recorded/custom) & tighten:**
-   - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`.
+   - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`. Pass `--language <code>` (e.g. `en`, `hi`) whenever narration is not plain English; for mixed-language scripts such as Hinglish, follow `references/script-and-audio.md` §3a before writing any `at` phrase.
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`) and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`) directly so you can audit gaps (`> 4 s` internal / `> 5 s` tail) without extra shell scripts.
    - Optional external subtitles (`audio/captions.srt` / `.ass` for YouTube upload): `shotbook captions --json` (not required before `build`, since `build` reads `words_tight.json` directly).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
+   - Before asking the creator to screen-record their product, check whether it hides itself from capture (overlays, password managers, DRM players, or Electron apps calling `setContentProtection`). Those windows record as blank or black; see "Recording the creator's own product" in `references/scene-catalog.md`.
    - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).
    - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
 6. **Build, Lint & Storyboard Gate (before rendering):**

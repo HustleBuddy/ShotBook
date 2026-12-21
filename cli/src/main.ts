@@ -23,6 +23,7 @@ import {
 } from './commands/pipeline.ts'
 import { skillCommand } from './commands/skill.ts'
 import { updateCommand } from './commands/update.ts'
+import { COMMAND_HELP } from './help.ts'
 import { CliError, c, printError, printSuccess } from './output.ts'
 import { readBuildInfo } from './project.ts'
 
@@ -133,7 +134,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
       return
     }
     if (!cmd || parsed.values.help) {
-      console.log(HELP)
+      const commandHelp = cmd ? COMMAND_HELP[cmd] : undefined
+      console.log(
+        commandHelp ? `${commandHelp}\n\nRun \`shotbook --help\` for all commands.` : HELP,
+      )
       return
     }
 

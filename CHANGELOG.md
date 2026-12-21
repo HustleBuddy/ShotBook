@@ -4,6 +4,16 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- `shotbook <command> --help` now prints that command's usage and flags (previously every command printed the global help).
+- Skill: guidance for non-English and mixed-language narration (Hinglish and similar): pass `transcribe --language`, keep captions in one script, fix word spellings without moving timings, and pick a matching Edge TTS voice.
+- Skill: warn that apps using screen-capture protection (`setContentProtection` and similar) record as blank, and how to show them instead.
+
+### Changed
+
+- Skill: read a project's `DESIGN.md` before asking brand questions, and map other tools' asset notes (`still=True`, `full`) to Shotbook scene kinds.
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed
