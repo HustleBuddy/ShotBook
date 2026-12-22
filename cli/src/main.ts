@@ -7,7 +7,7 @@ import { SHOTBOOK_VERSION } from '@shotbook/shared'
 import { assetsCommand, brandCommand } from './commands/brand.ts'
 import { doctorCommand } from './commands/doctor.ts'
 import { framesCommand } from './commands/frames.ts'
-import { initCommand } from './commands/init.ts'
+import { initCommand, listStarters } from './commands/init.ts'
 import {
   captionsCommand,
   stockCommand,
@@ -38,7 +38,7 @@ ${c.bold('Usage')}
 ${c.bold('Setup & project')}
   doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
   update [--check]         Update Shotbook (npm or source checkout) and sync agent skills
-  init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
+  init [starter] [dir]     Create a project (saas-demo, short-reel, story-reel, explainer; --brand-only)
   brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
   assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
   skill [--off]            Install or remove the Shotbook skill for coding agents
@@ -161,10 +161,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         break
       case 'init': {
         const brandOnly = Boolean(parsed.values['brand-only'])
-        const hasStarterFlag =
-          rest[0] === 'saas-demo' || rest[0] === 'short-reel' || rest[0] === 'explainer'
-        const starter = brandOnly && !hasStarterFlag ? undefined : rest[0]
-        const dir = brandOnly && !hasStarterFlag ? rest[0] : rest[1]
+        const namesStarter = listStarters().includes(rest[0] ?? '')
+        const starter = brandOnly && !namesStarter ? undefined : rest[0]
+        const dir = brandOnly && !namesStarter ? rest[0] : rest[1]
         initCommand({ starter, dir, brandOnly, json })
         break
       }

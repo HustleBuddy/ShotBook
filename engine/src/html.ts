@@ -31,7 +31,13 @@ export function sanitizeFont(value: string | undefined, fallback: string): strin
   ) {
     return fallback
   }
-  return trimmed
+  return trimmed.split(',').map(quoteFamily).join(', ')
+}
+
+/** CSS drops the whole rule when part of an unquoted name starts with a digit, such as "Baloo 2". */
+function quoteFamily(family: string): string {
+  const name = family.trim()
+  return /^['"]/.test(name) || !/(?:^|\s)-?\d/.test(name) ? name : `'${name}'`
 }
 
 export function finiteNumber(value: unknown, fallback: number, min = -10000, max = 10000): number {

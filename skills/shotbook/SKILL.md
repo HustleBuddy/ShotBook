@@ -53,7 +53,8 @@ shotbook init --brand-only <dir> --json
 
 Starters:
 - `saas-demo` — 16:9 software / product walkthrough
-- `short-reel` — 9:16 vertical short / reel
+- `short-reel` — 9:16 vertical short / reel with one voice
+- `story-reel` — 9:16 story with drawn people, several voices, sounds, and a cover (`references/story-reel.md`)
 - `explainer` — narrative / educational explainer
 
 ## Reference guides (read only what the step needs)
@@ -63,7 +64,7 @@ Starters:
 | Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
-| Make a story with several voices, captions that differ from the speech, and scenes timed to `story.json` lines | [references/story-reel.md](references/story-reel.md) |
+| Make a story reel: plan the hook, question, twist, and saved card, then use several voices, drawn people, and captions that differ from the speech | [references/story-reel.md](references/story-reel.md) |
 | Write `shots.json` across the 20 Shotbook scene kinds, draw `custom` scenes in code, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
 | Run `build`, inspect `storyboard` stills and exact `frames`, draw the cover, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 

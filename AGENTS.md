@@ -22,7 +22,7 @@ This file is for AI coding agents and people working in this repo. `CLAUDE.md` a
 | `engine/` | Shotbook scene compiler, HyperFrames HTML/CSS/GSAP builder, storyboard generator, and PCM audio peak/loudness verifier |
 | `worker/` | Lightweight media worker (`faster-whisper` transcription, `ffmpeg` pause trim/captions, `edge-tts` + BYOK TTS adapters, stock API adapters) |
 | `dashboard/` | Local storyboard & brand preview server (`shotbook dashboard` on `127.0.0.1`) |
-| `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
+| `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `story-reel`, `explainer`) |
 | `skills/shotbook/` | The `shotbook` agent skill: `shotbook skill` installs it across coding agents (D-007) |
 | `plugins/shotbook/` | Claude Code plugin; its `skills/shotbook/` is a copy kept in sync by `bun run sync:plugin` (never edit the copy) |
 | `site/` | Landing page and user guide (`shotbook.com`), including `.md` twins and `llms.txt` for agents |

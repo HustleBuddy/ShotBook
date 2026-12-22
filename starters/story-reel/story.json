@@ -1,0 +1,98 @@
+{
+  "title": "Why does a torn QR code still scan?",
+  "language": "hi-IN",
+  "voices": {
+    "ravi": { "provider": "edge", "voice": "hi-IN-MadhurNeural", "pace": 1.12 },
+    "asha": { "provider": "edge", "voice": "hi-IN-SwaraNeural", "pace": 1.12 }
+  },
+  "lines": [
+    {
+      "id": "hook",
+      "speaker": "ravi",
+      "parts": [
+        { "say": "अरे! QR code फट गया!", "caption": "The QR code is *torn!*" },
+        { "say": "फिर भी scan हो गया?", "caption": "How did it *still scan?*" }
+      ]
+    },
+    {
+      "id": "guess",
+      "speaker": "ravi",
+      "say": "Phone ने बाकी guess कर लिया?",
+      "caption": "Did the phone *guess* the rest?"
+    },
+    {
+      "id": "no",
+      "speaker": "asha",
+      "say": "नहीं, guess नहीं करता।",
+      "caption": "No, it doesn't guess"
+    },
+    {
+      "id": "inside",
+      "speaker": "asha",
+      "parts": [
+        { "say": "तुम्हारा message बस इतना है।", "caption": "Your message is *only this*" },
+        { "say": "और ये सब? Repair data!", "caption": "And all this? *Repair data!*" }
+      ]
+    },
+    {
+      "id": "rebuild",
+      "speaker": "asha",
+      "say": "एक टुकड़ा खो जाए, तो phone उसे maths से वापस बना लेता है।",
+      "caption": "Lose a piece, and maths *rebuilds it*"
+    },
+    {
+      "id": "rip",
+      "speaker": "ravi",
+      "say": "मतलब, पूरा फाड़ दूँ?",
+      "caption": "So I can *rip it all up?*"
+    },
+    {
+      "id": "limit",
+      "speaker": "asha",
+      "parts": [
+        { "say": "ना!", "caption": "*No!*" },
+        { "say": "सबसे strong level भी", "caption": "" },
+        { "say": "करीब तीस percent तक ही बचाता है।", "caption": "saves only *about 30%*" }
+      ]
+    },
+    {
+      "id": "tips",
+      "speaker": "asha",
+      "captions": false,
+      "gapSec": 0.9,
+      "parts": [
+        { "say": "Print करो, तो corners साफ़ रखो," },
+        { "say": "चारों तरफ खाली जगह छोड़ो," },
+        { "say": "और dark code, light paper." }
+      ]
+    },
+    {
+      "id": "ask",
+      "speaker": "ravi",
+      "say": "अब बताओ, बीच में logo लगा दें, तो scan होगा?",
+      "caption": "Now put a logo in the middle. *Will it scan?*"
+    }
+  ],
+  "sources": [
+    {
+      "claim": "QR codes carry extra data that restores missing parts, worked out with Reed-Solomon maths",
+      "url": "https://www.qrcode.com/en/about/error_correction.html"
+    },
+    {
+      "claim": "The strongest level, H, restores about 30%",
+      "url": "https://www.qrcode.com/en/about/error_correction.html"
+    },
+    {
+      "claim": "The corner squares tell a scanner where the code is and which way it faces",
+      "url": "https://www.qrcode.com/en/history/"
+    },
+    {
+      "claim": "A QR code needs an empty border four squares wide",
+      "url": "https://www.qrcode.com/en/howto/code.html"
+    },
+    {
+      "claim": "Print the code black on a white background",
+      "url": "https://www.qrcode.com/en/faq.html"
+    }
+  ]
+}

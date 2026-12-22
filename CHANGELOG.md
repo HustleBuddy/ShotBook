@@ -14,6 +14,8 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 - `shotbook check --voice` transcribes the finished video, lists words that don't match the script, and warns when the voice is under 10 dB above the sound effects in a line.
 - `shotbook frames` saves full-size stills without rendering: at exact times (`--at`), at a steady interval with contact sheets (`--every`), or a separate cover picture (`--cover`) from the new `cover` entry in `shots.json`.
 - Scenes can say why they stay still with `hold`. `lint` and `pace` then allow it, and `pace` still lists it with its length.
+- A `story-reel` starter: a finished 32-second reel with two drawn characters, Hindi-English speech, English captions, sounds, a cover, and sources. Its `scenes/kit.js` has people with adjustable looks, six moods, six poses, blinking, and mouths that follow the voice, plus a camera and a few props. `shotbook init story-reel` also adds the starter sounds.
+- Skill: a story reel guide that covers the hook, the question, the twist, a card worth saving, one comment question, and sources for every fact.
 - Sarvam voices for Indian languages, in stories and with `shotbook tts --provider sarvam` (needs your own `SARVAM_API_KEY`), plus `--model` and `--language` for `tts`.
 - `shotbook pace [file]` scores how much a video moves (average motion, big moments, still time, first payoff, longest wait for a change, flashes) against a `calm`, `standard`, or `punchy` profile, and lists weak moments with the words spoken there and a suggested fix. The targets are a first calibration.
 - Motion for all 20 scene kinds: words and items land as they're spoken, a slow drift keeps scenes alive, and the camera pushes in when nothing else changes. It turns on with `pace.profile` in `brand/design.json`, or with `sections`. Other projects keep their current look.
@@ -37,6 +39,7 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 - Errors about scene timing and invalid options now show their fix as a separate hint, and their own error code with `--json`.
 - `PRIVACY.md` lists Microsoft Edge text-to-speech, the default voice.
+- Brand fonts with a number in their name, such as `Baloo 2`, work without quotes. CSS used to reject them, and text fell back to a default font.
 - Numbers that Whisper splits, such as `72` and `,000`, are joined, so captions show `72,000` and cue words can match it.
 - Scene videos have ids and untimed wrappers, which clears the errors `hyperframes check` reported on them.
 

@@ -21,7 +21,7 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 **Outcome:** go from a 60-second voiceover (or script) and 3 screenshots to a verified 1080p MP4 in under 5 minutes without opening a timeline editor.
 
 - `shotbook doctor`: detect Bun/Node, HyperFrames, FFmpeg, Python, `faster-whisper`, and optional `edge-tts`, with copy-paste fixes.
-- `shotbook init [starter]`: scaffold a project (`saas-demo`, `short-reel`, `explainer`) and optional `brand/design.json`.
+- `shotbook init [starter]`: scaffold a project (`saas-demo`, `short-reel`, `story-reel`, `explainer`) and optional `brand/design.json`.
 - Voice & audio pipeline: creator voiceover first, plus `shotbook tts` (free Edge TTS default + pluggable BYOK provider interface), `transcribe`, `tighten`, and `captions` (`.srt` / `.ass`).
 - Asset pipeline: `shotbook stock` 3-tier waterfall (Pexels -> Wikimedia Commons CC0/PD/CC-BY -> structured AI prompt handoff) with `stock_manifest.json`.
 - Original scene compiler (`engine/`): declarative Shotbook scene types (`headline`, `callout`, `comparison`, `chapter`, `list`, `barchart`, `gauge`, `progress`, `flow`, `graph`, `screen`, `broll`, `split`, `clip`, `placeholder`, `terminal`, `code`, `chat`, `browser`, `endcard`), exact-word cue matching, and WAV PCM peak alignment.
@@ -29,6 +29,7 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 - `shotbook storyboard`: one still per scene + `storyboard/index.html` review sheet.
 - `shotbook render` + `shotbook check`: HyperFrames MP4 render + built-in `ebur128` loudness (`-14 LUFS`, `<= -1 dBTP`), SFX gap check, and sampled frame audit.
 - Motion: sections, wipes, kinetic captions, and `calm` / `standard` / `punchy` profiles, scored by `shotbook pace`. Next steps are in [plans/reel-capabilities.md](plans/reel-capabilities.md).
+- Story reels: `story.json` with several voices and a clip cache, custom canvas scenes with an editable character kit, sounds on story lines, `shotbook sfx init`, `shotbook frames`, and `shotbook check --voice`.
 - `shotbook skill`: one-command skill install across Claude Code, Codex, Antigravity, and Cursor.
 
 **Not in Phase 1:** cloud rendering, hosted storyboard links, managed API billing, or a full web NLE.
@@ -50,8 +51,7 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 - `shotbook dashboard`: local web preview on `127.0.0.1` to inspect storyboards, toggle brand tokens live, and adjust `screen` highlight coordinates visually.
 - `shotbook mcp` + `shotbook mcp install`: local stdio MCP server so agents edit, preview, and verify via structured tools.
 - First-class `9:16` (Reels/Shorts), `16:9` (YouTube), and `1:1` multi-export presets from a single `shots.json` source.
-- Built-in procedural WAV SFX pack generator (`shotbook sfx init`) creating license-free starter clicks, pops, whooshes, and risers from scratch.
-- Additional community-contributed `TtsProvider` adapters (ElevenLabs, OpenAI, regional/multilingual HTTP adapters) behind BYOK.
+- Additional community-contributed `TtsProvider` adapters (ElevenLabs, OpenAI) behind BYOK.
 
 ---
 

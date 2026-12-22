@@ -95,7 +95,7 @@ Make a 60-second video for Example Brand about our product launch.
 
 ### 3. Or drive the CLI yourself
 
-Create a starter project (`saas-demo` `16:9`, `short-reel` `9:16`, or `explainer` `16:9`). Every starter includes a sample `audio/words.json` and `shots.json`, so you can preview the storyboard before recording audio:
+Create a starter project (`saas-demo` `16:9`, `short-reel` `9:16`, `story-reel` `9:16`, or `explainer` `16:9`). Every starter includes sample word timings and `shots.json`, so you can preview the storyboard before recording audio:
 
 ```bash
 shotbook init saas-demo my-first-video
@@ -131,6 +131,20 @@ shotbook pace --project my-first-video
 
 Scenes hold still by default. To add motion, set `"profile"` to `calm`, `standard`, or `punchy` under `pace` in `brand/design.json`. Reels can also use coloured `sections` and word-by-word captions; the `short-reel` starter shows both.
 
+#### Make a story with several voices
+
+The `story-reel` starter is a finished 32-second example: two drawn characters, Hindi-English speech, English captions, sounds, a cover, and a source for every fact.
+
+```bash
+shotbook init story-reel my-story
+shotbook tts story.json --project my-story
+shotbook build --project my-story
+shotbook render --project my-story
+shotbook check --voice --project my-story
+```
+
+Edit `story.json` for the words, `shots.json` for the scenes, and `scenes/kit.js` for the people. Only lines you change are voiced again.
+
 ### Run from source
 
 For contributors (needs [Bun](https://bun.sh) 1.4+):
@@ -158,7 +172,7 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | --- | --- |
 | `shotbook doctor` | Verify Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, `edge-tts`, and skill sync |
 | `shotbook update [--check]` | Update Shotbook and sync agent skills (source checkout: pull and rebuild; npm: prints the upgrade command) |
-| `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
+| `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `story-reel`, `explainer`; or `--brand-only`) |
 | `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
 | `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`, emitting `audio/words.json` natively via `WordBoundary`), Sarvam (`--provider sarvam`), or BYOK HTTP (`--provider custom`) |
@@ -241,7 +255,7 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
 | `shared/` | Node-safe TypeScript schemas for scenes, `BrandDesign`, transcripts, and CLI errors |
 | `engine/` | Word-cue aligner, 20-kind HTML/CSS scene compiler, WCAG brand/asset checker, SRT/ASS & live captions, WAV PCM/audio & frame verifier |
 | `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
-| `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
+| `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `story-reel`, `explainer`) |
 | `skills/shotbook/` | Modular agent skill (`SKILL.md` + 6 workflow guides in `references/`) installed via `shotbook skill` |
 | `plugins/shotbook/` | Claude Code plugin (manifest, icon, and a synced copy of the skill) listed by `.claude-plugin/marketplace.json` |
 

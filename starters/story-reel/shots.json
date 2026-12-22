@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "title": "Why does a torn QR code still scan?",
+  "sections": [
+    { "id": "torn" },
+    { "id": "inside", "theme": "accent" },
+    { "id": "limit", "theme": "dark" },
+    { "id": "save" },
+    { "id": "ask", "theme": "accent" }
+  ],
+  "scenes": [
+    {
+      "line": "hook",
+      "section": "torn",
+      "kind": "custom",
+      "src": "scenes/torn.js",
+      "sfx": [
+        { "id": "tear", "name": "thud", "line": "hook", "part": 0, "offsetSec": 0.25 },
+        { "id": "scan", "name": "ding", "line": "hook", "part": 1, "offsetSec": 0.75 },
+        { "id": "guess", "name": "pop", "line": "guess", "offsetSec": 0.2 },
+        { "id": "no", "name": "wrong", "line": "no", "offsetSec": 0.1, "volume": 0.15 }
+      ]
+    },
+    {
+      "line": "inside",
+      "section": "inside",
+      "kind": "custom",
+      "src": "scenes/inside.js",
+      "sfx": [
+        { "id": "message", "name": "pop", "line": "inside", "part": 0, "offsetSec": 0.7 },
+        { "id": "repair", "name": "sparkle", "line": "inside", "part": 1, "offsetSec": 0.6 },
+        { "id": "lost", "name": "whoosh", "line": "rebuild", "offsetSec": 0.5 },
+        { "id": "back", "name": "sparkle", "line": "rebuild", "offsetSec": 2.2 }
+      ]
+    },
+    {
+      "line": "rip",
+      "section": "limit",
+      "kind": "custom",
+      "src": "scenes/rip.js",
+      "sfx": [
+        { "id": "rip", "name": "whoosh", "line": "rip", "offsetSec": 0.7 },
+        { "name": "wrong", "line": "limit", "part": 0, "volume": 0.15 }
+      ]
+    },
+    {
+      "line": "limit",
+      "part": 1,
+      "kind": "headline",
+      "lines": ["Even the", "strongest", "level"],
+      "accentWords": ["strongest"],
+      "sfx": { "name": "whoosh", "line": "limit", "part": 1 }
+    },
+    {
+      "line": "limit",
+      "part": 2,
+      "kind": "gauge",
+      "label": "Repairs up to about",
+      "value": 30,
+      "unit": "%",
+      "sfx": { "name": "tick", "line": "limit", "part": 2, "offsetSec": 0.4 }
+    },
+    {
+      "line": "tips",
+      "section": "save",
+      "kind": "custom",
+      "src": "scenes/tips.js",
+      "hold": "Tip card people screenshot",
+      "params": {
+        "title": "Printing a QR code?",
+        "tips": ["Keep the corners clean", "Leave an empty border", "Dark code, light paper"]
+      },
+      "sfx": [
+        { "id": "tip-0", "name": "pop", "line": "tips", "part": 0, "offsetSec": 0.7 },
+        { "id": "tip-1", "name": "pop", "line": "tips", "part": 1, "offsetSec": 0.3 },
+        { "id": "tip-2", "name": "pop", "line": "tips", "part": 2, "offsetSec": 0.3 }
+      ]
+    },
+    {
+      "line": "ask",
+      "section": "ask",
+      "kind": "custom",
+      "src": "scenes/ask.js",
+      "params": { "prompt": "Comment your guess" },
+      "sfx": { "id": "logo", "name": "thud", "line": "ask", "offsetSec": 1.2 }
+    }
+  ],
+  "cover": {
+    "kind": "custom",
+    "src": "scenes/cover.js",
+    "section": "torn",
+    "params": { "lines": ["Torn.", "Still scans?"] }
+  }
+}

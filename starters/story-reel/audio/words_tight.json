@@ -1,0 +1,756 @@
+{
+  "language": "hi",
+  "durationSec": 31.53,
+  "segments": [
+    {
+      "startSec": 0.1,
+      "endSec": 3.34,
+      "text": "The QR code is torn! How did it still scan?",
+      "words": [
+        {
+          "word": "The",
+          "startSec": 0.1,
+          "endSec": 0.507,
+          "line": "hook"
+        },
+        {
+          "word": "QR",
+          "startSec": 0.507,
+          "endSec": 0.812,
+          "line": "hook"
+        },
+        {
+          "word": "code",
+          "startSec": 0.812,
+          "endSec": 1.321,
+          "line": "hook"
+        },
+        {
+          "word": "is",
+          "startSec": 1.321,
+          "endSec": 1.626,
+          "line": "hook"
+        },
+        {
+          "word": "torn!",
+          "startSec": 1.626,
+          "endSec": 2.135,
+          "accent": true,
+          "line": "hook"
+        },
+        {
+          "word": "How",
+          "startSec": 2.135,
+          "endSec": 2.354,
+          "line": "hook"
+        },
+        {
+          "word": "did",
+          "startSec": 2.354,
+          "endSec": 2.573,
+          "line": "hook"
+        },
+        {
+          "word": "it",
+          "startSec": 2.573,
+          "endSec": 2.738,
+          "line": "hook"
+        },
+        {
+          "word": "still",
+          "startSec": 2.738,
+          "endSec": 3.066,
+          "accent": true,
+          "line": "hook"
+        },
+        {
+          "word": "scan?",
+          "startSec": 3.066,
+          "endSec": 3.34,
+          "accent": true,
+          "line": "hook"
+        }
+      ]
+    },
+    {
+      "startSec": 3.49,
+      "endSec": 4.99,
+      "text": "Did the phone guess the rest?",
+      "words": [
+        {
+          "word": "Did",
+          "startSec": 3.49,
+          "endSec": 3.697,
+          "line": "guess"
+        },
+        {
+          "word": "the",
+          "startSec": 3.697,
+          "endSec": 3.904,
+          "line": "guess"
+        },
+        {
+          "word": "phone",
+          "startSec": 3.904,
+          "endSec": 4.214,
+          "line": "guess"
+        },
+        {
+          "word": "guess",
+          "startSec": 4.214,
+          "endSec": 4.524,
+          "accent": true,
+          "line": "guess"
+        },
+        {
+          "word": "the",
+          "startSec": 4.524,
+          "endSec": 4.731,
+          "line": "guess"
+        },
+        {
+          "word": "rest?",
+          "startSec": 4.731,
+          "endSec": 4.99,
+          "line": "guess"
+        }
+      ]
+    },
+    {
+      "startSec": 5.14,
+      "endSec": 6.83,
+      "text": "No, it doesn't guess",
+      "words": [
+        {
+          "word": "No,",
+          "startSec": 5.14,
+          "endSec": 5.407,
+          "line": "no"
+        },
+        {
+          "word": "it",
+          "startSec": 5.407,
+          "endSec": 5.674,
+          "line": "no"
+        },
+        {
+          "word": "doesn't",
+          "startSec": 5.674,
+          "endSec": 6.296,
+          "line": "no"
+        },
+        {
+          "word": "guess",
+          "startSec": 6.296,
+          "endSec": 6.83,
+          "line": "no"
+        }
+      ]
+    },
+    {
+      "startSec": 6.98,
+      "endSec": 10.62,
+      "text": "Your message is only this And all this? Repair data!",
+      "words": [
+        {
+          "word": "Your",
+          "startSec": 6.98,
+          "endSec": 7.318,
+          "line": "inside"
+        },
+        {
+          "word": "message",
+          "startSec": 7.318,
+          "endSec": 7.857,
+          "line": "inside"
+        },
+        {
+          "word": "is",
+          "startSec": 7.857,
+          "endSec": 8.06,
+          "line": "inside"
+        },
+        {
+          "word": "only",
+          "startSec": 8.06,
+          "endSec": 8.398,
+          "accent": true,
+          "line": "inside"
+        },
+        {
+          "word": "this",
+          "startSec": 8.398,
+          "endSec": 8.735,
+          "accent": true,
+          "line": "inside"
+        },
+        {
+          "word": "And",
+          "startSec": 8.735,
+          "endSec": 9.037,
+          "line": "inside"
+        },
+        {
+          "word": "all",
+          "startSec": 9.037,
+          "endSec": 9.338,
+          "line": "inside"
+        },
+        {
+          "word": "this?",
+          "startSec": 9.338,
+          "endSec": 9.715,
+          "line": "inside"
+        },
+        {
+          "word": "Repair",
+          "startSec": 9.715,
+          "endSec": 10.243,
+          "accent": true,
+          "line": "inside"
+        },
+        {
+          "word": "data!",
+          "startSec": 10.243,
+          "endSec": 10.62,
+          "accent": true,
+          "line": "inside"
+        }
+      ]
+    },
+    {
+      "startSec": 10.77,
+      "endSec": 14.6,
+      "text": "Lose a piece, and maths rebuilds it",
+      "words": [
+        {
+          "word": "Lose",
+          "startSec": 10.77,
+          "endSec": 11.317,
+          "line": "rebuild"
+        },
+        {
+          "word": "a",
+          "startSec": 11.317,
+          "endSec": 11.536,
+          "line": "rebuild"
+        },
+        {
+          "word": "piece,",
+          "startSec": 11.536,
+          "endSec": 12.193,
+          "line": "rebuild"
+        },
+        {
+          "word": "and",
+          "startSec": 12.193,
+          "endSec": 12.63,
+          "line": "rebuild"
+        },
+        {
+          "word": "maths",
+          "startSec": 12.63,
+          "endSec": 13.287,
+          "line": "rebuild"
+        },
+        {
+          "word": "rebuilds",
+          "startSec": 13.287,
+          "endSec": 14.272,
+          "accent": true,
+          "line": "rebuild"
+        },
+        {
+          "word": "it",
+          "startSec": 14.272,
+          "endSec": 14.6,
+          "accent": true,
+          "line": "rebuild"
+        }
+      ]
+    },
+    {
+      "startSec": 14.75,
+      "endSec": 16.11,
+      "text": "So I can rip it all up?",
+      "words": [
+        {
+          "word": "So",
+          "startSec": 14.75,
+          "endSec": 14.927,
+          "line": "rip"
+        },
+        {
+          "word": "I",
+          "startSec": 14.927,
+          "endSec": 15.046,
+          "line": "rip"
+        },
+        {
+          "word": "can",
+          "startSec": 15.046,
+          "endSec": 15.282,
+          "line": "rip"
+        },
+        {
+          "word": "rip",
+          "startSec": 15.282,
+          "endSec": 15.519,
+          "accent": true,
+          "line": "rip"
+        },
+        {
+          "word": "it",
+          "startSec": 15.519,
+          "endSec": 15.696,
+          "accent": true,
+          "line": "rip"
+        },
+        {
+          "word": "all",
+          "startSec": 15.696,
+          "endSec": 15.933,
+          "accent": true,
+          "line": "rip"
+        },
+        {
+          "word": "up?",
+          "startSec": 15.933,
+          "endSec": 16.11,
+          "accent": true,
+          "line": "rip"
+        }
+      ]
+    },
+    {
+      "startSec": 16.26,
+      "endSec": 20.29,
+      "text": "No! सबसे strong level भी saves only about 30%",
+      "words": [
+        {
+          "word": "No!",
+          "startSec": 16.26,
+          "endSec": 16.745,
+          "accent": true,
+          "line": "limit"
+        },
+        {
+          "word": "सबसे",
+          "startSec": 16.745,
+          "endSec": 17.28,
+          "line": "limit",
+          "hidden": true
+        },
+        {
+          "word": "strong",
+          "startSec": 17.291,
+          "endSec": 17.693,
+          "line": "limit",
+          "hidden": true
+        },
+        {
+          "word": "level",
+          "startSec": 17.704,
+          "endSec": 17.995,
+          "line": "limit",
+          "hidden": true
+        },
+        {
+          "word": "भी",
+          "startSec": 18.006,
+          "endSec": 18.173,
+          "line": "limit",
+          "hidden": true
+        },
+        {
+          "word": "saves",
+          "startSec": 18.184,
+          "endSec": 18.816,
+          "line": "limit"
+        },
+        {
+          "word": "only",
+          "startSec": 18.816,
+          "endSec": 19.342,
+          "line": "limit"
+        },
+        {
+          "word": "about",
+          "startSec": 19.342,
+          "endSec": 19.974,
+          "accent": true,
+          "line": "limit"
+        },
+        {
+          "word": "30%",
+          "startSec": 19.974,
+          "endSec": 20.29,
+          "accent": true,
+          "line": "limit"
+        }
+      ]
+    },
+    {
+      "startSec": 20.44,
+      "endSec": 26.874,
+      "text": "Print करो, तो corners साफ़ रखो, चारों तरफ खाली जगह छोड़ो, और dark code, light paper.",
+      "words": [
+        {
+          "word": "Print",
+          "startSec": 20.44,
+          "endSec": 20.679,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "करो,",
+          "startSec": 20.691,
+          "endSec": 21.104,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "तो",
+          "startSec": 21.271,
+          "endSec": 21.394,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "corners",
+          "startSec": 21.405,
+          "endSec": 21.874,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "साफ़",
+          "startSec": 21.885,
+          "endSec": 22.197,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "रखो,",
+          "startSec": 22.209,
+          "endSec": 22.7,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "चारों",
+          "startSec": 22.796,
+          "endSec": 23.253,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "तरफ",
+          "startSec": 23.265,
+          "endSec": 23.577,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "खाली",
+          "startSec": 23.588,
+          "endSec": 23.945,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "जगह",
+          "startSec": 23.957,
+          "endSec": 24.269,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "छोड़ो,",
+          "startSec": 24.28,
+          "endSec": 24.794,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "और",
+          "startSec": 24.921,
+          "endSec": 25.155,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "dark",
+          "startSec": 25.166,
+          "endSec": 25.501,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "code,",
+          "startSec": 25.512,
+          "endSec": 25.959,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "light",
+          "startSec": 26.059,
+          "endSec": 26.405,
+          "line": "tips",
+          "hidden": true
+        },
+        {
+          "word": "paper.",
+          "startSec": 26.416,
+          "endSec": 26.874,
+          "line": "tips",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "startSec": 27.78,
+      "endSec": 30.73,
+      "text": "Now put a logo in the middle. Will it scan?",
+      "words": [
+        {
+          "word": "Now",
+          "startSec": 27.78,
+          "endSec": 28.061,
+          "line": "ask"
+        },
+        {
+          "word": "put",
+          "startSec": 28.061,
+          "endSec": 28.342,
+          "line": "ask"
+        },
+        {
+          "word": "a",
+          "startSec": 28.342,
+          "endSec": 28.482,
+          "line": "ask"
+        },
+        {
+          "word": "logo",
+          "startSec": 28.482,
+          "endSec": 28.834,
+          "line": "ask"
+        },
+        {
+          "word": "in",
+          "startSec": 28.834,
+          "endSec": 29.044,
+          "line": "ask"
+        },
+        {
+          "word": "the",
+          "startSec": 29.044,
+          "endSec": 29.325,
+          "line": "ask"
+        },
+        {
+          "word": "middle.",
+          "startSec": 29.325,
+          "endSec": 29.817,
+          "line": "ask"
+        },
+        {
+          "word": "Will",
+          "startSec": 29.817,
+          "endSec": 30.168,
+          "accent": true,
+          "line": "ask"
+        },
+        {
+          "word": "it",
+          "startSec": 30.168,
+          "endSec": 30.379,
+          "accent": true,
+          "line": "ask"
+        },
+        {
+          "word": "scan?",
+          "startSec": 30.379,
+          "endSec": 30.73,
+          "accent": true,
+          "line": "ask"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "hook",
+      "speaker": "ravi",
+      "language": "hi-IN",
+      "startSec": 0.1,
+      "endSec": 3.34,
+      "parts": [
+        {
+          "startSec": 0.1,
+          "endSec": 2.135,
+          "say": "अरे! QR code फट गया!",
+          "caption": "The QR code is torn!"
+        },
+        {
+          "startSec": 2.135,
+          "endSec": 3.34,
+          "say": "फिर भी scan हो गया?",
+          "caption": "How did it still scan?"
+        }
+      ]
+    },
+    {
+      "id": "guess",
+      "speaker": "ravi",
+      "language": "hi-IN",
+      "startSec": 3.49,
+      "endSec": 4.99,
+      "parts": [
+        {
+          "startSec": 3.49,
+          "endSec": 4.99,
+          "say": "Phone ने बाकी guess कर लिया?",
+          "caption": "Did the phone guess the rest?"
+        }
+      ]
+    },
+    {
+      "id": "no",
+      "speaker": "asha",
+      "language": "hi-IN",
+      "startSec": 5.14,
+      "endSec": 6.83,
+      "parts": [
+        {
+          "startSec": 5.14,
+          "endSec": 6.83,
+          "say": "नहीं, guess नहीं करता।",
+          "caption": "No, it doesn't guess"
+        }
+      ]
+    },
+    {
+      "id": "inside",
+      "speaker": "asha",
+      "language": "hi-IN",
+      "startSec": 6.98,
+      "endSec": 10.62,
+      "parts": [
+        {
+          "startSec": 6.98,
+          "endSec": 8.735,
+          "say": "तुम्हारा message बस इतना है।",
+          "caption": "Your message is only this"
+        },
+        {
+          "startSec": 8.735,
+          "endSec": 10.62,
+          "say": "और ये सब? Repair data!",
+          "caption": "And all this? Repair data!"
+        }
+      ]
+    },
+    {
+      "id": "rebuild",
+      "speaker": "asha",
+      "language": "hi-IN",
+      "startSec": 10.77,
+      "endSec": 14.6,
+      "parts": [
+        {
+          "startSec": 10.77,
+          "endSec": 14.6,
+          "say": "एक टुकड़ा खो जाए, तो phone उसे maths से वापस बना लेता है।",
+          "caption": "Lose a piece, and maths rebuilds it"
+        }
+      ]
+    },
+    {
+      "id": "rip",
+      "speaker": "ravi",
+      "language": "hi-IN",
+      "startSec": 14.75,
+      "endSec": 16.11,
+      "parts": [
+        {
+          "startSec": 14.75,
+          "endSec": 16.11,
+          "say": "मतलब, पूरा फाड़ दूँ?",
+          "caption": "So I can rip it all up?"
+        }
+      ]
+    },
+    {
+      "id": "limit",
+      "speaker": "asha",
+      "language": "hi-IN",
+      "startSec": 16.26,
+      "endSec": 20.29,
+      "parts": [
+        {
+          "startSec": 16.26,
+          "endSec": 16.745,
+          "say": "ना!",
+          "caption": "No!"
+        },
+        {
+          "startSec": 16.745,
+          "endSec": 18.184,
+          "say": "सबसे strong level भी",
+          "caption": ""
+        },
+        {
+          "startSec": 18.184,
+          "endSec": 20.29,
+          "say": "करीब तीस percent तक ही बचाता है।",
+          "caption": "saves only about 30%"
+        }
+      ]
+    },
+    {
+      "id": "tips",
+      "speaker": "asha",
+      "language": "hi-IN",
+      "startSec": 20.44,
+      "endSec": 26.88,
+      "parts": [
+        {
+          "startSec": 20.44,
+          "endSec": 22.796,
+          "say": "Print करो, तो corners साफ़ रखो,",
+          "caption": "Print करो, तो corners साफ़ रखो,"
+        },
+        {
+          "startSec": 22.796,
+          "endSec": 24.921,
+          "say": "चारों तरफ खाली जगह छोड़ो,",
+          "caption": "चारों तरफ खाली जगह छोड़ो,"
+        },
+        {
+          "startSec": 24.921,
+          "endSec": 26.88,
+          "say": "और dark code, light paper.",
+          "caption": "और dark code, light paper."
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "speaker": "ravi",
+      "language": "hi-IN",
+      "startSec": 27.78,
+      "endSec": 30.73,
+      "parts": [
+        {
+          "startSec": 27.78,
+          "endSec": 30.73,
+          "say": "अब बताओ, बीच में logo लगा दें, तो scan होगा?",
+          "caption": "Now put a logo in the middle. Will it scan?"
+        }
+      ]
+    }
+  ]
+}

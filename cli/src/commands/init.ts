@@ -3,6 +3,7 @@ import { basename, join, resolve } from 'node:path'
 import type { ProjectConfig } from '@shotbook/shared'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import { repoAssetPath } from '../project.ts'
+import { writeSfxPack } from './sfx.ts'
 
 export interface InitOptions {
   starter?: string
@@ -95,11 +96,8 @@ export function initCommand(opts: InitOptions): void {
     return
   }
 
-  if (
-    existsSync(join(targetDir, 'shotbook.json')) ||
-    existsSync(join(targetDir, 'shots.json')) ||
-    existsSync(join(targetDir, 'script.txt'))
-  ) {
+  const projectFiles = ['shotbook.json', 'shots.json', 'script.txt', 'story.json']
+  if (projectFiles.some((name) => existsSync(join(targetDir, name)))) {
     throw new CliError(
       'PROJECT_EXISTS',
       `A Shotbook project or script already exists in ${targetDir}.`,
@@ -122,6 +120,10 @@ export function initCommand(opts: InitOptions): void {
     writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf8')
   }
 
+  // Starters ship without audio, so make the sounds this one plays
+  const isStory = existsSync(join(targetDir, 'story.json'))
+  if (isStory) writeSfxPack(join(targetDir, 'sfx'))
+
   if (opts.json) {
     printSuccess({ starter: starterName, projectDir: targetDir }, true)
     return
@@ -129,6 +131,12 @@ export function initCommand(opts: InitOptions): void {
 
   ok(`Created ${starterName} project in ${targetDir}`)
   info('\n  Next:')
+  if (isStory) {
+    info('    1. Run `shotbook tts story.json` to voice the example, or write your own story first')
+    info('    2. Run `shotbook build && shotbook storyboard`')
+    info('    3. Change the people, moods, and props in scenes/kit.js')
+    return
+  }
   info(
     '    1. Drop your recorded voiceover at audio/voice.mp3 (or edit script.txt for `shotbook tts`)',
   )

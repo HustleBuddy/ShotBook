@@ -89,6 +89,7 @@ export function draw(t, api) {
 | `random(seed)` | A fixed "random" number from 0 to 1 for that seed |
 | `colors`, `fonts` | Brand tokens, already recoloured for the scene's section |
 
+- For people who blink, talk, and change mood, start from the `story-reel` starter's `scenes/kit.js` ([story-reel.md](story-reel.md)).
 - Keep the code in `scenes/`. Files there can import each other. The background is transparent until you paint it.
 - Custom scenes start and end with a cut. Draw your own transitions, or use a section `wipe`.
 - `shotbook build` draws every custom scene in a hidden browser and reports `sceneIssues`: crashes, frames that change between draws, text cut off at the edges, and on 9:16, text where Instagram puts its own buttons (keep y 269 to 1248, x 65 to 1015). A crash also shows its message in the storyboard and makes `build` exit with 1.

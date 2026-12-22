@@ -65,7 +65,7 @@ if (!hf) {
 const tmp = mkdtempSync(join(tmpdir(), 'shotbook-compositions-'))
 let failed = false
 try {
-  for (const name of ['saas-demo', 'short-reel', 'explainer', 'video-scenes']) {
+  for (const name of ['saas-demo', 'short-reel', 'explainer', 'story-reel', 'video-scenes']) {
     const dir = join(tmp, name)
     if (name === 'video-scenes') makeVideoProject(dir)
     else cpSync(join(REPO_ROOT, 'starters', name), dir, { recursive: true })

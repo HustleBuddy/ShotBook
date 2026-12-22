@@ -14,7 +14,12 @@ Update Shotbook (npm or source checkout) and sync agent skills.
 
   init: `Usage: shotbook init [starter] [dir] [--brand-only] [--json]
 
-Create a project from a starter: saas-demo, short-reel, or explainer.
+Create a project from a starter:
+
+  saas-demo                16:9 product walkthrough
+  short-reel               9:16 reel with one voice
+  story-reel               9:16 story with drawn people and several voices
+  explainer                16:9 explainer with a chart and a comparison
 
   --brand-only             Scaffold brand/ only, without starter script, shots, or audio`,
 

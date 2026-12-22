@@ -2,7 +2,7 @@
 
 This doc plans how Shotbook gains the capabilities shown in a 52-second reference reel: constant motion, kinetic captions, a presenter, talking-head edits, style packs, and a motion score.
 
-**Status:** Phases 0 and 2 are built (2026-12-22). Phase 1 works, but its targets still need checking against five ranked reference videos. Phases 3 to 7 are proposed.
+**Status:** Phases 0 and 2 are built (2026-12-22). Phase 1 works, but its targets still need checking against five ranked reference videos. Parts of phases 4 and 5 arrived with story reels (2026-12-23): custom scenes, a sound effects pack, and people with moods and moving mouths who live inside a scene. A presenter who stays on screen across every cut is still proposed, like phases 3, 6, and 7.
 
 **The main finding:** Shotbook already covers most of the pipeline the reel advertises. What it lacks is motion. Scenes slide 12 px, settle in 0.3 s, and then sit still.
 

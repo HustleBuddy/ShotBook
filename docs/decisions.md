@@ -129,6 +129,13 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Why:** No list of built-in kinds covers every story, and a pure function of time is the one thing that renders the same in any order on any number of workers. HyperFrames can't see text inside a canvas and reports a crashed scene as fine, so Shotbook has to look for itself.
 - **Trade-off:** Custom scenes don't get Shotbook's entrances, pushes, or exits. The check only knows about text drawn directly on the canvas, and adds about two seconds to a build that has custom scenes.
 
+### D-017: The character kit is project code, not an engine feature
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** People and props live in `scenes/kit.js`, which `shotbook init story-reel` copies into the project. The engine only gives them line times, voice loudness, and fixed random numbers.
+- **Why:** Characters are part of a creator's look, so they have to be easy to change. A schema for faces, hair, and props would grow forever and still make every reel look like Shotbook's.
+- **Trade-off:** Projects keep the kit they started with, so later fixes to it don't reach them.
+
 ---
 
 ## Open questions

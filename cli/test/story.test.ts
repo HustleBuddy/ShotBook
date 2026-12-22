@@ -201,3 +201,26 @@ describe('frames', () => {
     expect(run(dir, 'frames').body.error.code).toBe('MISSING_FLAG')
   })
 })
+
+describe('story-reel starter', () => {
+  test('starts with sounds, timings that match its story, and nothing to fix', () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'shotbook-story-')), 'reel')
+    dirs.push(join(dir, '..'))
+    expect(run(tmpdir(), 'init', 'story-reel', dir).status).toBe(0)
+    expect(existsSync(join(dir, 'sfx', 'ding.wav'))).toBe(true)
+    expect(run(dir, 'lint').body.data.issues).toEqual([])
+    const { status, body } = run(dir, 'build')
+    expect(status).toBe(0)
+    expect(body.data.sceneIssues).toBeUndefined()
+    expect(run(tmpdir(), 'init', 'story-reel', dir).body.error.code).toBe('PROJECT_EXISTS')
+  }, 60_000)
+
+  test('--brand-only takes it as a starter, not as a folder name', () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'shotbook-story-')), 'brand')
+    dirs.push(join(dir, '..'))
+    const { body } = run(tmpdir(), 'init', 'story-reel', dir, '--brand-only')
+    expect(body.data).toMatchObject({ starter: 'story-reel', projectDir: dir })
+    expect(readFileSync(join(dir, 'brand', 'design.json'), 'utf8')).toContain('Paper Story')
+    expect(existsSync(join(dir, 'story.json'))).toBe(false)
+  })
+})

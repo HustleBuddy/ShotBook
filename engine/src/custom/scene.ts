@@ -9,10 +9,16 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { basename, join } from 'node:path'
-import type { BrandDesign, PlannedSfxEvent, ResolvedScene, TimedLine } from '@shotbook/shared'
+import {
+  type BrandDesign,
+  DEFAULT_BRAND,
+  type PlannedSfxEvent,
+  type ResolvedScene,
+  type TimedLine,
+} from '@shotbook/shared'
 import { AlignError } from '../align.ts'
 import { VOICE_LEVELS_PER_SEC } from '../audio.ts'
-import { escapeHtml, roundMs } from '../html.ts'
+import { escapeHtml, roundMs, sanitizeFont } from '../html.ts'
 import { resolveSceneMediaSrc } from '../media.ts'
 import { STAGE_RUNTIME_JS } from './stage-runtime.ts'
 
@@ -60,6 +66,7 @@ export function renderCustomSceneHtml(scene: ResolvedScene, opts: CustomSceneOpt
   const id = escapeHtml(scene.id)
   const src = checkSceneSrc(scene)
   const endSec = roundMs(startSec + durationSec)
+  const font = (stack: string) => sanitizeFont(stack, DEFAULT_BRAND.fonts.body)
   const levelFrom = Math.floor(startSec * VOICE_LEVELS_PER_SEC)
   const data = {
     src,
@@ -87,10 +94,10 @@ export function renderCustomSceneHtml(scene: ResolvedScene, opts: CustomSceneOpt
     },
     colors: brand.colors,
     fonts: {
-      display: brand.fonts.display,
-      body: brand.fonts.body,
-      mono: brand.fonts.mono,
-      accent: brand.fonts.accent ?? brand.fonts.display,
+      display: font(brand.fonts.display),
+      body: font(brand.fonts.body),
+      mono: font(brand.fonts.mono),
+      accent: font(brand.fonts.accent ?? brand.fonts.display),
     },
     sampleText: sampleText(scene, opts.lines),
     images: Object.fromEntries(

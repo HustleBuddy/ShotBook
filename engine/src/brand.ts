@@ -8,16 +8,18 @@ import {
   statSync,
 } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
-import type {
-  AspectRatio,
-  AssetEntryReport,
-  AssetKind,
-  AssetScanReport,
-  BrandCheckReport,
-  BrandDesign,
-  BrandTheme,
-  ContrastPairReport,
+import {
+  type AspectRatio,
+  type AssetEntryReport,
+  type AssetKind,
+  type AssetScanReport,
+  type BrandCheckReport,
+  type BrandDesign,
+  type BrandTheme,
+  type ContrastPairReport,
+  DEFAULT_BRAND,
 } from '@shotbook/shared'
+import { sanitizeFont } from './html.ts'
 import { shortsSafeBottomPx } from './safe-area.ts'
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
@@ -791,9 +793,9 @@ export function renderBrandPreviewHtml(opts: {
       --on-accent: ${escapeHtmlBasic(onAccent)};
       --positive: ${escapeHtmlBasic(brand.colors.positive)};
       --danger: ${escapeHtmlBasic(brand.colors.danger)};
-      --font-display: ${escapeHtmlBasic(brand.fonts.display)};
-      --font-body: ${escapeHtmlBasic(brand.fonts.body)};
-      --font-mono: ${escapeHtmlBasic(brand.fonts.mono)};
+      --font-display: ${sanitizeFont(brand.fonts.display, DEFAULT_BRAND.fonts.display)};
+      --font-body: ${sanitizeFont(brand.fonts.body, DEFAULT_BRAND.fonts.body)};
+      --font-mono: ${sanitizeFont(brand.fonts.mono, DEFAULT_BRAND.fonts.mono)};
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font-body); }
