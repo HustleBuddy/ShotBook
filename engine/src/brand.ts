@@ -18,6 +18,7 @@ import type {
   BrandTheme,
   ContrastPairReport,
 } from '@shotbook/shared'
+import { shortsSafeBottomPx } from './safe-area.ts'
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 const VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov'])
@@ -165,7 +166,8 @@ export function pickOnAccentColor(brand: BrandDesign): string {
 export function extractWebFontFamilies(brand: BrandDesign): string[] {
   const out: string[] = []
   const seen = new Set<string>()
-  for (const stack of [brand.fonts.display, brand.fonts.body, brand.fonts.mono]) {
+  const stacks = [brand.fonts.display, brand.fonts.body, brand.fonts.mono, brand.fonts.accent ?? '']
+  for (const stack of stacks) {
     for (const part of stack.split(',')) {
       const cleaned = part.trim().replace(/^['"]|['"]$/g, '')
       const lower = cleaned.toLowerCase()
@@ -636,13 +638,9 @@ export function evaluateBrandDesign(
       warnings.push(
         `captions.maxBottomY (${activeBottom}px) sits ${height - activeBottom}px above the 16:9 bottom edge; ~940-980px keeps captions cleanly in the lower safe area.`,
       )
-    } else if (
-      aspect === '9:16' &&
-      !brand.captions.byAspect?.['9:16'] &&
-      brand.captions.maxBottomY <= 1080
-    ) {
+    } else if (aspect === '9:16' && activeBottom > shortsSafeBottomPx(height)) {
       warnings.push(
-        `brand/design.json uses maxBottomY (${brand.captions.maxBottomY}px) without captions.byAspect["9:16"]; Shotbook will scale vertically, but setting explicit 9:16 bounds (e.g. 1480px) is recommended.`,
+        `captions.maxBottomY (${activeBottom}px) puts 9:16 captions under the TikTok, Reels, and Shorts buttons; set captions.byAspect["9:16"].maxBottomY to ${shortsSafeBottomPx(height)} or less.`,
       )
     }
   }
@@ -759,9 +757,7 @@ export function renderBrandPreviewHtml(opts: {
   const cap16x9Pct = Math.round(((1080 - Math.min(1040, cap16x9)) / 1080) * 100)
   const cap9x16 =
     brand.captions.byAspect?.['9:16']?.maxBottomY ??
-    (brand.captions.maxBottomY <= 1080
-      ? Math.min(1720, Math.round((brand.captions.maxBottomY / 1080) * 1920))
-      : brand.captions.maxBottomY)
+    (brand.captions.maxBottomY <= 1080 ? shortsSafeBottomPx(1920) : brand.captions.maxBottomY)
   const cap9x16Pct = Math.round(((1920 - Math.min(1860, cap9x16)) / 1920) * 100)
 
   const sourcesSummary = [

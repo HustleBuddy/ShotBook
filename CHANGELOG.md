@@ -6,13 +6,28 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- `shotbook pace [file]` scores how much a video moves (average motion, big moments, still time, first payoff, longest wait for a change, flashes) against a `calm`, `standard`, or `punchy` profile, and lists weak moments with the words spoken there and a suggested fix. The targets are a first calibration.
+- Motion for all 20 scene kinds: words and items land as they're spoken, a slow drift keeps scenes alive, and the camera pushes in when nothing else changes. It turns on with `pace.profile` in `brand/design.json`, or with `sections`. Other projects keep their current look.
+- `sections` in `shots.json` give groups of scenes a `light`, `dark`, or `accent` background, with `halftone` or `slide` wipes, an optional label, and a `counter`.
+- Kinetic captions (`captions.mode: "kinetic"`) land one word at a time, at the `top` or `bottom`, with an optional second font for accent words (`fonts.accent`).
+- Scene fields `strikeWords` (cross a word out) and `exit` (`rise`, `slide`, `fade`, `toss`, `cut`).
+- `shotbook lint` warns about cue words nobody says in that scene, long stretches with nothing new, and 9:16 captions under app buttons.
+- `shotbook check` shows the pace score, and fails on more than 3 large flashes in one second.
+- `bun run check:compositions` runs `hyperframes check` on the starters and a video-scene fixture, and CI runs it too.
 - `shotbook <command> --help` now prints that command's usage and flags (previously every command printed the global help).
 - Skill: guidance for non-English and mixed-language narration (Hinglish and similar): pass `transcribe --language`, keep captions in one script, fix word spellings without moving timings, and pick a matching Edge TTS voice.
 - Skill: warn that apps using screen-capture protection (`setContentProtection` and similar) record as blank, and how to show them instead.
 
 ### Changed
 
+- 9:16 captions sit above the TikTok, Reels, and Shorts buttons by default (`maxBottomY` 1248, was 1480), and use a narrower column. `shotbook brand init` writes the new value.
+- Starters show the new motion: `short-reel` has sections and kinetic captions, `saas-demo` has sections, and `explainer` uses the `calm` profile.
 - Skill: read a project's `DESIGN.md` before asking brand questions, and map other tools' asset notes (`still=True`, `full`) to Shotbook scene kinds.
+
+### Fixed
+
+- Numbers that Whisper splits, such as `72` and `,000`, are joined, so captions show `72,000` and cue words can match it.
+- Scene videos have ids and untimed wrappers, which clears the errors `hyperframes check` reported on them.
 
 ## [0.1.1] - 2026-12-12
 

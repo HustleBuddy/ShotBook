@@ -122,4 +122,13 @@ Render the final MP4 via HyperFrames and FFmpeg.
 Audit loudness (-14 LUFS), true peak, SFX spacing, and sampled frames.
 
   --save-frames            Write sampled frames to renders/qc/`,
+
+  pace: `Usage: shotbook pace [file] [--profile <name>] [--json]
+
+Score how much a video moves, then list weak moments with the words spoken there.
+Reads the newest MP4 in renders/ when no file is given. Exits 1 when a check fails.
+The score measures pacing. It does not predict views.
+
+  --profile <name>         calm, standard, or punchy
+                           (default: pace.profile in brand/design.json, else standard)`,
 }

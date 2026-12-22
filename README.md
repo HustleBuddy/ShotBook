@@ -43,7 +43,7 @@ flowchart LR
 3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
 4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`).
 5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
-6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks.
+6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks. `shotbook pace` scores how much the video moves and lists the moments that fall flat.
 
 ## Quick start
 
@@ -126,7 +126,10 @@ shotbook build --project my-first-video
 shotbook storyboard --project my-first-video
 shotbook render --project my-first-video
 shotbook check --project my-first-video
+shotbook pace --project my-first-video
 ```
+
+Scenes hold still by default. To add motion, set `"profile"` to `calm`, `standard`, or `punchy` under `pace` in `brand/design.json`. Reels can also use coloured `sections` and word-by-word captions; the `short-reel` starter shows both.
 
 ### Run from source
 
@@ -163,11 +166,12 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
-| `shotbook lint` | Validate `shots.json` media paths, scene hold durations, and transcript gaps before rendering |
+| `shotbook lint` | Validate `shots.json` media paths, scene hold durations, cue words, quiet stretches, and transcript gaps before rendering |
 | `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, lint, and compile `project/` |
 | `shotbook storyboard` | Render one `scene-*.png` still per scene (caching unchanged stills) and prepare `storyboard/index.html` |
 | `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into `renders/<name>_v01.mp4` |
-| `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, and sampled video frames |
+| `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, large flashes, and sampled video frames |
+| `shotbook pace [file]` | Score movement against `calm`, `standard`, or `punchy` and list weak moments with the words spoken there |
 | `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
 | `shotbook mcp` | *(Phase 2)* Local stdio MCP server for structured agent video editing |
 

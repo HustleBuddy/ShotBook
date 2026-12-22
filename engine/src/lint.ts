@@ -5,9 +5,14 @@ import type {
   BrandDesign,
   ResolvedScene,
   SceneInput,
+  SectionInput,
   TranscriptDocument,
 } from '@shotbook/shared'
-import { flattenWords } from './align.ts'
+import { findCueWordSec, flattenWords } from './align.ts'
+import { resolveCaptionLayout } from './captions.ts'
+import { PACE_TARGETS } from './pace.ts'
+import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
+import { resolveSections } from './sections.ts'
 
 export interface ProjectLintIssue {
   severity: 'error' | 'warning'
@@ -49,6 +54,61 @@ function collectSceneMediaRefs(scene: SceneInput): string[] {
   return refs
 }
 
+/** Find cues that name a word nobody says in that scene, which leaves them on default timing. */
+function lintUnspokenCues(scenes: ResolvedScene[]): ProjectLintIssue[] {
+  return scenes.flatMap((scene) => {
+    const cues = [
+      ...(scene.input.items ?? []).map((item) => item.atWord),
+      scene.input.highlight?.atWord,
+    ].filter((cue): cue is string => typeof cue === 'string' && cue.length > 0)
+    return cues
+      .filter((cue) => findCueWordSec(scene.words, cue) === undefined)
+      .map((cue) => ({
+        severity: 'warning' as const,
+        code: 'UNSPOKEN_CUE',
+        sceneId: scene.id,
+        message: `${scene.id} has an \`atWord\` of "${cue}", which isn't spoken in that scene.`,
+        hint: 'Use a word from this scene, or start the scene earlier.',
+      }))
+  })
+}
+
+/** Find planned gaps with no change on screen, before spending time on a render. */
+function lintFlatStretches(opts: {
+  resolved: ResolvedScene[]
+  brand: BrandDesign
+  width: number
+  height: number
+  sections?: SectionInput[]
+}): ProjectLintIssue[] {
+  const profile = resolvePaceProfile(opts.brand, opts.sections)
+  if (!profile) return []
+  const limitSec = PACE_TARGETS[profile].changeGapSec
+  const sections = resolveSections(opts.resolved, opts.brand, opts.sections)
+  return opts.resolved.flatMap((scene, index) => {
+    const context = sceneMotionContext(opts.resolved, index, { ...opts, profile, sections })
+    const changes = [...planSceneMotion(scene, context).changeSecs, context.durationSec]
+    let fromSec = 0
+    let gapSec = 0
+    changes.slice(1).forEach((sec, i) => {
+      const before = changes[i] as number
+      if (sec - before <= gapSec) return
+      gapSec = sec - before
+      fromSec = context.startSec + before
+    })
+    if (gapSec <= limitSec + 0.05) return []
+    return [
+      {
+        severity: 'warning' as const,
+        code: 'FLAT_STRETCH',
+        sceneId: scene.id,
+        message: `${scene.id} has nothing new for ${gapSec.toFixed(1)}s from ${fromSec.toFixed(1)}s (the ${profile} limit is ${limitSec}s).`,
+        hint: 'Add an item with `atWord`, or split the scene in two.',
+      },
+    ]
+  })
+}
+
 /** Validate scene pacing, media refs, transcript gaps, and asset usage before storyboard/render. */
 export function lintProject(opts: {
   projectDir: string
@@ -56,6 +116,9 @@ export function lintProject(opts: {
   transcript: TranscriptDocument
   brand: BrandDesign
   assets?: AssetScanReport
+  width: number
+  height: number
+  sections?: SectionInput[]
 }): ProjectLintReport {
   const issues: ProjectLintIssue[] = []
   const maxHold = opts.brand.pace.maxHoldSec
@@ -103,6 +166,22 @@ export function lintProject(opts: {
         })
       }
     }
+  }
+
+  issues.push(...lintUnspokenCues(opts.resolved), ...lintFlatStretches(opts))
+
+  const { captions } = opts.brand
+  if (
+    captions.enabled &&
+    opts.height > opts.width &&
+    !resolveCaptionLayout(opts.brand, opts.width, opts.height).insideAppSafeArea
+  ) {
+    issues.push({
+      severity: 'warning',
+      code: 'CAPTIONS_UNDER_APP_BUTTONS',
+      message: 'Captions sit where TikTok, Reels, and Shorts put their own buttons and text.',
+      hint: 'Lower `captions.byAspect["9:16"].maxBottomY` in brand/design.json, or remove it.',
+    })
   }
 
   const words = flattenWords(opts.transcript)

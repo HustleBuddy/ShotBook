@@ -15,7 +15,7 @@ This doc explains how Shotbook's parts fit together in Phase 1, from creator voi
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Shotbook CLI (`cli/`) — TypeScript on Bun                              │
 │  doctor · update · init · brand · assets · tts · transcribe · tighten  │
-│  captions · stock · build · storyboard · render · check · skill        │
+│  captions · stock · build · storyboard · render · check · pace · skill │
 └────────────┬───────────────────────────────────────┬───────────────────┘
              │ JSON over stdio                       │ TypeScript engine
              ▼                                       ▼
@@ -83,9 +83,26 @@ Creator has voiceover?
    - Enforces minimum `>= 0.35 s` spacing so SFX never overlap into mud.
 4. Writes HyperFrames scene files (`project/compositions/scene-*.html` and optional `captions.html`), `project/index.html`, staged `project/media/` assets (including local HyperFrames GSAP when available), and audio clips (`<audio>`), while surfacing `lintProject()` warnings (`shotbook lint`) for long holds, missing media, or transcript gaps.
 
+#### The layer stack
+
+A project with a motion profile (`brand.pace.profile`) or `sections` compiles into stacked layers. Each is its own HyperFrames composition, so background, labels, and captions carry on while scenes change:
+
+| Order (`z-index`) | Layer | File | Code |
+| --- | --- | --- | --- |
+| 20 | Captions, `pill` or `kinetic` | `captions.html` | `engine/src/layers/pill-captions.ts`, `kinetic-captions.ts` |
+| 19 | Section wipes | `sb-wipes.html` | `engine/src/layers/wipes.ts` |
+| 18 | Section label and counter | `sb-chrome.html` | `engine/src/layers/chrome.ts` |
+| 10 | Scenes, with transparent backgrounds | `scene-*.html` | `engine/src/scenes/` |
+| 0 | Section backgrounds and texture | `sb-backdrop.html` | `engine/src/layers/backdrop.ts` |
+
+- **Sections** (`engine/src/sections.ts`) group neighbouring scenes. `palette.ts` recolours the brand for `light`, `dark`, or `accent` and keeps text at 4.5:1 contrast or better.
+- **Motion is data.** `scenes/plan.ts` turns a scene into a list of steps (`enter`, `type`, `count`, `push`, `drift`, `exit`, and so on), and `motion.ts` prints them as one paused GSAP timeline. Every step is finite and seeded, so a frame renders the same way twice. The same plan tells `lint` where nothing changes and tells `storyboard` when a scene has finished building.
+- **Clearance** (`layers/clearance.ts`) works out the space labels, captions, and app buttons need, so scenes stay out of it.
+- **Without a profile or sections**, scenes keep their original markup and motion (`scenes/classic-motion.ts`).
+
 ### 4. Storyboard first (`shotbook storyboard`)
 
-1. Captures one still PNG per scene at the scene's representative beat (hashing per-scene HTML, media, and overlapping caption slices so unchanged stills stay cached unless `--force` is passed).
+1. Captures one still PNG per scene once everything in it has landed, or at the scene's representative beat when motion is off (hashing per-scene HTML, media, and overlapping caption slices so unchanged stills stay cached unless `--force` is passed).
 2. Outputs `storyboard/` plus an overview HTML sheet (`storyboard/index.html`).
 3. Creator or agent inspects stills for overflow, overlaps, readability, cropping, and caption safety before rendering video.
 
@@ -95,6 +112,8 @@ Creator has voiceover?
 2. `shotbook check` runs Shotbook's own deterministic verification suite:
    - **Audio audit**: FFmpeg `ebur128` integrated loudness (`-14 LUFS ±1`) and true peak (`<= -1 dBTP`), SFX spacing verification (`>= 0.35 s`), and speech-vs-music RMS headroom check (computed directly from WAV PCM when available).
    - **Frame audit**: extracts sampled frames in bounded parallel FFmpeg passes (combining RGB24 analysis and `--save-frames` PNG output into one pass per timestamp) to check for missing media, solid blank frames, and safe-zone caption bounds.
+   - **Flash limit**: fails on more than 3 large flashes in one second (WCAG 2.3.1).
+3. `shotbook pace` scores movement. FFmpeg streams small grayscale frames, and `engine/src/pace.ts` measures the brightness change between them: average motion, big moments, still time, first payoff, and the longest wait for a change. It compares them with a `calm`, `standard`, or `punchy` profile and lists weak moments with the words spoken there. `check` shows the score but doesn't fail on it.
 
 ---
 

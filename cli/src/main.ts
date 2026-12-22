@@ -14,6 +14,7 @@ import {
   transcribeCommand,
   ttsCommand,
 } from './commands/media.ts'
+import { paceCommand } from './commands/pace.ts'
 import {
   buildCommand,
   checkCommand,
@@ -53,6 +54,7 @@ ${c.bold('Build, storyboard & render')}
   storyboard               Render one still per scene + storyboard/index.html review sheet
   render                   Render final MP4 via HyperFrames + FFmpeg
   check [file]             Audit loudness (-14 LUFS), true peak, SFX spacing, and frames
+  pace [file]              Score how much the video moves and list its weak moments
 
 ${c.bold('Global options')}
   --project <dir>          Project folder (default: nearest shotbook.json or cwd)
@@ -109,6 +111,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         'fast-capture': { type: 'boolean', default: false },
         workers: { type: 'string' },
         'ass-captions': { type: 'boolean', default: false },
+        profile: { type: 'string' },
       },
     })
 
@@ -300,6 +303,14 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         await checkCommand({
           targetPath: rest[0],
           saveFrames: Boolean(parsed.values['save-frames']),
+          projectDir,
+          json,
+        })
+        break
+      case 'pace':
+        await paceCommand({
+          targetPath: rest[0],
+          profile: typeof parsed.values.profile === 'string' ? parsed.values.profile : undefined,
           projectDir,
           json,
         })

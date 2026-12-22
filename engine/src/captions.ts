@@ -6,12 +6,18 @@ import {
   type TranscriptDocument,
   type TranscriptWord,
 } from '@shotbook/shared'
+import { flattenWords } from './align.ts'
+import { SHORTS_CENTERED_WIDTH, shortsSafeBottomPx } from './safe-area.ts'
 
 export interface CaptionLayoutMetrics {
   aspectRatio: AspectRatio
   fontSizePx: number
   maxBottomY: number
   marginBottomPx: number
+  /** Widest a centered caption can be. */
+  maxWidthPx: number
+  /** True when a 9:16 caption clears the TikTok, Reels, and Shorts buttons. */
+  insideAppSafeArea: boolean
 }
 
 /** Resolve caption size and safe bottom margin across 16:9, 9:16, and 1:1 canvases. */
@@ -28,23 +34,49 @@ export function resolveCaptionLayout(
   const fontSizePx = Math.max(24, Math.min(120, Math.round(rawFont)))
 
   let rawMaxBottom = override?.maxBottomY ?? brand.captions.maxBottomY
-  // If a 1080p landscape maxBottomY is reused on a 9:16 canvas without an explicit override,
-  // scale cleanly into the lower safe area instead of placing captions in the top half.
+  // A landscape maxBottomY means nothing on a 9:16 canvas. Without an explicit 9:16 value,
+  // sit just above the app buttons.
   if (override?.maxBottomY === undefined && aspectRatio === '9:16' && rawMaxBottom <= 1080) {
-    rawMaxBottom = Math.min(
-      safeH - 200,
-      Math.max(Math.round(safeH * 0.68), Math.round((rawMaxBottom / 1080) * safeH)),
-    )
+    rawMaxBottom = shortsSafeBottomPx(safeH)
   }
 
   const maxBottomY = Math.min(safeH - 24, Math.max(120, Math.round(rawMaxBottom)))
   const marginBottomPx = Math.max(24, Math.round(safeH - maxBottomY))
-  return { aspectRatio, fontSizePx, maxBottomY, marginBottomPx }
+  // An explicit 9:16 value below the safe area is the creator's own layout, so it keeps full width.
+  const insideAppSafeArea = aspectRatio === '9:16' && maxBottomY <= shortsSafeBottomPx(safeH)
+  const maxWidthPx = Math.floor(safeW * (insideAppSafeArea ? SHORTS_CENTERED_WIDTH : 0.8))
+  return { aspectRatio, fontSizePx, maxBottomY, marginBottomPx, maxWidthPx, insideAppSafeArea }
+}
+
+/** Estimate rendered text width for a bold sans font, without needing a browser. */
+export function estimateTextWidthPx(text: string, fontSizePx: number): number {
+  let em = 0
+  for (const ch of text) {
+    if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(ch)) em += 1
+    else if (/[ilj.,:;!'|()]/.test(ch)) em += 0.33
+    else if (/[mwMW@%]/.test(ch)) em += 0.92
+    else if (/[A-Z0-9&$#]/.test(ch)) em += 0.69
+    else if (/\s/.test(ch)) em += 0.28
+    else em += 0.61
+  }
+  return em * fontSizePx
+}
+
+/** Shrink a font just enough that the longest single word fits inside `maxWidthPx`. */
+export function fitFontToLongestWord(text: string, fontSizePx: number, maxWidthPx: number): number {
+  const widest = Math.max(
+    0,
+    ...text.split(/\s+/).map((word) => estimateTextWidthPx(word, fontSizePx)),
+  )
+  if (widest <= maxWidthPx) return fontSizePx
+  return Math.max(24, Math.floor((fontSizePx * maxWidthPx) / widest))
 }
 
 export interface CaptionGroupOptions {
   maxWordsPerCue?: number
   pauseBreakSec?: number
+  /** Start a new cue at these times, so no caption spans two sections. */
+  breakAtSec?: number[]
 }
 
 export interface AssFormatOptions extends CaptionGroupOptions {
@@ -62,8 +94,8 @@ function roundMs(sec: number): number {
 }
 
 function extractWords(input: TranscriptDocument | TranscriptWord[]): TranscriptWord[] {
-  const raw = Array.isArray(input) ? input : input.segments.flatMap((seg) => seg.words)
-  return raw.filter((w) => w.word.trim().length > 0)
+  if (!Array.isArray(input)) return flattenWords(input)
+  return input.filter((w) => w.word.trim().length > 0)
 }
 
 /** Group timed transcript words cleanly into short, non-overlapping caption cues. */
@@ -93,8 +125,11 @@ export function buildCaptionGroups(
       const hitSentence = SENTENCE_END_RE.test(prevText)
       const hitClause = current.length >= clauseThreshold && CLAUSE_END_RE.test(prevText)
       const hitPause = gap >= pauseBreakSec
+      const hitBreak = opts.breakAtSec?.some(
+        (sec) => prev.startSec < sec - 0.02 && word.startSec >= sec - 0.02,
+      )
 
-      if (hitLimit || hitSentence || hitClause || hitPause) {
+      if (hitLimit || hitSentence || hitClause || hitPause || hitBreak) {
         rawGroups.push(current)
         current = []
       }
@@ -205,7 +240,9 @@ export function formatAssFromCues(cues: CaptionCue[], opts: AssFormatOptions = {
   const layout = resolveCaptionLayout(brand, width, height)
   const fontSize = layout.fontSizePx
   const marginV = layout.marginBottomPx
-  const marginSide = Math.max(40, Math.round(width * 0.08))
+  const marginSide = layout.insideAppSafeArea
+    ? Math.round((width - layout.maxWidthPx) / 2)
+    : Math.max(40, Math.round(width * 0.08))
   const primaryColor = cssColorToAss(brand.colors.text, '&H00FAFAFA')
   const secondaryColor = cssColorToAss(brand.colors.accent, '&H005EC522')
 

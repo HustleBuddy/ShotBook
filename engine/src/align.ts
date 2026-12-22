@@ -61,14 +61,33 @@ function buildNormalizedIndex(words: TranscriptWord[]): Array<{ token: string; o
   return out
 }
 
-export function flattenWords(transcript: TranscriptDocument): TranscriptWord[] {
+const NUMBER_HEAD_RE = /\d$/
+const NUMBER_TAIL_RE = /^(?:[.,:]\d|%)/
+
+/** Join numbers a transcriber split in two, such as `72` + `,000,` or `3` + `.5`. */
+export function joinSplitNumbers(words: TranscriptWord[]): TranscriptWord[] {
   const out: TranscriptWord[] = []
-  for (const segment of transcript.segments) {
-    for (const word of segment.words) {
-      if (word.word.trim().length > 0) out.push(word)
+  for (const word of words) {
+    const prev = out.at(-1)
+    if (prev && NUMBER_HEAD_RE.test(prev.word.trim()) && NUMBER_TAIL_RE.test(word.word.trim())) {
+      out[out.length - 1] = {
+        word: `${prev.word.trim()}${word.word.trim()}`,
+        startSec: prev.startSec,
+        endSec: Math.max(prev.endSec, word.endSec),
+      }
+    } else {
+      out.push(word)
     }
   }
   return out
+}
+
+/** List every timed word in order, with split numbers joined back together. */
+export function flattenWords(transcript: TranscriptDocument): TranscriptWord[] {
+  const spoken = transcript.segments.flatMap((segment) =>
+    segment.words.filter((word) => word.word.trim().length > 0),
+  )
+  return joinSplitNumbers(spoken)
 }
 
 function nearbyTranscriptSnippet(words: TranscriptWord[], fromIndex: number): string {

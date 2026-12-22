@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import type { SceneInput, TranscriptDocument } from '@shotbook/shared'
-import { AlignError, findPhraseIndex, resolveScenes } from '../src/align.ts'
+import {
+  AlignError,
+  findCueWordSec,
+  findPhraseIndex,
+  flattenWords,
+  resolveScenes,
+} from '../src/align.ts'
 
 const SAMPLE_TRANSCRIPT: TranscriptDocument = {
   language: 'en',
@@ -107,5 +113,34 @@ describe('exact-word alignment', () => {
     expect(findPhraseIndex(words, 'About 13.8')).toBe(0)
     expect(findPhraseIndex(words, 'real time copilot')).toBe(3)
     expect(findPhraseIndex(words, 'real-time copilot')).toBe(3)
+  })
+
+  test('joins numbers the transcriber split, so captions and cue words see one number', () => {
+    const words = flattenWords({
+      segments: [
+        {
+          startSec: 0,
+          endSec: 3,
+          text: 'got 72,000, views at 3.5% in 2024. 10 more',
+          words: [
+            { word: 'got', startSec: 0, endSec: 0.2 },
+            { word: '72', startSec: 0.3, endSec: 0.7 },
+            { word: ',000,', startSec: 0.7, endSec: 1.1 },
+            { word: 'views', startSec: 1.2, endSec: 1.5 },
+            { word: '3', startSec: 1.6, endSec: 1.7 },
+            { word: '.5', startSec: 1.7, endSec: 1.9 },
+            { word: '%', startSec: 1.9, endSec: 2 },
+            { word: '2024.', startSec: 2.1, endSec: 2.4 },
+            { word: '10', startSec: 2.5, endSec: 2.7 },
+            { word: 'more', startSec: 2.7, endSec: 3 },
+          ],
+        },
+      ],
+    })
+    expect(words.map((w) => w.word)).toEqual([
+      ...['got', '72,000,', 'views', '3.5%', '2024.', '10', 'more'],
+    ])
+    expect(words[1]).toEqual({ word: '72,000,', startSec: 0.3, endSec: 1.1 })
+    expect(findCueWordSec(words, '72,000')).toBe(0.3)
   })
 })

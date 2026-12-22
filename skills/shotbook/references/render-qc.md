@@ -1,6 +1,6 @@
 # Render, Storyboard & Frame Quality Control (`render-qc`)
 
-Never mark an edit finished just because `shotbook render` exited `0`. Pass all four deterministic gates below and record creator preferences as dated rules.
+Never mark an edit finished just because `shotbook render` exited `0`. Pass every gate below and record creator preferences as dated rules.
 
 ## Gate 1 — Compile, lint & inspect `storyboard` before full render
 
@@ -15,7 +15,8 @@ shotbook storyboard --json
 
 - **Zero anchor drift:** Every `shots.json` `at` phrase resolved cleanly in sequential transcript order.
 - **Zero visual holds > brand pace:** Check long scenes against `brand.pace.maxHoldSec` (`3.5 s` default) and split long monologues with focused visuals (`callout`, `split`, `highlight`, `broll`).
-- **Safe margins & captions:** Confirm captions stay inside safe bottom bounds (`captions.maxBottomY`) and never overlap badges, charts, or UI bottom controls.
+- **No dead cues or flat stretches:** Fix `UNSPOKEN_CUE` (an `atWord` nobody says in that scene) and `FLAT_STRETCH` (a long gap with nothing new) warnings before rendering.
+- **Safe margins & captions:** Confirm captions stay inside safe bottom bounds (`captions.maxBottomY`), clear of app buttons on 9:16 (no `CAPTIONS_UNDER_APP_BUTTONS` warning), and never overlap badges, charts, or UI bottom controls.
 - **No clipped text or squashed media:** Long headlines wrap cleanly; portrait vs landscape images (`broll`, `screen`) fit without awkward cropping or stretched aspect ratios.
 - **No ungrounded stock:** Product claims use real `assets/` screenshots/recordings (`screen`, `clip`, `split`) rather than generic stock.
 
@@ -37,7 +38,21 @@ Use a command timeout `>= 120s` when running `shotbook render` instead of short 
 - **SFX spacing:** Transition cues stay at least `brand.audio.minSfxGapSec` (`0.35 s` default) apart so overlapping sounds don't clutter speech.
 - **Speech-vs-music headroom:** When background music is active, effective music RMS must sit at least `12 dB` below voiceover RMS.
 - **Sampled frame audit:** Samples frames across every scene (or evenly across the video) to verify non-blank content, exact output resolution matching `shotbook-build.json`, and valid `captions.maxBottomY` bounds.
+- **Pace:** Reports a motion score. It doesn't fail the check, except that more than 3 large flashes in one second always fails, because it can trigger seizures.
 - **Failure rule:** If `passed` is `false` (`check` exits non-zero), fix audio gain/spacing or broken scenes, re-render, and re-run `shotbook check --json`. Never report audio or frames as clean without a passing measurement.
+
+### Score the motion (`shotbook pace`)
+
+```bash
+shotbook pace --json
+```
+
+`pace` scores how much the newest render moves against `brand.pace.profile` (or `--profile calm|standard|punchy`), and exits non-zero when a target is missed. Without a profile it uses `standard`, which older, still-style videos won't pass.
+
+- **Read `weakMoments` first.** Each has a time, the words spoken, the scene, and a fix. Work through them in order.
+- **Fix the edit, not the number.** Put items on spoken words, split a long scene, or add a `highlight`. Don't add movement that says nothing.
+- **Match the profile to the video.** A tutorial that fails `punchy` isn't broken. Set `calm`.
+- **A high score doesn't mean a good video.** It measures movement, not taste, so still watch the render.
 
 ## Gate 3 — Visual transition & QC frame inspection
 

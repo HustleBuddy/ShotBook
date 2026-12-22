@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_BRAND, type SceneInput, type TranscriptDocument } from '@shotbook/shared'
 import { resolveScenes } from '../src/align.ts'
-import { compileProject, escapeHtml } from '../src/compiler.ts'
+import { compileProject } from '../src/compiler.ts'
+import { escapeHtml } from '../src/html.ts'
 import { lintProject } from '../src/lint.ts'
 
 describe('scene compiler', () => {
@@ -387,6 +388,8 @@ describe('scene compiler', () => {
         resolved,
         transcript,
         brand: DEFAULT_BRAND,
+        width: 1920,
+        height: 1080,
       })
       expect(lint.passed).toBe(false)
       expect(lint.issues.some((i) => i.code === 'MISSING_MEDIA' && i.sceneId === 'scene-02')).toBe(

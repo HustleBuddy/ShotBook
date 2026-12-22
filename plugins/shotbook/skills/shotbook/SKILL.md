@@ -5,7 +5,7 @@ description: >-
   CLI): discover creator & brand resources (website URL, local repo/assets,
   YouTube handle, Instagram ID), lock brand tokens and voice guidelines,
   plan word-anchored scenes, review storyboards, render with HyperFrames, and
-  verify loudness, peaks, and rendered frames.
+  verify loudness, peaks, motion, and rendered frames.
 ---
 
 # Shotbook — Edit Videos in Code
@@ -63,8 +63,8 @@ Starters:
 | Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
-| Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
-| Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
+| Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
+| Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
 ## End-to-end editing workflow
 
@@ -86,6 +86,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
    - Before asking the creator to screen-record their product, check whether it hides itself from capture (overlays, password managers, DRM players, or Electron apps calling `setContentProtection`). Those windows record as blank or black; see "Recording the creator's own product" in `references/scene-catalog.md`.
    - Fetch B-roll cleanly via `shotbook stock "<query>" --orientation landscape --json` (`Pexels -> Wikimedia Commons -> AI prompt handoff` when exit code is `2`, recorded in `assets/stock_manifest.json`).
+   - Pick the energy: set `pace.profile` in `brand/design.json` (`punchy` for reels and shorts, `standard` for product videos, `calm` for tutorials). Without one, scenes hold still. For 9:16, also consider `sections` and `captions.mode: "kinetic"`.
    - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
 6. **Build, Lint & Storyboard Gate (before rendering):**
    - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
@@ -94,6 +95,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
    - `shotbook render --json` (use a generous command timeout >= 120s instead of short polling loops; optional `--quality draft` for quick motion checks or `--ass-captions` for FFmpeg subtitle burn-in).
    - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`.
+   - `shotbook pace --json` — scores movement against the profile and lists `weakMoments` with a fix for each. Fix those in `shots.json`, then render again.
    - Visually inspect key `renders/qc/` frames directly.
 
 ## Guardrails

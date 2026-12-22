@@ -29,7 +29,12 @@ import {
   scanProjectAssets,
   writeStoryboardHtml,
 } from '@shotbook/engine'
-import type { FrameAuditReport, FrameAuditSample, PlannedSfxEvent } from '@shotbook/shared'
+import type {
+  FrameAuditReport,
+  FrameAuditSample,
+  PaceReport,
+  PlannedSfxEvent,
+} from '@shotbook/shared'
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import {
   aspectToDimensions,
@@ -49,6 +54,7 @@ import {
   runBinaryCommandAsync,
   runCommand,
 } from '../project.ts'
+import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
 
 function safeSlug(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
@@ -128,6 +134,9 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     transcript,
     brand,
     assets: assetScan,
+    width,
+    height,
+    sections: shots.sections,
   })
 
   const compiled = compileProject({
@@ -145,6 +154,8 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     voiceChannels: voiceInfo.channels,
     music: musicConfig,
     gsapPath: resolveHyperframesGsapPath(),
+    sections: shots.sections,
+    counter: shots.counter,
   })
 
   const payload = {
@@ -183,12 +194,16 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   const shots = loadShots(projectDir)
   const { transcript } = loadTranscript(projectDir, cfg.transcript)
   const resolved = resolveScenes(shots.scenes, transcript)
+  const dims = aspectToDimensions(cfg.aspectRatio)
   const report = lintProject({
     projectDir,
     resolved,
     transcript,
     brand,
     assets: scanProjectAssets(projectDir),
+    width: shots.width ?? dims.width,
+    height: shots.height ?? dims.height,
+    sections: shots.sections,
   })
 
   if (!report.passed) process.exitCode = 1
@@ -205,6 +220,8 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
     warn(`[${issue.severity.toUpperCase()} ${issue.code}] ${issue.message} — ${issue.hint}`)
   }
 }
+
+const LAYER_FILES = ['sb-backdrop.html', 'sb-chrome.html', 'sb-wipes.html']
 
 interface CaptionSlice {
   start: number
@@ -244,8 +261,10 @@ function computeSceneStoryboardHash(opts: {
   captureTime: string
   captionStyleHash: string
   captionSlices: CaptionSlice[]
+  layersHtml: string
 }): string {
   const hash = createHash('sha256')
+  if (opts.layersHtml) hash.update(opts.layersHtml)
   hash.update(`${opts.startSec}:${opts.endSec}:${opts.captureTime}\n`)
   if (existsSync(opts.sceneHtmlPath)) {
     const html = readFileSync(opts.sceneHtmlPath, 'utf8')
@@ -321,6 +340,8 @@ export function storyboardCommand(opts: {
     width: number
     height: number
     totalDurationSec: number
+    /** When each scene has fully landed. Only projects with a motion profile have these. */
+    stillSecs?: Record<string, number>
     scenes: Array<{
       id: string
       kind: string
@@ -362,7 +383,8 @@ export function storyboardCommand(opts: {
     const usedTimes = new Set<string>()
     const maxAtSec = Math.max(0, round3(manifest.totalDurationSec - 0.02))
     const captureTimes = manifest.scenes.map((scene) => {
-      let t = round3(Math.min(maxAtSec, Math.max(0, scene.startSec + scene.durationSec * 0.5)))
+      const wanted = manifest.stillSecs?.[scene.id] ?? scene.startSec + scene.durationSec * 0.5
+      let t = round3(Math.min(maxAtSec, Math.max(0, wanted)))
       while (usedTimes.has(t.toFixed(3))) {
         t = round3(Math.min(maxAtSec, t + 0.002))
         if (usedTimes.has(t.toFixed(3))) break
@@ -374,6 +396,11 @@ export function storyboardCommand(opts: {
     const { styleHash: captionStyleHash, slices: captionSlices } = parseCaptionsCacheSlices(
       join(compositionsDir, 'captions.html'),
     )
+    // Shared layers sit behind and above every scene, so a change there refreshes all stills
+    const layersHtml = LAYER_FILES.map((name) => join(compositionsDir, name))
+      .filter((path) => existsSync(path))
+      .map((path) => readFileSync(path, 'utf8'))
+      .join('\n')
     const nextCache: Record<string, string> = {}
     const expectedPngNames = new Set<string>()
     const dirtyIndices: number[] = []
@@ -390,6 +417,7 @@ export function storyboardCommand(opts: {
         captureTime: captureTimes[idx] ?? '0',
         captionStyleHash,
         captionSlices,
+        layersHtml,
       })
       nextCache[scene.id] = sceneHash
       if (!opts.force && existsSync(stillPath) && prevCache[scene.id] === sceneHash) {
@@ -557,6 +585,14 @@ export function renderCommand(opts: {
       'INVALID_FLAG',
       `Unsupported --quality value "${opts.quality}".`,
       'Use draft, looks, delivery, standard, or high.',
+    )
+  }
+
+  if (opts.assCaptions && loadBrandDesign(projectDir).brand.captions.mode === 'kinetic') {
+    throw new CliError(
+      'INVALID_FLAG',
+      "`--ass-captions` can't draw kinetic captions.",
+      'Render without the flag, or set `captions.mode` to "pill" in brand/design.json.',
     )
   }
 
@@ -818,13 +854,7 @@ export async function checkCommand(opts: {
 
   let mediaFile = opts.targetPath ? resolve(projectDir, opts.targetPath) : undefined
   if (!mediaFile) {
-    const rendersDir = join(projectDir, 'renders')
-    if (existsSync(rendersDir)) {
-      const mp4s = readdirSync(rendersDir)
-        .filter((f) => f.toLowerCase().endsWith('.mp4'))
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-      if (mp4s.length > 0) mediaFile = join(rendersDir, mp4s.at(-1) as string)
-    }
+    mediaFile = latestRender(projectDir)
   }
   if (!mediaFile) mediaFile = resolveVoicePath(projectDir)
 
@@ -896,6 +926,7 @@ export async function checkCommand(opts: {
 
   const videoInfo = probeVideoInfo(mediaFile)
   let frameAudit: FrameAuditReport | undefined
+  let pace: PaceReport | undefined
   if (videoInfo.hasVideo && videoInfo.width && videoInfo.height && videoInfo.durationSec) {
     const samples = await sampleRenderFrames({
       mediaFile,
@@ -915,10 +946,20 @@ export async function checkCommand(opts: {
       expectedHeight: buildManifest?.height,
       captions: brand.captions,
     })
+    pace = await scoreVideoPace({ file: mediaFile, projectDir, brand })
   }
 
-  const allWarnings = [...audioReport.warnings, ...(frameAudit?.warnings ?? [])]
-  const passed = audioReport.passed && (frameAudit ? frameAudit.passed : true)
+  // Pace is advice here, except flashing, which can trigger seizures
+  const flashes = pace?.checks.find((pc) => pc.id === 'flashes')
+  const flashWarnings =
+    flashes && !flashes.passed
+      ? [
+          `${describePaceCheck(flashes)}. Slow or shrink the flashing part; it can trigger seizures.`,
+        ]
+      : []
+  const allWarnings = [...audioReport.warnings, ...(frameAudit?.warnings ?? []), ...flashWarnings]
+  const passed =
+    audioReport.passed && (frameAudit ? frameAudit.passed : true) && flashWarnings.length === 0
   if (!passed) process.exitCode = 1
 
   if (opts.json) {
@@ -929,6 +970,9 @@ export async function checkCommand(opts: {
         passed,
         warnings: allWarnings,
         ...(frameAudit ? { frameAudit } : {}),
+        ...(pace
+          ? { pace: { score: pace.score, profile: pace.profile, passed: pace.passed } }
+          : {}),
       },
       true,
     )
@@ -943,5 +987,11 @@ export async function checkCommand(opts: {
   } else {
     warn(`Checks reported ${allWarnings.length} issue(s) on ${mediaFile}:`)
     for (const w of allWarnings) info(`  - ${w}`)
+  }
+  if (pace) {
+    const weak = pace.weakMoments.length
+    info(
+      `  Pace ${pace.score}/100 (${pace.profile}), ${weak} weak moment${weak === 1 ? '' : 's'}. Details: shotbook pace`,
+    )
   }
 }
