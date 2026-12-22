@@ -58,6 +58,7 @@ import {
   runCommand,
 } from '../project.ts'
 import { checkCustomScenes } from '../scene-check.ts'
+import { snapshotFrames } from '../snapshot.ts'
 import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
 import { checkVoice, printVoiceCheck } from './voice-check.ts'
 
@@ -68,29 +69,6 @@ function safeSlug(raw: string): string {
 
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000
-}
-
-function parseTrailingJson<T>(raw: string): T | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  if (trimmed.startsWith('{')) {
-    try {
-      return JSON.parse(trimmed) as T
-    } catch {
-      // Fall through to scan for a trailing JSON block after status output
-    }
-  }
-  const matches = trimmed.matchAll(/(?:^|\r?\n)\{/g)
-  for (const m of matches) {
-    const idx = m.index === undefined ? -1 : m.index + (m[0].startsWith('{') ? 0 : m[0].length - 1)
-    if (idx < 0) continue
-    try {
-      return JSON.parse(trimmed.slice(idx)) as T
-    } catch {
-      // Try next opening brace at line start
-    }
-  }
-  return null
 }
 
 export async function buildCommand(opts: { projectDir?: string; json: boolean }): Promise<void> {
@@ -465,40 +443,12 @@ export function storyboardCommand(opts: {
 
     if (dirtyIndices.length > 0) {
       const dirtyTimes = dirtyIndices.map((idx) => captureTimes[idx] as string)
-      const cap = runCommand(
-        hf.cmd,
-        [
-          ...hf.prefixArgs,
-          'snapshot',
-          '.',
-          `--at=${dirtyTimes.join(',')}`,
-          '--no-end',
-          '-o',
-          snapshotTmpDir,
-          '--json',
-        ],
-        projectHtmlDir,
-      )
+      const shot = snapshotFrames(hf, projectHtmlDir, dirtyTimes, snapshotTmpDir)
 
       try {
-        const parsed = parseTrailingJson<{
-          ok?: boolean
-          frames?: Array<{ path?: string; time?: number }>
-          contactSheets?: string[]
-        }>(cap.stdout)
-
-        const framePaths =
-          parsed?.frames?.map((f) => f.path).filter((p): p is string => Boolean(p)) ??
-          (existsSync(snapshotTmpDir)
-            ? readdirSync(snapshotTmpDir)
-                .filter((f) => f.toLowerCase().endsWith('.png'))
-                .sort()
-                .map((f) => join(snapshotTmpDir, f))
-            : [])
-
         dirtyIndices.forEach((sceneIdx, frameIdx) => {
           const scene = manifest.scenes[sceneIdx]
-          const srcFrame = framePaths[frameIdx]
+          const srcFrame = shot.framePaths[frameIdx]
           if (!scene || !srcFrame || !existsSync(srcFrame)) return
           const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
           renameSync(srcFrame, stillPath)
@@ -507,8 +457,8 @@ export function storyboardCommand(opts: {
 
         const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
         if (dirtyIndices.length === manifest.scenes.length) {
-          const sheetSrc = parsed?.contactSheets?.[0]
-          if (sheetSrc && existsSync(sheetSrc)) {
+          const sheetSrc = shot.contactSheets[0]
+          if (sheetSrc) {
             copyFileSync(sheetSrc, sheetDst)
             contactSheet = sheetDst
           }
@@ -529,12 +479,11 @@ export function storyboardCommand(opts: {
         }
       }
 
-      if (cap.status !== 0 || capturedStills === 0) {
+      if (!shot.ok || capturedStills === 0) {
         throw new CliError(
           'STORYBOARD_CAPTURE_FAILED',
           'HyperFrames is installed, but capturing storyboard stills failed.',
-          cap.stderr.trim() ||
-            cap.stdout.trim() ||
+          shot.output ||
             'Inspect `project/index.html` or run `hyperframes check` inside `project/`.',
         )
       }

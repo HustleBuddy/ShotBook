@@ -133,6 +133,8 @@ engine/src/custom/stage-runtime.ts ─────┴▶ stage.js: loads code, f
 2. Outputs `storyboard/` plus an overview HTML sheet (`storyboard/index.html`).
 3. Creator or agent inspects stills for overflow, overlaps, readability, cropping, and caption safety before rendering video.
 
+`shotbook frames` asks HyperFrames for more stills of the same build: at exact times, at a steady interval, or of the `cover`. The cover is compiled as its own one-scene project in `renders/.cover/`, so it can't end up in the video.
+
 ### 5. Render and verification (`shotbook render` + `shotbook check`)
 
 1. `shotbook render` runs HyperFrames (`render`, supporting `--quality`, `--gpu`, `--browser-gpu`, `--fast-capture`, `--workers`, and `--ass-captions` FFmpeg subtitle burn-in) to produce `renders/<name>_v01.mp4`.
@@ -141,7 +143,7 @@ engine/src/custom/stage-runtime.ts ─────┴▶ stage.js: loads code, f
    - **Frame audit**: extracts sampled frames in bounded parallel FFmpeg passes (combining RGB24 analysis and `--save-frames` PNG output into one pass per timestamp) to check for missing media, solid blank frames, and safe-zone caption bounds.
    - **Voice check** (`--voice`): `worker/adapters/voice_check.py` transcribes the render once with Whisper, gives badly heard lines a second try alone, and compares consonants, so a Hindi word matches whichever script it is written in. `engine/src/audio.ts` rebuilds the effects track from the cue list to measure the voice against it per line. Both only warn.
    - **Flash limit**: fails on more than 3 large flashes in one second (WCAG 2.3.1).
-3. `shotbook pace` scores movement. FFmpeg streams small grayscale frames, and `engine/src/pace.ts` measures the brightness change between them: average motion, big moments, still time, first payoff, and the longest wait for a change. It compares them with a `calm`, `standard`, or `punchy` profile and lists weak moments with the words spoken there. `check` shows the score but doesn't fail on it.
+3. `shotbook pace` scores movement. FFmpeg streams small grayscale frames, and `engine/src/pace.ts` measures the brightness change between them: average motion, big moments, still time, first payoff, and the longest wait for a change. Scenes marked with `hold` are left out of the still and wait checks, and listed with their length. It compares the rest with a `calm`, `standard`, or `punchy` profile and lists weak moments with the words spoken there. `check` shows the score but doesn't fail on it.
 
 ---
 

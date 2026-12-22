@@ -20,6 +20,16 @@ shotbook storyboard --json
 - **No clipped text or squashed media:** Long headlines wrap cleanly; portrait vs landscape images (`broll`, `screen`) fit without awkward cropping or stretched aspect ratios.
 - **No ungrounded stock:** Product claims use real `assets/` screenshots/recordings (`screen`, `clip`, `split`) rather than generic stock.
 
+- **Moments between stills:** A storyboard shows one frame per scene. For animated or `custom` scenes, look closer without rendering:
+
+  ```bash
+  shotbook frames --every 1 --json          # numbered contact sheets of the whole video
+  shotbook frames --at 1.2,8.4 --json       # full-size PNGs at exact seconds
+  shotbook frames --cover --json            # renders/cover.png, from `cover` in shots.json
+  ```
+
+  Stills land in `renders/frames/` and replace the last ones. Look at every contact sheet, and check both sides of each cut.
+
 Fix `shots.json` layout or copy issues here — re-rendering stills takes seconds instead of waiting for full MP4 capture.
 
 ## Gate 2 — Render MP4 & pass `shotbook check` audio + frame verification
@@ -52,6 +62,7 @@ shotbook pace --json
 
 - **Read `weakMoments` first.** Each has a time, the words spoken, the scene, and a fix. Work through them in order.
 - **Fix the edit, not the number.** Put items on spoken words, split a long scene, or add a `highlight`. Don't add movement that says nothing.
+- **Some stillness is right.** Mark a card people need time to read with `hold` and a reason. `pace` leaves it out of the still and wait checks, and lists it under `holds`. Tell the creator about each one.
 - **Match the profile to the video.** A tutorial that fails `punchy` isn't broken. Set `calm`.
 - **A high score doesn't mean a good video.** It measures movement, not taste, so still watch the render.
 

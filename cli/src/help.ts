@@ -131,6 +131,17 @@ wrong, and sparkle. Shotbook makes them on your computer, so they need no licenc
 
   --force                  Replace sounds you already have with the same names`,
 
+  frames: `Usage: shotbook frames [--at <times>] [--every <seconds>] [--cover] [--json]
+
+Save full-size stills of the built video, without rendering it. Needs \`shotbook build\`.
+
+  --at <times>             Exact seconds, separated by commas: --at 1.2,8.4
+  --every <seconds>        One frame every so often, for a contact sheet: --every 1
+  --cover                  Draw the \`cover\` entry of shots.json to renders/cover.png.
+                           It never appears in the video
+
+Stills and contact sheets go to renders/frames/ and replace the last ones.`,
+
   check: `Usage: shotbook check [file] [--save-frames] [--voice] [--json]
 
 Audit loudness (-14 LUFS), true peak, SFX spacing, and sampled frames.

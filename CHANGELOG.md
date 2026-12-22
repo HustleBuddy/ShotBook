@@ -12,6 +12,8 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 - A scene's `sfx` can be a list, and each sound can play on a story `line` and `part`. Give one an `id`, and custom scenes read its time with `api.cue(id)`. `shotbook lint` warns when a sound has no file.
 - `shotbook sfx init` adds eight starter sound effects, made on your computer.
 - `shotbook check --voice` transcribes the finished video, lists words that don't match the script, and warns when the voice is under 10 dB above the sound effects in a line.
+- `shotbook frames` saves full-size stills without rendering: at exact times (`--at`), at a steady interval with contact sheets (`--every`), or a separate cover picture (`--cover`) from the new `cover` entry in `shots.json`.
+- Scenes can say why they stay still with `hold`. `lint` and `pace` then allow it, and `pace` still lists it with its length.
 - Sarvam voices for Indian languages, in stories and with `shotbook tts --provider sarvam` (needs your own `SARVAM_API_KEY`), plus `--model` and `--language` for `tts`.
 - `shotbook pace [file]` scores how much a video moves (average motion, big moments, still time, first payoff, longest wait for a change, flashes) against a `calm`, `standard`, or `punchy` profile, and lists weak moments with the words spoken there and a suggested fix. The targets are a first calibration.
 - Motion for all 20 scene kinds: words and items land as they're spoken, a slow drift keeps scenes alive, and the camera pushes in when nothing else changes. It turns on with `pace.profile` in `brand/design.json`, or with `sections`. Other projects keep their current look.

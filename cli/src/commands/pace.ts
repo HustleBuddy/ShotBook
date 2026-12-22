@@ -172,6 +172,11 @@ export async function paceCommand(opts: {
   for (const pc of report.checks) {
     info(`  ${pc.passed ? c.green('✓') : c.red('✗')} ${describePaceCheck(pc)}`)
   }
+  for (const hold of report.holds) {
+    info(
+      `  Held on purpose: ${hold.reason} (${hold.sceneId}, ${hold.startSec.toFixed(1)}-${hold.endSec.toFixed(1)}s), longest wait ${hold.longestWaitSec}s`,
+    )
+  }
   if (report.weakMoments.length > 0) {
     info('\n  Weak moments')
     for (const m of report.weakMoments) {

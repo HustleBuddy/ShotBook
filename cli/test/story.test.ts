@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { storyOf, voicedStory } from '../../engine/test/helpers.ts'
+import { listFrameTimes } from '../src/commands/frames.ts'
+import { CliError } from '../src/output.ts'
 import { resolveHyperframesCommand } from '../src/project.ts'
 
 const CLI_ENTRY = resolve(import.meta.dir, '..', 'src', 'main.ts')
@@ -13,9 +15,20 @@ const LINES: Array<[string, ...string[]]> = [
 ]
 
 const dirs: string[] = []
-afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+afterAll(async () => {
+  for (const dir of dirs) await removeFolder(dir)
 })
+
+/** HyperFrames' browser keeps its folder locked on Windows for about a second after it closes. */
+async function removeFolder(dir: string, attemptsLeft = 50): Promise<void> {
+  try {
+    rmSync(dir, { recursive: true, force: true })
+  } catch (err) {
+    if (attemptsLeft === 0) throw err
+    await Bun.sleep(100)
+    await removeFolder(dir, attemptsLeft - 1)
+  }
+}
 
 /** Make a voiced story project from `{ file: content }`, writing objects as JSON. */
 function storyProject(files: Record<string, unknown> = {}): string {
@@ -142,5 +155,49 @@ describe('sounds and the voice check', () => {
   test('check --voice is a switch, so it leaves the file name alone', () => {
     const { body } = run(storyProject({}), 'check', '--voice', 'renders/gone.mp4')
     expect(body.error.code).toBe('NO_MEDIA_TO_CHECK')
+  })
+})
+
+describe('frames', () => {
+  test('times are sorted, unique, and inside the video', () => {
+    expect(listFrameTimes(4, { at: '2.5, 0,2.5' })).toEqual([0, 2.5])
+    expect(listFrameTimes(2.5, { at: '2.5', every: '1' })).toEqual([0, 1, 2, 2.48])
+    for (const bad of [
+      { at: '9' },
+      { at: 'soon' },
+      { at: '' },
+      { every: '0' },
+      { every: '0.001' },
+    ]) {
+      expect(() => listFrameTimes(4, bad)).toThrow(CliError)
+    }
+  })
+
+  test.skipIf(!resolveHyperframesCommand())(
+    'saves exact stills, and a cover that stays out of the video',
+    () => {
+      const dir = storyProject({
+        'shots.json': {
+          schemaVersion: 1,
+          scenes: [{ line: 'hook', kind: 'headline', title: 'Torn' }],
+          cover: { kind: 'headline', title: 'Why it still scans' },
+        },
+      })
+      expect(run(dir, 'frames', '--at', '1').body.error.code).toBe('NOT_BUILT')
+      run(dir, 'build')
+      const { data } = run(dir, 'frames', '--at', '0.5,1.5', '--cover').body
+      expect(data.frames.map((f: { timeSec: number }) => f.timeSec)).toEqual([0.5, 1.5])
+      const files = [...data.frames.map((f: { path: string }) => f.path), data.cover]
+      for (const file of [...files, ...data.contactSheets]) expect(existsSync(file)).toBe(true)
+      expect(data.contactSheets).toHaveLength(1)
+      expect(existsSync(join(dir, 'project', 'compositions', 'cover.html'))).toBe(false)
+      expect(readFileSync(join(dir, 'project', 'index.html'), 'utf8')).not.toContain('still scans')
+    },
+    90_000,
+  )
+
+  test('explains what is missing', () => {
+    const dir = storyProject({})
+    expect(run(dir, 'frames').body.error.code).toBe('MISSING_FLAG')
   })
 })

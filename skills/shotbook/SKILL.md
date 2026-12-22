@@ -65,7 +65,7 @@ Starters:
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
 | Make a story with several voices, captions that differ from the speech, and scenes timed to `story.json` lines | [references/story-reel.md](references/story-reel.md) |
 | Write `shots.json` across the 20 Shotbook scene kinds, draw `custom` scenes in code, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
-| Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
+| Run `build`, inspect `storyboard` stills and exact `frames`, draw the cover, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
 ## End-to-end editing workflow
 

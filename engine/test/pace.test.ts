@@ -121,4 +121,34 @@ describe('pace score', () => {
     expect(second?.words).toBe('five six seven eight')
     expect(second?.suggestion).toContain('atWord')
   })
+
+  test('allows a scene held on purpose, and still reports it', () => {
+    // Two seconds of movement, a three-second card, then one more second of movement
+    const frames = Array.from({ length: PACE_FPS * 6 }, (_, i) =>
+      i > PACE_FPS * 2 && i < PACE_FPS * 5 ? 0.02 : i % 45 === 0 ? 30 : 2.2,
+    )
+    const card = { id: 'scene-02', kind: 'list' as const, startSec: 2, endSec: 5 }
+    const judge = (hold?: string) =>
+      evaluatePace(motionOf(frames), {
+        profile: 'punchy',
+        scenes: [
+          { id: 'scene-01', kind: 'headline', startSec: 0, endSec: 2 },
+          { ...card, input: { kind: 'list', hold } },
+          { id: 'scene-03', kind: 'headline', startSec: 5, endSec: 6 },
+        ],
+      })
+    const plain = judge()
+    expect(checkOf(plain.checks, 'changeGap')).toMatchObject({ value: 2.97, passed: false })
+    expect(plain.weakMoments.map((m) => m.sceneId)).toEqual(['scene-02'])
+    expect(plain.holds).toEqual([])
+
+    const held = judge('answer card')
+    for (const id of ['changeGap', 'longestStill', 'stillShare'] as const) {
+      expect(checkOf(held.checks, id).passed).toBe(true)
+    }
+    expect(held.weakMoments).toEqual([])
+    expect(held.holds).toEqual([
+      { sceneId: 'scene-02', reason: 'answer card', startSec: 2, endSec: 5, longestWaitSec: 2.97 },
+    ])
+  })
 })

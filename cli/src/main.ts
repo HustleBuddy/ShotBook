@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 import { SHOTBOOK_VERSION } from '@shotbook/shared'
 import { assetsCommand, brandCommand } from './commands/brand.ts'
 import { doctorCommand } from './commands/doctor.ts'
+import { framesCommand } from './commands/frames.ts'
 import { initCommand } from './commands/init.ts'
 import {
   captionsCommand,
@@ -54,6 +55,7 @@ ${c.bold('Build, storyboard & render')}
   lint                     Validate shots.json media, holds, and transcript gaps before rendering
   build                    Match shots.json against words and compile HyperFrames scenes
   storyboard               Render one still per scene + storyboard/index.html review sheet
+  frames                   Save stills at exact times, a contact sheet, or the cover
   render                   Render final MP4 via HyperFrames + FFmpeg
   check [file]             Audit loudness (-14 LUFS), true peak, SFX spacing, and frames
   pace [file]              Score how much the video moves and list its weak moments
@@ -115,6 +117,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         workers: { type: 'string' },
         'ass-captions': { type: 'boolean', default: false },
         profile: { type: 'string' },
+        at: { type: 'string' },
+        every: { type: 'string' },
+        cover: { type: 'boolean', default: false },
       },
     })
 
@@ -290,6 +295,15 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         storyboardCommand({
           projectDir,
           force: Boolean(parsed.values.force),
+          json,
+        })
+        break
+      case 'frames':
+        await framesCommand({
+          at: typeof parsed.values.at === 'string' ? parsed.values.at : undefined,
+          every: typeof parsed.values.every === 'string' ? parsed.values.every : undefined,
+          cover: Boolean(parsed.values.cover),
+          projectDir,
           json,
         })
         break

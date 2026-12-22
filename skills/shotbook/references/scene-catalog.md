@@ -12,6 +12,7 @@ Every scene requires:
 - Optional `"sfx"`: one sound or a list of them. See [Sound effects](#sound-effects-sfx).
 - Optional `"section"`: the id of a section from the top-level `sections` list. Later scenes stay in it until one names another.
 - Optional `"exit"`: `rise` | `slide` | `fade` | `toss` | `cut`. Leave it out unless one exit needs to feel different.
+- Optional `"hold"`: why this scene stays still on purpose, such as `"answer card people screenshot"`. `lint` and `pace` then stop asking for more movement there, and `pace` still lists the hold and its length. Use it for cards people need time to read, never to hide a scene that drags.
 - Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
 
 Never hardcode start/end seconds — Shotbook computes each scene's window sequentially until the next scene's `at` match (or end of transcript).
@@ -42,6 +43,16 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
 | `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
+
+## Cover (`cover`)
+
+A `cover` entry next to `scenes` is drawn as a picture of its own and never appears in the video:
+
+```json
+{ "scenes": [], "cover": { "kind": "headline", "title": "Why it still scans", "section": "hook" } }
+```
+
+`shotbook frames --cover` saves it to `renders/cover.png`. It takes any scene kind, including `custom`, and a `section` for its colours. A custom cover is drawn at `t` = 1.5, and can import drawing code from other files in `scenes/`. Keep the words large and near the middle, because profile grids crop the top and bottom.
 
 ## Custom scenes (`custom`)
 

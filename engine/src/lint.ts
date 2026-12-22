@@ -107,7 +107,7 @@ function lintFlatStretches(opts: {
   const sections = resolveSections(opts.resolved, opts.brand, opts.sections)
   return opts.resolved.flatMap((scene, index) => {
     // Custom scenes draw their own motion, which only a render can measure
-    if (scene.kind === 'custom') return []
+    if (scene.kind === 'custom' || scene.input.hold) return []
     const context = sceneMotionContext(opts.resolved, index, { ...opts, profile, sections })
     const changes = [...planSceneMotion(scene, context).changeSecs, context.durationSec]
     let fromSec = 0
@@ -125,7 +125,7 @@ function lintFlatStretches(opts: {
         code: 'FLAT_STRETCH',
         sceneId: scene.id,
         message: `${scene.id} has nothing new for ${gapSec.toFixed(1)}s from ${fromSec.toFixed(1)}s (the ${profile} limit is ${limitSec}s).`,
-        hint: 'Add an item with `atWord`, or split the scene in two.',
+        hint: 'Add an item with `atWord`, or split the scene in two. If viewers need the time, say why in `hold`.',
       },
     ]
   })
@@ -148,13 +148,14 @@ export function lintProject(opts: {
   const hasScreenshots = Boolean(opts.assets?.assets.some((a) => a.kind === 'screenshot'))
 
   for (const scene of opts.resolved) {
-    if (scene.durationSec > maxHold + 0.25 && scene.kind !== 'custom') {
+    const mayHold = scene.kind === 'custom' || scene.input.hold
+    if (scene.durationSec > maxHold + 0.25 && !mayHold) {
       issues.push({
         severity: 'warning',
         code: 'LONG_HOLD',
         sceneId: scene.id,
         message: `${scene.id} (${scene.kind}) holds ${scene.durationSec.toFixed(2)}s (> ${maxHold}s maxHoldSec).`,
-        hint: 'Split long narration spans with a second visual beat (split, callout, or broll).',
+        hint: 'Split long narration spans with a second visual beat (split, callout, or broll). If viewers need the time, say why in `hold`.',
       })
     }
 

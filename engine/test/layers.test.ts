@@ -254,6 +254,15 @@ describe('motion lint', () => {
     expect(codes(scenes, brandWith({}, { profile: 'punchy' }))).not.toContain('FLAT_STRETCH')
   })
 
+  test('accepts a long scene that says why it holds', () => {
+    const calm = brandWith({}, { profile: 'calm', maxHoldSec: 1 })
+    const card: SceneInput = { at: 'Three', kind: 'placeholder', label: 'Hold' }
+    expect(codes([card], calm)).toContain('LONG_HOLD')
+    const held = codes([{ ...card, hold: 'answer card' }], calm)
+    expect(held).not.toContain('LONG_HOLD')
+    expect(held).not.toContain('FLAT_STRETCH')
+  })
+
   test('flags 9:16 captions that sit under app buttons', () => {
     const tall = { width: 1080, height: 1920 }
     const low = brandWith({ byAspect: { '9:16': { maxBottomY: 1800 } } })

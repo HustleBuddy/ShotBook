@@ -171,6 +171,7 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook lint` | Validate `shots.json` media paths, scene hold durations, cue words, quiet stretches, and transcript gaps before rendering |
 | `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, lint, and compile `project/` |
 | `shotbook storyboard` | Render one `scene-*.png` still per scene (caching unchanged stills) and prepare `storyboard/index.html` |
+| `shotbook frames` | Save full-size stills without rendering: exact times (`--at 1.2,8.4`), a contact sheet (`--every 1`), or the `cover` from `shots.json` (`--cover`) |
 | `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into `renders/<name>_v01.mp4` |
 | `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, large flashes, and sampled video frames. `--voice` also transcribes the video, lists words that don't match the script, and measures the voice against sound effects |
 | `shotbook pace [file]` | Score movement against `calm`, `standard`, or `punchy` and list weak moments with the words spoken there |

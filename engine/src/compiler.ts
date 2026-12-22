@@ -45,6 +45,8 @@ export interface CompileMusicInput {
 
 export interface CompileOptions {
   projectDir: string
+  /** Where to write the HyperFrames project. Default: `project/`. */
+  buildDir?: string
   title: string
   width: number
   height: number
@@ -103,10 +105,10 @@ function cleanStaleProjectHtml(hyperframesDir: string, compositionsDir: string):
 /** Compile resolved Shotbook scenes into a HyperFrames-ready project + sandboxed storyboard viewer. */
 export function compileProject(opts: CompileOptions): CompileResult {
   const projectDir = resolve(opts.projectDir)
-  const hyperframesDir = join(projectDir, 'project')
+  const hyperframesDir = opts.buildDir ? resolve(opts.buildDir) : join(projectDir, 'project')
   const compositionsDir = join(hyperframesDir, 'compositions')
   const mediaDir = join(hyperframesDir, 'media')
-  const storyboardDir = join(projectDir, 'storyboard')
+  const storyboardDir = join(opts.buildDir ? hyperframesDir : projectDir, 'storyboard')
 
   cleanStaleProjectHtml(hyperframesDir, compositionsDir)
   mkdirSync(compositionsDir, { recursive: true })

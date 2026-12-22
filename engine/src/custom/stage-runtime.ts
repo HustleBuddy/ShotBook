@@ -61,12 +61,24 @@ export function createApi(ctx, data, images = new Map()) {
   return { api, at: (t) => { now = t } }
 }
 
+/** Wait for font stylesheets. Until they arrive, asking for a font finds nothing and says it's done. */
+function stylesheetsReady() {
+  const waiting = [...document.querySelectorAll('link[rel="stylesheet"]')].filter((link) => !link.sheet)
+  return Promise.all(
+    waiting.map((link) => new Promise((done) => {
+      link.addEventListener('load', done, { once: true })
+      link.addEventListener('error', done, { once: true })
+    })),
+  )
+}
+
 /** Load a scene's code, fonts, and images, and return \`paint(t)\`. */
 export async function loadStage(canvas, data) {
   const ctx = canvas.getContext('2d')
   const images = new Map()
   const media = (path) => new URL('../' + path, import.meta.url).href
   // Canvas text falls back silently when a font isn't ready, so ask for each one first
+  await stylesheetsReady()
   const fonts = Object.values(data.fonts).flatMap((family) =>
     [400, 700, 800].map((weight) => document.fonts.load(weight + ' 40px ' + family, data.sampleText)),
   )

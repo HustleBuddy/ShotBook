@@ -343,6 +343,8 @@ export interface SceneInput {
   language?: string
   highlightLines?: number[]
   note?: string
+  /** Why this scene stays still on purpose, such as "answer card". Pace checks then allow it. */
+  hold?: string
   /** Values a custom scene reads as `api.params`. */
   params?: Record<string, unknown>
   /** Pictures a custom scene draws with `api.image(path)`. */
@@ -358,6 +360,8 @@ export interface ShotsDocument {
   counter?: CounterInput
   sections?: SectionInput[]
   scenes: SceneInput[]
+  /** A still picture for the video's cover, drawn by `shotbook frames --cover`. Never in the video. */
+  cover?: SceneInput
 }
 
 export interface ResolvedScene {
@@ -497,6 +501,17 @@ export interface PaceReport {
   durationSec: number
   checks: PaceCheck[]
   weakMoments: PaceWeakMoment[]
+  /** Scenes marked with `hold`, which the still and wait checks skip. */
+  holds: PaceHold[]
+}
+
+export interface PaceHold {
+  sceneId: string
+  reason: string
+  startSec: number
+  endSec: number
+  /** Longest wait for a change inside the hold. */
+  longestWaitSec: number
 }
 
 export interface ContrastPairReport {

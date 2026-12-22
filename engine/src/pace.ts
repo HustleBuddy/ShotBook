@@ -1,5 +1,6 @@
 import type {
   PaceCheck,
+  PaceHold,
   PaceProfileName,
   PaceReport,
   PaceWeakMoment,
@@ -231,8 +232,16 @@ export function evaluatePace(
   const seconds = Math.max(1 / fps, motion.length / fps)
 
   const windows = rollingMeans(motion, WINDOW_FRAMES)
-  const still = windows.filter((w) => w < STILL_LEVEL).length
   const payoffFrame = measured.openingShift.findIndex((v) => v >= PAYOFF_LEVEL)
+
+  const holdScenes = (opts.scenes ?? []).filter((scene) => scene.input?.hold)
+  // Motion value `i` is the change into frame `i + 1`
+  const isHeld = (sec: number) => holdScenes.some((s) => sec >= s.startSec && sec < s.endSec)
+  const unheld = motion.map((value, i) =>
+    isHeld((i + 1) / fps) ? Number.POSITIVE_INFINITY : value,
+  )
+  const freeWindows = windows.filter((_, i) => !isHeld((i + WINDOW_FRAMES / 2) / fps))
+  const still = freeWindows.filter((w) => w < STILL_LEVEL).length
 
   const checks: PaceCheck[] = [
     check('motion', 'Average motion', mean(motion), target.motion, 'min', ''),
@@ -247,7 +256,7 @@ export function evaluatePace(
     check(
       'stillShare',
       'Time with nothing moving',
-      windows.length > 0 ? still / windows.length : 1,
+      freeWindows.length > 0 ? still / freeWindows.length : holdScenes.length > 0 ? 0 : 1,
       target.stillShare,
       'max',
       '',
@@ -255,7 +264,7 @@ export function evaluatePace(
     check(
       'longestStill',
       'Longest still stretch',
-      longestRunBelow(motion, STILL_LEVEL) / fps,
+      longestRunBelow(unheld, STILL_LEVEL) / fps,
       target.longestStillSec,
       'max',
       's',
@@ -271,7 +280,7 @@ export function evaluatePace(
     check(
       'changeGap',
       'Longest wait for a change',
-      longestRunBelow(motion, CHANGE_LEVEL) / fps,
+      longestRunBelow(unheld, CHANGE_LEVEL) / fps,
       target.changeGapSec,
       'max',
       's',
@@ -292,7 +301,22 @@ export function evaluatePace(
     score: scoreChecks(checks),
     durationSec: measured.durationSec,
     checks,
-    weakMoments: findWeakMoments(windows, target.weakLevel, fps, opts.words, opts.scenes),
+    weakMoments: findWeakMoments(windows, target.weakLevel, fps, opts.words, opts.scenes).filter(
+      (moment) => !holdScenes.some((scene) => scene.id === moment.sceneId),
+    ),
+    holds: holdScenes.map((scene): PaceHold => {
+      const inside = motion.slice(
+        Math.max(0, Math.round(scene.startSec * fps) - 1),
+        Math.max(0, Math.round(scene.endSec * fps) - 1),
+      )
+      return {
+        sceneId: scene.id,
+        reason: scene.input?.hold ?? '',
+        startSec: scene.startSec,
+        endSec: scene.endSec,
+        longestWaitSec: Math.round((longestRunBelow(inside, CHANGE_LEVEL) / fps) * 100) / 100,
+      }
+    }),
   }
 }
 
