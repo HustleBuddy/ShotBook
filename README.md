@@ -167,11 +167,12 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
+| `shotbook sfx init` | Add a starter pack of eight sound effects to `sfx/`, made on your computer |
 | `shotbook lint` | Validate `shots.json` media paths, scene hold durations, cue words, quiet stretches, and transcript gaps before rendering |
 | `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, lint, and compile `project/` |
 | `shotbook storyboard` | Render one `scene-*.png` still per scene (caching unchanged stills) and prepare `storyboard/index.html` |
 | `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into `renders/<name>_v01.mp4` |
-| `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, large flashes, and sampled video frames |
+| `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, large flashes, and sampled video frames. `--voice` also transcribes the video, lists words that don't match the script, and measures the voice against sound effects |
 | `shotbook pace [file]` | Score movement against `calm`, `standard`, or `punchy` and list weak moments with the words spoken there |
 | `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
 | `shotbook mcp` | *(Phase 2)* Local stdio MCP server for structured agent video editing |

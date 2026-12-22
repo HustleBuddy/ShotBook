@@ -10,7 +10,7 @@ export interface StoryboardSceneMeta {
   startSec: number
   endSec: number
   durationSec: number
-  sfxEvent?: { name: string; align: string }
+  sfxEvents?: Array<{ name: string }>
 }
 
 /** Generate `storyboard/index.html` using captured PNG stills when present or sandboxed iframes. */
@@ -38,7 +38,7 @@ export function writeStoryboardHtml(opts: {
       return `<article class="card">
         <header><span>#${i + 1} · ${escapeHtml(s.kind)}</span><span>${s.startSec.toFixed(2)}s - ${s.endSec.toFixed(2)}s (${s.durationSec.toFixed(2)}s)</span></header>
         ${preview}
-        <footer><strong>at:</strong> "${escapeHtml(s.at)}"${s.sfxEvent ? ` · <em>sfx: ${escapeHtml(s.sfxEvent.name)} (${escapeHtml(s.sfxEvent.align)})</em>` : ''}</footer>
+        <footer><strong>at:</strong> "${escapeHtml(s.at)}"${s.sfxEvents?.length ? ` · <em>sfx: ${escapeHtml(s.sfxEvents.map((e) => e.name).join(', '))}</em>` : ''}</footer>
       </article>`
     })
     .join('\n')

@@ -124,11 +124,25 @@ Render the final MP4 via HyperFrames and FFmpeg.
   --workers <n>            Parallel capture workers
   --out <file>             Output path`,
 
-  check: `Usage: shotbook check [file] [--save-frames] [--json]
+  sfx: `Usage: shotbook sfx init [--force] [--json]
+
+Add a small pack of starter sounds to sfx/: whoosh, riser, pop, tick, thud, ding,
+wrong, and sparkle. Shotbook makes them on your computer, so they need no licence.
+
+  --force                  Replace sounds you already have with the same names`,
+
+  check: `Usage: shotbook check [file] [--save-frames] [--voice] [--json]
 
 Audit loudness (-14 LUFS), true peak, SFX spacing, and sampled frames.
 
-  --save-frames            Write sampled frames to renders/qc/`,
+  --save-frames            Write sampled frames to renders/qc/
+  --voice                  Transcribe the video on this computer, list words that don't
+                           match the script, and warn when sound effects crowd a line
+
+Options for --voice:
+  --model <name>           Whisper model (default: large-v3-turbo, a 1.6 GB download
+                           the first time)
+  --language <code>        Spoken language, like hi or en (default: from story.json)`,
 
   pace: `Usage: shotbook pace [file] [--profile <name>] [--json]
 

@@ -293,8 +293,14 @@ export interface CounterInput {
 export type SfxAlign = 'peak' | 'onset' | 'end'
 
 export interface SfxCue {
+  /** Lets a custom scene read this sound's time with `api.cue(id)`. */
+  id?: string
   name: string
   atWord?: string
+  /** Story line to place the sound on. Left out, it plays when the scene starts. */
+  line?: string
+  /** Which part of `line` it plays on, counting from 0. */
+  part?: number
   align?: SfxAlign
   volume?: number
   offsetSec?: number
@@ -309,7 +315,7 @@ export interface SceneInput {
   /** Which part of `line` the scene starts on, counting from 0. */
   part?: number
   kind: SceneKind
-  sfx?: string | SfxCue
+  sfx?: string | SfxCue | Array<string | SfxCue>
   stopDownSec?: number
   /** ID from `sections`. Scenes without one stay in the section before them. */
   section?: string
@@ -365,10 +371,11 @@ export interface ResolvedScene {
   durationSec: number
   words: TranscriptWord[]
   input: SceneInput
-  sfxEvent?: PlannedSfxEvent
+  sfxEvents?: PlannedSfxEvent[]
 }
 
 export interface PlannedSfxEvent {
+  id?: string
   name: string
   filePath?: string
   durationSec?: number

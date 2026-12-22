@@ -9,6 +9,28 @@ from adapters.env import WorkerError
 from adapters.transcript_utils import join_split_numbers, summarize_transcript
 
 
+def load_whisper(
+    model_size: str, device: str | None = None, cpu_threads: int | None = None
+) -> Any:
+    """Load a faster-whisper model, downloading it the first time."""
+    try:
+        from faster_whisper import WhisperModel  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise WorkerError(
+            "NO_WHISPER",
+            "faster-whisper isn't installed.",
+            "Install it with `pip install faster-whisper` and verify with `shotbook doctor`.",
+        ) from exc
+
+    chosen_device = (device or os.environ.get("SHOTBOOK_WHISPER_DEVICE") or "cpu").strip() or "cpu"
+    compute_type = "float16" if chosen_device == "cuda" else "int8"
+    threads = cpu_threads if cpu_threads and cpu_threads > 0 else min(8, os.cpu_count() or 4)
+    model_kwargs: dict[str, Any] = {"device": chosen_device, "compute_type": compute_type}
+    if chosen_device == "cpu":
+        model_kwargs["cpu_threads"] = threads
+    return WhisperModel(model_size, **model_kwargs)
+
+
 def transcribe_audio(
     audio_path: pathlib.Path,
     out_path: pathlib.Path,
@@ -25,23 +47,7 @@ def transcribe_audio(
             "Provide audio/voice.mp3 or generate one with `shotbook tts`.",
         )
 
-    try:
-        from faster_whisper import WhisperModel  # type: ignore[import-not-found]
-    except ImportError as exc:
-        raise WorkerError(
-            "NO_WHISPER",
-            "faster-whisper isn't installed.",
-            "Install it with `pip install faster-whisper` and verify with `shotbook doctor`.",
-        ) from exc
-
-    chosen_device = (device or os.environ.get("SHOTBOOK_WHISPER_DEVICE") or "cpu").strip() or "cpu"
-    compute_type = "float16" if chosen_device == "cuda" else "int8"
-    threads = cpu_threads if cpu_threads and cpu_threads > 0 else min(8, os.cpu_count() or 4)
-    model_kwargs: dict[str, Any] = {"device": chosen_device, "compute_type": compute_type}
-    if chosen_device == "cpu":
-        model_kwargs["cpu_threads"] = threads
-
-    model = WhisperModel(model_size, **model_kwargs)
+    model = load_whisper(model_size, device, cpu_threads)
     segments_iter, info = model.transcribe(
         str(audio_path),
         language=language,

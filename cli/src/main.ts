@@ -22,6 +22,7 @@ import {
   renderCommand,
   storyboardCommand,
 } from './commands/pipeline.ts'
+import { sfxCommand } from './commands/sfx.ts'
 import { skillCommand } from './commands/skill.ts'
 import { updateCommand } from './commands/update.ts'
 import { COMMAND_HELP } from './help.ts'
@@ -47,6 +48,7 @@ ${c.bold('Voice & media')}
   tighten [audio]          Trim long pauses, normalize loudness, remap word timings
   captions [transcript]    Export .srt and styled .ass captions from word timestamps
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
+  sfx init                 Add a small pack of starter sound effects to sfx/
 
 ${c.bold('Build, storyboard & render')}
   lint                     Validate shots.json media, holds, and transcript gaps before rendering
@@ -91,7 +93,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         project: { type: 'string', short: 'p' },
         out: { type: 'string', short: 'o' },
         provider: { type: 'string', default: 'edge' },
-        voice: { type: 'string' },
+        // `tts --voice <id>` takes a name, but `check --voice` is a switch
+        voice: { type: argv.includes('check') ? 'boolean' : 'string' },
         rate: { type: 'string' },
         words: { type: 'string' },
         'no-words': { type: 'boolean', default: false },
@@ -274,6 +277,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         })
         break
       }
+      case 'sfx':
+        sfxCommand({ action: rest[0], force: Boolean(parsed.values.force), projectDir, json })
+        break
       case 'lint':
         lintCommand({ projectDir, json })
         break
@@ -305,6 +311,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         await checkCommand({
           targetPath: rest[0],
           saveFrames: Boolean(parsed.values['save-frames']),
+          voice: parsed.values.voice
+            ? {
+                model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
+                language:
+                  typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
+              }
+            : undefined,
           projectDir,
           json,
         })

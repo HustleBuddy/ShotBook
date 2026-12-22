@@ -39,6 +39,7 @@ Use a command timeout `>= 120s` when running `shotbook render` instead of short 
 - **Speech-vs-music headroom:** When background music is active, effective music RMS must sit at least `12 dB` below voiceover RMS.
 - **Sampled frame audit:** Samples frames across every scene (or evenly across the video) to verify non-blank content, exact output resolution matching `shotbook-build.json`, and valid `captions.maxBottomY` bounds.
 - **Pace:** Reports a motion score. It doesn't fail the check, except that more than 3 large flashes in one second always fails, because it can trigger seizures.
+- **Voice check (`--voice`):** Transcribes the render, lists words that don't match the script, and measures the voice against the sound effects line by line. Use it for generated voices. How to read it: [story-reel.md](story-reel.md).
 - **Failure rule:** If `passed` is `false` (`check` exits non-zero), fix audio gain/spacing or broken scenes, re-render, and re-run `shotbook check --json`. Never report audio or frames as clean without a passing measurement.
 
 ### Score the motion (`shotbook pace`)

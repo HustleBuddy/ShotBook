@@ -245,6 +245,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
             css: brandCss,
             codeHash,
             lines: opts.lines ?? [],
+            sfxEvents: opts.sfxEvents,
             voiceLevels: opts.voiceLevels ?? [],
           })
         : renderSceneHtml(scene, {

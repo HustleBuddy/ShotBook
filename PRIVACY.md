@@ -21,7 +21,7 @@ Shotbook makes network requests only for steps you or your agent run, and only t
 | Sarvam API | `shotbook tts` with a `sarvam` voice, only if you set `SARVAM_API_KEY` | Your script text and your own API key |
 | A text-to-speech endpoint you configure | Voiceover, only if you set `SHOTBOOK_TTS_URL` | Your script text and your own `TTS_API_KEY` |
 | Google Fonts, jsDelivr (GSAP) | Rendering, when a scene uses them | Standard font and script requests, no project content |
-| Hugging Face | First transcription | Download of the Whisper model, no audio |
+| Hugging Face | First transcription, and first `check --voice` | Download of the Whisper model, no audio |
 | npm and GitHub | `shotbook update`, `npx shotbook` | Standard package downloads |
 
 Each of these services has its own privacy policy. API keys stay in your local `.env` file, and Shotbook never prints them or writes them into project files.

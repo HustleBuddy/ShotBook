@@ -6,6 +6,7 @@ import json
 import math
 import pathlib
 import sys
+from typing import Any
 
 import pytest
 
@@ -30,6 +31,7 @@ from adapters.transcript_utils import (
     summarize_transcript,
 )
 from adapters.tts import WorkerError, run_sarvam_tts, synthesize_tts
+from adapters.voice_check import check_voice, compare_line, sound_key
 
 
 def test_env_key_lookup(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -413,3 +415,64 @@ def test_story_voice_writes_lines_words_and_usage(
     assert doc["durationSec"] == 3.7
     assert [w.get("hidden") for s in doc["segments"] for w in s["words"]] == [None, True]
     assert data["characters"]["byProvider"] == {"sarvam": {"sent": 4, "reused": 3}}
+
+
+def test_sound_key_matches_across_scripts() -> None:
+    for latin, hindi in [("data", "डेटा"), ("scan", "स्कैन"), ("code", "कोड"), ("percent", "परसेंट")]:
+        assert sound_key(latin) == sound_key(hindi)
+    assert sound_key("Phone!") == sound_key("fone")
+    assert sound_key("404") == "404"
+    assert sound_key("தரவு") == sound_key("தரவு,") != ""
+
+
+def test_compare_line_lists_only_wrong_words() -> None:
+    said = "उसमें extra data होता है।"
+    assert compare_line(said, "उसमें एक्स्ट्रा डेटा होता है")[0] == []
+    assert compare_line(said, "उसमें एक्स्ट्रा पैसा होता है")[0] == ["data"]
+    # "It" has one consonant, which is too little to judge
+    assert compare_line("It still scans!", "")[0] == ["still", "scans"]
+
+
+def test_voice_check_listens_again_to_skipped_lines(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    import adapters.voice_check as voice_adapter
+
+    calls: list[dict[str, Any]] = []
+
+    def spoken(text: str, start: float) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(word=f" {word}", start=start + i * 0.3, end=start + i * 0.3 + 0.2)
+            for i, word in enumerate(text.split())
+        ]
+
+    class FakeModel:
+        hf_tokenizer = SimpleNamespace(
+            token_to_id=lambda _token: 3, decode=lambda ids: ["thirty", "30", "%"][ids[0]]
+        )
+
+        def transcribe(self, _path: str, **options: Any) -> tuple[list[Any], Any]:
+            calls.append(options)
+            words = spoken("up to thirty percent comes back", 2.0)
+            if "clip_timestamps" in options:
+                words = spoken("the code is torn", 0.0)
+            return [SimpleNamespace(words=words)], SimpleNamespace(language="en")
+
+    monkeypatch.setattr(voice_adapter, "load_whisper", lambda _model: FakeModel())
+    video = tmp_path / "video.mp4"
+    video.write_bytes(b"x")
+    lines = [
+        {"said": "The code is torn", "startSec": 0, "endSec": 1.8, "language": "en-US"},
+        {"said": "Up to ninety percent comes back", "startSec": 2, "endSec": 3.5},
+    ]
+    result = check_voice(lines, video, "tiny")
+    assert [line["doubtfulWords"] for line in result["lines"]] == [[], ["ninety"]]
+    assert calls[0]["language"] == "en"
+    # Digits are off, because the script spells its numbers out
+    assert calls[0]["suppress_tokens"] == [-1, 1, 2]
+    assert calls[1]["clip_timestamps"] == [0, 1.8]
+
+    check_voice([{**lines[1], "said": "Up to 30%"}], video, "tiny")
+    assert "suppress_tokens" not in calls[2]

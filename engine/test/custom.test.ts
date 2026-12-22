@@ -20,6 +20,11 @@ afterAll(() => {
 
 const TRANSCRIPT = voicedStory(['hook', 'It is torn', 'it still scans'], ['why', 'Spare data'])
 
+const CUE = {
+  ...{ name: 'pop', triggerSec: 0, startAtSec: 0, peakOffsetSec: 0 },
+  ...{ align: 'onset' as const, volume: 0.25 },
+}
+
 function build(scenes: SceneInput[], opts: { profile?: 'punchy' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'shotbook-custom-'))
   dirs.push(dir)
@@ -34,7 +39,7 @@ function build(scenes: SceneInput[], opts: { profile?: 'punchy' } = {}) {
     fps: 30,
     brand: { ...DEFAULT_BRAND, pace: { ...DEFAULT_BRAND.pace, ...opts } },
     scenes: resolveScenes(scenes, TRANSCRIPT),
-    sfxEvents: [],
+    sfxEvents: [{ ...CUE, id: 'scan', triggerSec: 1.4 }, CUE],
     lines: TRANSCRIPT.lines,
     voiceLevels: Array.from({ length: 100 }, (_, i) => i / 100),
   })
@@ -57,6 +62,7 @@ describe('custom scenes', () => {
     expect(scene.scene).toEqual({ id: 'scene-02', start: 2, end: 3, duration: 1 })
     expect(scene.params.note).toBe('</script><b>')
     expect(scene.lines[0].parts[1]).toEqual({ start: 1, end: 2 })
+    expect(scene.cues).toEqual({ scan: 1.4 })
     expect(scene.levels).toMatchObject({ perSec: 30, from: 60 })
     expect(scene.levels.values[0]).toBe(0.6)
     expect(existsSync(join(mediaDir, 'scenes', 'why.js'))).toBe(true)
@@ -102,6 +108,7 @@ describe('drawing helpers', () => {
       },
       { id: 'b', speaker: 'asha', start: 1.2, end: 2, parts: [{ start: 1.2, end: 2 }] },
     ],
+    cues: { scan: 1.4 },
     levels: { perSec: 30, from: 0, values: Array.from({ length: 100 }, () => 1) },
   }
   const load = async () => {
@@ -115,6 +122,7 @@ describe('drawing helpers', () => {
   test('answer from the current time only', async () => {
     const { api, at } = await load()
     expect([api.start('a'), api.start('a', 1), api.end('b')]).toEqual([0, 0.4, 2])
+    expect(api.cue('scan')).toBe(1.4)
     at(0.5)
     expect([api.speaker(), api.mouth('ravi'), api.mouth('asha')]).toEqual(['ravi', 1, 0])
     at(1.1)
@@ -131,6 +139,7 @@ describe('drawing helpers', () => {
     expect(() => api.start('c')).toThrow('no story line called "c". Known: a, b')
     expect(() => api.start('a', 5)).toThrow('no part 5')
     expect(() => api.mouth('bob')).toThrow('Known: ravi, asha')
+    expect(() => api.cue('boom')).toThrow('no sound called "boom". Known: scan')
     expect(() => api.image('x.png')).toThrow('Known: none')
   })
 })

@@ -746,6 +746,24 @@ export function runPythonWorker<T extends Record<string, unknown>>(
   )
 }
 
+/** Decode any audio or video file to mono 16-bit samples. */
+export async function decodeMono(file: string, sampleRate: number): Promise<Int16Array> {
+  const decoded = await runBinaryCommandAsync('ffmpeg', [
+    ...['-v', 'error', '-i', file, '-ac', '1', '-ar', String(sampleRate)],
+    ...['-f', 's16le', '-'],
+  ])
+  if (decoded.status !== 0) {
+    throw new CliError(
+      'AUDIO_UNREADABLE',
+      `FFmpeg couldn't read the audio in ${file}.`,
+      decoded.stderr.trim() || 'Check that the file plays, then try again.',
+    )
+  }
+  // Copy so the samples start on an even byte
+  const bytes = new Uint8Array(decoded.stdout)
+  return new Int16Array(bytes.buffer, 0, bytes.length >> 1)
+}
+
 export function aspectToDimensions(ratio: ProjectConfig['aspectRatio']): {
   width: number
   height: number

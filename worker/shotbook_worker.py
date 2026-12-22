@@ -36,6 +36,12 @@ def main() -> int:
     p_tr.add_argument("--device")
     p_tr.add_argument("--threads", type=int)
 
+    # The lines to compare arrive as JSON on stdin
+    p_vc = sub.add_parser("voice-check")
+    p_vc.add_argument("--audio", required=True)
+    p_vc.add_argument("--model", required=True)
+    p_vc.add_argument("--language")
+
     p_tg = sub.add_parser("tighten")
     p_tg.add_argument("--audio", required=True)
     p_tg.add_argument("--out-audio", required=True)
@@ -81,6 +87,15 @@ def main() -> int:
                 language=args.language,
                 device=args.device,
                 cpu_threads=args.threads,
+            )
+        elif args.cmd == "voice-check":
+            from adapters.voice_check import check_voice
+
+            data = check_voice(
+                json.loads(sys.stdin.buffer.read().decode("utf8"))["lines"],
+                pathlib.Path(args.audio),
+                model_size=args.model,
+                language=args.language,
             )
         elif args.cmd == "tighten":
             from adapters.tighten import tighten_audio

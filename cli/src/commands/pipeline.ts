@@ -39,6 +39,7 @@ import type {
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import {
   aspectToDimensions,
+  decodeMono,
   loadBrandDesign,
   loadProjectConfig,
   loadProjectStory,
@@ -58,6 +59,7 @@ import {
 } from '../project.ts'
 import { checkCustomScenes } from '../scene-check.ts'
 import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
+import { checkVoice, printVoiceCheck } from './voice-check.ts'
 
 function safeSlug(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
@@ -126,7 +128,7 @@ export async function buildCommand(opts: { projectDir?: string; json: boolean })
 
   const resolved = resolveScenes(shots.scenes, transcript)
   const sfxManifest = loadSfxManifest(projectDir)
-  const sfxEvents = planSfxEvents(resolved, sfxManifest)
+  const sfxEvents = planSfxEvents(resolved, sfxManifest, undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
   const width = shots.width ?? dims.width
   const height = shots.height ?? dims.height
@@ -209,20 +211,7 @@ export async function buildCommand(opts: { projectDir?: string; json: boolean })
 /** Measure how loud the voice is over time, so characters' mouths can follow it. */
 async function readVoiceLevels(voiceFile: string): Promise<number[]> {
   const sampleRate = 12_000
-  const decoded = await runBinaryCommandAsync('ffmpeg', [
-    ...['-v', 'error', '-i', voiceFile, '-ac', '1', '-ar', String(sampleRate)],
-    ...['-f', 's16le', '-'],
-  ])
-  if (decoded.status !== 0) {
-    throw new CliError(
-      'VOICE_UNREADABLE',
-      `FFmpeg couldn't read ${voiceFile}.`,
-      decoded.stderr.trim() || 'Check that the file plays, then build again.',
-    )
-  }
-  // Copy so the samples start on an even byte
-  const bytes = new Uint8Array(decoded.stdout)
-  return measureVoiceLevels(new Int16Array(bytes.buffer, 0, bytes.length >> 1), sampleRate)
+  return measureVoiceLevels(await decodeMono(voiceFile, sampleRate), sampleRate)
 }
 
 export function lintCommand(opts: { projectDir?: string; json: boolean }): void {
@@ -232,6 +221,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   const shots = loadShots(projectDir)
   const { transcript } = loadTranscript(projectDir, cfg.transcript)
   const resolved = resolveScenes(shots.scenes, transcript)
+  planSfxEvents(resolved, loadSfxManifest(projectDir), undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
   const report = lintProject({
     projectDir,
@@ -388,7 +378,7 @@ export function storyboardCommand(opts: {
       startSec: number
       endSec: number
       durationSec: number
-      sfxEvent?: { name: string; align: string }
+      sfxEvents?: Array<{ name: string }>
     }>
   }
   const storyboardDir = join(projectDir, 'storyboard')
@@ -885,6 +875,8 @@ async function sampleRenderFrames(opts: {
 export async function checkCommand(opts: {
   targetPath?: string
   saveFrames?: boolean
+  /** Also transcribe the voice and compare it with the script. */
+  voice?: { model?: string; language?: string }
   projectDir?: string
   json: boolean
 }): Promise<void> {
@@ -988,6 +980,20 @@ export async function checkCommand(opts: {
     pace = await scoreVideoPace({ file: mediaFile, projectDir, brand })
   }
 
+  if (opts.voice && !opts.json) info('Transcribing the video. This can take a minute or two.')
+  const voice = opts.voice
+    ? await checkVoice({
+        ...opts.voice,
+        projectDir,
+        mediaFile,
+        transcript: loadTranscript(projectDir, loadProjectConfig(projectDir).transcript).transcript,
+        voiceFile: buildManifest?.voiceFile
+          ? join(projectDir, 'project', buildManifest.voiceFile)
+          : undefined,
+        sfxEvents,
+      })
+    : undefined
+
   // Pace is advice here, except flashing, which can trigger seizures
   const flashes = pace?.checks.find((pc) => pc.id === 'flashes')
   const flashWarnings =
@@ -1012,6 +1018,7 @@ export async function checkCommand(opts: {
         ...(pace
           ? { pace: { score: pace.score, profile: pace.profile, passed: pace.passed } }
           : {}),
+        ...(voice ? { voice } : {}),
       },
       true,
     )
@@ -1033,4 +1040,5 @@ export async function checkCommand(opts: {
       `  Pace ${pace.score}/100 (${pace.profile}), ${weak} weak moment${weak === 1 ? '' : 's'}. Details: shotbook pace`,
     )
   }
+  if (voice) printVoiceCheck(voice)
 }

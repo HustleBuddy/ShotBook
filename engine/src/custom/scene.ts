@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { basename, join } from 'node:path'
-import type { BrandDesign, ResolvedScene, TimedLine } from '@shotbook/shared'
+import type { BrandDesign, PlannedSfxEvent, ResolvedScene, TimedLine } from '@shotbook/shared'
 import { AlignError } from '../align.ts'
 import { VOICE_LEVELS_PER_SEC } from '../audio.ts'
 import { escapeHtml, roundMs } from '../html.ts'
@@ -49,6 +49,7 @@ export interface CustomSceneOptions {
   css: string
   codeHash: string
   lines: TimedLine[]
+  sfxEvents: PlannedSfxEvent[]
   /** Voice loudness from 0 to 1, `VOICE_LEVELS_PER_SEC` times a second. */
   voiceLevels: number[]
 }
@@ -74,6 +75,9 @@ export function renderCustomSceneHtml(scene: ResolvedScene, opts: CustomSceneOpt
       end: line.endSec,
       parts: line.parts.map((part) => ({ start: part.startSec, end: part.endSec })),
     })),
+    cues: Object.fromEntries(
+      opts.sfxEvents.flatMap((event) => (event.id ? [[event.id, event.triggerSec]] : [])),
+    ),
     levels: {
       perSec: VOICE_LEVELS_PER_SEC,
       from: levelFrom,

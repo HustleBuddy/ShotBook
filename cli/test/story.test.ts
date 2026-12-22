@@ -23,6 +23,7 @@ function storyProject(files: Record<string, unknown> = {}): string {
   dirs.push(dir)
   mkdirSync(join(dir, 'audio'))
   mkdirSync(join(dir, 'scenes'))
+  mkdirSync(join(dir, 'sfx'))
   const all = {
     'shotbook.json': { schemaVersion: 1, name: 'story', aspectRatio: '9:16', fps: 30 },
     'story.json': storyOf(...LINES),
@@ -125,4 +126,21 @@ describe('custom scenes', () => {
     })
     expect(run(dir, 'build').body.data.warnings.join()).toContain('scenes/gone.js')
   }, 60_000)
+})
+
+describe('sounds and the voice check', () => {
+  test('sfx init adds sounds once and keeps your own', () => {
+    const dir = storyProject({ 'sfx/pop.wav': 'mine' })
+    const first = run(dir, 'sfx', 'init').body.data
+    expect(first.kept).toEqual(['pop'])
+    expect(first.created.map((s: { name: string }) => s.name)).toContain('whoosh')
+    expect(readFileSync(join(dir, 'sfx', 'pop.wav'), 'utf8')).toBe('mine')
+    expect(run(dir, 'sfx', 'init', '--force').body.data.kept).toEqual([])
+    expect(run(dir, 'sfx').body.error.code).toBe('UNKNOWN_SFX_ACTION')
+  })
+
+  test('check --voice is a switch, so it leaves the file name alone', () => {
+    const { body } = run(storyProject({}), 'check', '--voice', 'renders/gone.mp4')
+    expect(body.error.code).toBe('NO_MEDIA_TO_CHECK')
+  })
 })

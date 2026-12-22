@@ -96,7 +96,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - Visually inspect generated storyboard stills (`storyboard/contact-sheet.jpg` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
    - `shotbook render --json` (use a generous command timeout >= 120s instead of short polling loops; optional `--quality draft` for quick motion checks or `--ass-captions` for FFmpeg subtitle burn-in).
-   - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`.
+   - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`. Add `--voice` for generated voices: it lists words that don't match the script and lines crowded by sound effects.
    - `shotbook pace --json` — scores movement against the profile and lists `weakMoments` with a fix for each. Fix those in `shots.json`, then render again.
    - Visually inspect key `renders/qc/` frames directly.
 

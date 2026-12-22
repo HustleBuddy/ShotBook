@@ -9,6 +9,7 @@ export function createApi(ctx, data, images = new Map()) {
   let now = data.scene.start
   const lines = new Map(data.lines.map((line) => [line.id, line]))
   const speakers = new Set(data.lines.map((line) => line.speaker))
+  const cues = new Map(Object.entries(data.cues))
 
   const pick = (map, key, what) => {
     if (map.has(key)) return map.get(key)
@@ -33,6 +34,7 @@ export function createApi(ctx, data, images = new Map()) {
     fonts: Object.freeze({ ...data.fonts }),
     start: (line, part) => span(line, part).start,
     end: (line, part) => span(line, part).end,
+    cue: (id) => pick(cues, id, 'sound'),
     speaker: () => speaking()?.speaker ?? null,
     mouth(speaker) {
       if (speaker !== undefined && speakers.size > 0) {

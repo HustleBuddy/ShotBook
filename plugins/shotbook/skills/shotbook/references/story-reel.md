@@ -63,3 +63,29 @@ In `shots.json`, a scene can start on a story line instead of on spoken words:
 ```
 
 `part` counts from 0. Custom scenes read the same times: `api.start("hook", 1)`, `api.end("hook")`, `api.mouth("asha")` ([scene-catalog.md](scene-catalog.md)). `at` still works, and matches caption words. `shotbook lint` warns when `story.json` changed after it was voiced, and when `sources` is empty.
+
+## 4. Add sounds on the same lines
+
+`shotbook sfx init` adds a small sound pack. Place sounds on lines and parts, and let custom scenes read the same moment:
+
+```json
+{ "line": "hook", "kind": "custom", "src": "scenes/hook.js",
+  "sfx": [{ "id": "tear", "name": "thud", "line": "hook", "part": 0, "offsetSec": 0.3 }] }
+```
+
+In `scenes/hook.js`, `t >= api.cue("tear")` is the moment to show the tear. When a line is voiced again, the sound and the picture move together. All fields are in [scene-catalog.md](scene-catalog.md).
+
+## 5. Check the voice in the finished video
+
+```bash
+shotbook check --voice --json
+```
+
+This transcribes the rendered MP4 on the creator's computer and compares it with every `say`. Read `voice.lines`:
+
+- **`doubtfulWords`** are words the transcriber didn't hear as written. Listen to each one. Either the voice misread it (respell it in `say`, then run `tts` again) or the transcriber misheard (leave it).
+- **An empty list isn't proof.** Words that sound alike, such as "thirty" and "forty", can slip through. Listen to every number, name, and fact yourself.
+- **`voiceOverEffectsDb`** is how far the voice sits above the sound effects in that line. Under 10 dB, words get lost. Lower those sounds' `volume`.
+- Neither fails the check. Tell the creator which words you listened to and which you couldn't confirm.
+
+The first run downloads the `large-v3-turbo` Whisper model (1.6 GB), so ask first. Smaller models are poor at mixed languages.

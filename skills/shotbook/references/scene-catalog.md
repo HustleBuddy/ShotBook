@@ -9,7 +9,7 @@ Every scene requires:
   Story projects can use `"line"` and `"part"` instead ([story-reel.md](story-reel.md)).
 - `"kind"`: one of the 20 kinds below, or `custom`.
 - Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
-- Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
+- Optional `"sfx"`: one sound or a list of them. See [Sound effects](#sound-effects-sfx).
 - Optional `"section"`: the id of a section from the top-level `sections` list. Later scenes stay in it until one names another.
 - Optional `"exit"`: `rise` | `slide` | `fade` | `toss` | `cut`. Leave it out unless one exit needs to feel different.
 - Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
@@ -70,6 +70,7 @@ export function draw(t, api) {
 | `ctx`, `width`, `height` | The canvas, in video pixels |
 | `scene.start`, `.end`, `.duration` | When this scene is on screen |
 | `start(line, part?)`, `end(line, part?)` | Times of a story line or part, from `story.json` |
+| `cue(id)` | When the sound with that `id` plays, so a picture can hit the same moment |
 | `speaker()` | Who is talking now, or `null` |
 | `mouth(speaker?)` | How open a mouth is now, 0 to 1, from the voice's loudness. 0 while someone else talks |
 | `params` | The scene's `params`, so one file can draw several scenes |
@@ -154,11 +155,27 @@ Use `--orientation portrait` for `9:16` reels or `square` for `1:1`.
 3. **Tier 3 (AI prompt handoff):** If neither Pexels nor Wikimedia yields a clean match, `shotbook stock` returns `"status": "needs_ai_generation"` with a ready `prompt` tailored to your project context. Refine it using `brand/design.json` colors and save the generated raster image inside `assets/broll/`.
 4. Always inspect downloaded or generated images visually before shipping, and include `CC BY` credits from `stock_manifest.json` in video descriptions when publishing.
 
-## Sound Effects (`sfx/`)
+## Sound effects (`sfx/`)
 
-- Place starter or custom `.wav` cues inside `sfx/` (or run Shotbook's built-in WAV analyzer automatically).
-- Align transition sounds cleanly via object cues when timing matters:
+- Run `shotbook sfx init` for a starter pack: `whoosh`, `riser`, `pop`, `tick`, `thud`, `ding`, `wrong`, `sparkle`. Shotbook makes them itself, so they need no licence. Your own `.wav` files in `sfx/` work the same way.
+- A scene takes one sound or a list. Each is a name, or an object:
   ```json
-  "sfx": { "name": "whoosh", "align": "peak", "volume": 0.45 }
+  "sfx": [
+    "whoosh",
+    { "name": "ding", "atWord": "works", "volume": 0.4 },
+    { "id": "tear", "name": "thud", "line": "hook", "part": 1, "offsetSec": 0.2 }
+  ]
   ```
-- Maintain at least `brand.audio.minSfxGapSec` (`0.35 s`) between sequential cues; avoid stacking SFX on dense speech bursts.
+
+| Field | What it does |
+| --- | --- |
+| `name` | File name in `sfx/`, without `.wav`. `lint` warns when the file is missing |
+| `atWord` | Plays on this spoken word. Without `atWord` or `line`, it plays as the scene starts |
+| `line`, `part` | Plays on a story line or part ([story-reel.md](story-reel.md)) |
+| `offsetSec` | Moves it later, or earlier when negative |
+| `align` | Which moment of the sound lands there: `peak` (default for `whoosh`, `riser`), `onset`, or `end` |
+| `volume` | 0.25 by default |
+| `id` | Lets a custom scene read the time with `api.cue("tear")` |
+
+- **Use one cue for the sound and the picture.** Give the sound an `id` and draw from `api.cue(id)`, so they can't drift apart.
+- Maintain at least `brand.audio.minSfxGapSec` (`0.35 s`) between sequential cues; avoid stacking SFX on dense speech bursts. A busy story reel can lower that number. Then run `shotbook check --voice`, which measures whether the voice still stands out.

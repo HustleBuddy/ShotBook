@@ -139,6 +139,7 @@ engine/src/custom/stage-runtime.ts ─────┴▶ stage.js: loads code, f
 2. `shotbook check` runs Shotbook's own deterministic verification suite:
    - **Audio audit**: FFmpeg `ebur128` integrated loudness (`-14 LUFS ±1`) and true peak (`<= -1 dBTP`), SFX spacing verification (`>= 0.35 s`), and speech-vs-music RMS headroom check (computed directly from WAV PCM when available).
    - **Frame audit**: extracts sampled frames in bounded parallel FFmpeg passes (combining RGB24 analysis and `--save-frames` PNG output into one pass per timestamp) to check for missing media, solid blank frames, and safe-zone caption bounds.
+   - **Voice check** (`--voice`): `worker/adapters/voice_check.py` transcribes the render once with Whisper, gives badly heard lines a second try alone, and compares consonants, so a Hindi word matches whichever script it is written in. `engine/src/audio.ts` rebuilds the effects track from the cue list to measure the voice against it per line. Both only warn.
    - **Flash limit**: fails on more than 3 large flashes in one second (WCAG 2.3.1).
 3. `shotbook pace` scores movement. FFmpeg streams small grayscale frames, and `engine/src/pace.ts` measures the brightness change between them: average motion, big moments, still time, first payoff, and the longest wait for a change. It compares them with a `calm`, `standard`, or `punchy` profile and lists weak moments with the words spoken there. `check` shows the score but doesn't fail on it.
 

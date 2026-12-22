@@ -10,6 +10,7 @@ import type {
   TranscriptDocument,
 } from '@shotbook/shared'
 import { findCueWordSec, flattenWords } from './align.ts'
+import { listSfxCues } from './audio.ts'
 import { resolveCaptionLayout } from './captions.ts'
 import { PACE_TARGETS } from './pace.ts'
 import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
@@ -57,12 +58,28 @@ function collectSceneMediaRefs(scene: SceneInput): string[] {
   return refs
 }
 
+/** Find planned sounds with no file, which would otherwise be left out without a word. */
+function lintMissingSounds(scenes: ResolvedScene[]): ProjectLintIssue[] {
+  return scenes.flatMap((scene) =>
+    (scene.sfxEvents ?? [])
+      .filter((event) => !event.filePath)
+      .map((event) => ({
+        severity: 'warning' as const,
+        code: 'MISSING_SOUND',
+        sceneId: scene.id,
+        message: `${scene.id} plays "${event.name}", but sfx/ has no ${event.name}.wav.`,
+        hint: 'Run `shotbook sfx init` for a starter sound pack, or add the file.',
+      })),
+  )
+}
+
 /** Find cues that name a word nobody says in that scene, which leaves them on default timing. */
 function lintUnspokenCues(scenes: ResolvedScene[]): ProjectLintIssue[] {
   return scenes.flatMap((scene) => {
     const cues = [
       ...(scene.input.items ?? []).map((item) => item.atWord),
       scene.input.highlight?.atWord,
+      ...listSfxCues(scene.input.sfx).map((cue) => cue.atWord),
     ].filter((cue): cue is string => typeof cue === 'string' && cue.length > 0)
     return cues
       .filter((cue) => findCueWordSec(scene.words, cue) === undefined)
@@ -174,7 +191,11 @@ export function lintProject(opts: {
     }
   }
 
-  issues.push(...lintUnspokenCues(opts.resolved), ...lintFlatStretches(opts))
+  issues.push(
+    ...lintUnspokenCues(opts.resolved),
+    ...lintMissingSounds(opts.resolved),
+    ...lintFlatStretches(opts),
+  )
   if (opts.story) issues.push(...lintStory(opts.story, opts.transcript))
 
   const { captions } = opts.brand
