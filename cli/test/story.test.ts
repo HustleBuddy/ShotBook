@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { storyOf, voicedStory } from '../../engine/test/helpers.ts'
+import { resolveHyperframesCommand } from '../src/project.ts'
 
 const CLI_ENTRY = resolve(import.meta.dir, '..', 'src', 'main.ts')
 const LINES: Array<[string, ...string[]]> = [
@@ -21,6 +22,7 @@ function storyProject(files: Record<string, unknown> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'shotbook-story-'))
   dirs.push(dir)
   mkdirSync(join(dir, 'audio'))
+  mkdirSync(join(dir, 'scenes'))
   const all = {
     'shotbook.json': { schemaVersion: 1, name: 'story', aspectRatio: '9:16', fps: 30 },
     'story.json': storyOf(...LINES),
@@ -82,4 +84,45 @@ describe('story projects', () => {
     })
     expect(run(dir, 'build').status).toBe(0)
   })
+})
+
+describe('custom scenes', () => {
+  const customProject = (code: string) =>
+    storyProject({
+      'scenes/why.js': code,
+      'shots.json': {
+        schemaVersion: 1,
+        scenes: [{ line: 'hook', kind: 'custom', src: 'scenes/why.js' }],
+      },
+    })
+
+  // Draws in HyperFrames' own browser, so it needs HyperFrames
+  test.skipIf(!resolveHyperframesCommand())(
+    'build draws them and reports crashes and cut-off text',
+    () => {
+      const wide = `ctx.font = '700 120px sans-serif'; ctx.fillText('Far too long to fit here', 300, 800)`
+      const cut = run(customProject(`export function draw(t, { ctx }) { ${wide} }`), 'build')
+      expect(cut.status).toBe(0)
+      expect(cut.body.data.sceneIssues.map((i: { code: string }) => i.code)).toEqual([
+        'TEXT_CUT_OFF',
+      ])
+      const crash = run(
+        customProject('export function draw(t, api) { api.start("nope") }'),
+        'build',
+      )
+      expect(crash.status).toBe(1)
+      expect(crash.body.data.sceneIssues[0]).toMatchObject({ code: 'CUSTOM_SCENE_CRASHED' })
+    },
+    60_000,
+  )
+
+  test('build names a missing scene file', () => {
+    const dir = storyProject({
+      'shots.json': {
+        schemaVersion: 1,
+        scenes: [{ line: 'hook', kind: 'custom', src: 'scenes/gone.js' }],
+      },
+    })
+    expect(run(dir, 'build').body.data.warnings.join()).toContain('scenes/gone.js')
+  }, 60_000)
 })

@@ -24,7 +24,10 @@ const LABELS = [
   { label: 'Beta', value: 7 },
 ]
 
-const KINDS: Record<SceneKind, Partial<SceneInput>> = {
+/** Every kind Shotbook animates. Custom scenes draw their own motion. */
+type PlannedKind = Exclude<SceneKind, 'custom'>
+
+const KINDS: Record<PlannedKind, Partial<SceneInput>> = {
   headline: { lines: ['ALPHA BETA', 'GAMMA'], accentWords: ['gamma'], strikeWords: ['beta'] },
   chapter: { label: 'One', title: 'Alpha beta', subtitle: 'Gamma' },
   callout: { title: 'Alpha', items: ITEMS },
@@ -68,7 +71,7 @@ function planFor(
 }
 
 describe('scene motion plans', () => {
-  for (const [kind, input] of Object.entries(KINDS) as [SceneKind, Partial<SceneInput>][]) {
+  for (const [kind, input] of Object.entries(KINDS) as [PlannedKind, Partial<SceneInput>][]) {
     test(`${kind} moves, lands before it leaves, and starts on screen`, () => {
       const inputs: SceneInput[] = [
         { at: 'marker', kind, ...input },

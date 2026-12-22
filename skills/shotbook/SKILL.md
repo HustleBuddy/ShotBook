@@ -64,7 +64,7 @@ Starters:
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
 | Make a story with several voices, captions that differ from the speech, and scenes timed to `story.json` lines | [references/story-reel.md](references/story-reel.md) |
-| Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
+| Write `shots.json` across the 20 Shotbook scene kinds, draw `custom` scenes in code, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
 | Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
 ## End-to-end editing workflow
@@ -91,7 +91,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - Pick the energy: set `pace.profile` in `brand/design.json` (`punchy` for reels and shorts, `standard` for product videos, `calm` for tutorials). Without one, scenes hold still. For 9:16, also consider `sections` and `captions.mode: "kinetic"`.
    - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
 6. **Build, Lint & Storyboard Gate (before rendering):**
-   - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
+   - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps, and `sceneIssues` for custom scenes that crash, flicker, or cut off text; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
    - `shotbook storyboard --json` (incremental cache skips unchanged stills; pass `--force` to re-snapshot all).
    - Visually inspect generated storyboard stills (`storyboard/contact-sheet.jpg` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**

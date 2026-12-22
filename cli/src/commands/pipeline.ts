@@ -24,6 +24,7 @@ import {
   flattenWords,
   formatAssFromCues,
   lintProject,
+  measureVoiceLevels,
   planSfxEvents,
   resolveScenes,
   scanProjectAssets,
@@ -55,6 +56,7 @@ import {
   runBinaryCommandAsync,
   runCommand,
 } from '../project.ts'
+import { checkCustomScenes } from '../scene-check.ts'
 import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
 
 function safeSlug(raw: string): string {
@@ -89,7 +91,7 @@ function parseTrailingJson<T>(raw: string): T | null {
   return null
 }
 
-export function buildCommand(opts: { projectDir?: string; json: boolean }): void {
+export async function buildCommand(opts: { projectDir?: string; json: boolean }): Promise<void> {
   const projectDir = resolveProjectDir(opts.projectDir)
   const cfg = loadProjectConfig(projectDir)
   const { brand, found: brandFound } = loadBrandDesign(projectDir)
@@ -141,6 +143,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     story: loadProjectStory(projectDir, transcript),
   })
 
+  const customSceneIds = resolved.filter((s) => s.kind === 'custom').map((s) => s.id)
   const compiled = compileProject({
     projectDir,
     title: shots.title ?? cfg.name,
@@ -158,7 +161,19 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     gsapPath: resolveHyperframesGsapPath(),
     sections: shots.sections,
     counter: shots.counter,
+    lines: transcript.lines,
+    voiceLevels:
+      customSceneIds.length > 0 && voiceFile ? await readVoiceLevels(voiceFile) : undefined,
   })
+  const sceneIssues = await checkCustomScenes({
+    buildDir: compiled.hyperframesDir,
+    sceneIds: customSceneIds,
+    brand,
+    width,
+    height,
+  })
+  if (sceneIssues.some((i) => i.severity === 'error')) process.exitCode = 1
+  const warnings = [...lintReport.warnings, ...sceneIssues.map((i) => i.message)]
 
   const payload = {
     projectDir,
@@ -170,7 +185,8 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     totalDurationSec: compiled.totalDurationSec,
     hyperframesDir: compiled.hyperframesDir,
     storyboardHtml: compiled.storyboardHtml,
-    ...(lintReport.warnings.length > 0 ? { warnings: lintReport.warnings } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
+    ...(sceneIssues.length > 0 ? { sceneIssues } : {}),
   }
 
   if (opts.json) {
@@ -182,11 +198,31 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     warn('No brand/design.json found; building with neutral default tokens')
   }
   for (const w of lintReport.warnings) warn(w)
+  for (const issue of sceneIssues) warn(`${issue.message} ${issue.hint}`)
   ok(
     `Matched ${resolved.length} scenes (${compiled.totalDurationSec.toFixed(1)} s) and built HyperFrames project`,
   )
   info(`\n  Storyboard preview: ${compiled.storyboardHtml}`)
   info('  Next: shotbook storyboard')
+}
+
+/** Measure how loud the voice is over time, so characters' mouths can follow it. */
+async function readVoiceLevels(voiceFile: string): Promise<number[]> {
+  const sampleRate = 12_000
+  const decoded = await runBinaryCommandAsync('ffmpeg', [
+    ...['-v', 'error', '-i', voiceFile, '-ac', '1', '-ar', String(sampleRate)],
+    ...['-f', 's16le', '-'],
+  ])
+  if (decoded.status !== 0) {
+    throw new CliError(
+      'VOICE_UNREADABLE',
+      `FFmpeg couldn't read ${voiceFile}.`,
+      decoded.stderr.trim() || 'Check that the file plays, then build again.',
+    )
+  }
+  // Copy so the samples start on an even byte
+  const bytes = new Uint8Array(decoded.stdout)
+  return measureVoiceLevels(new Int16Array(bytes.buffer, 0, bytes.length >> 1), sampleRate)
 }
 
 export function lintCommand(opts: { projectDir?: string; json: boolean }): void {

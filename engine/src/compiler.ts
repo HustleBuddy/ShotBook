@@ -6,8 +6,10 @@ import type {
   PlannedSfxEvent,
   ResolvedScene,
   SectionInput,
+  TimedLine,
   TranscriptWord,
 } from '@shotbook/shared'
+import { renderCustomSceneHtml, stageCustomScenes } from './custom/scene.ts'
 import { escapeHtml, finiteNumber, roundMs, SAFE_ID_PATTERN, VIDEO_EXT_RE } from './html.ts'
 import { renderBackdropHtml } from './layers/backdrop.ts'
 import { hasChrome, renderChromeHtml, resolveChromeLayout } from './layers/chrome.ts'
@@ -58,6 +60,10 @@ export interface CompileOptions {
   gsapPath?: string
   sections?: SectionInput[]
   counter?: CounterInput
+  /** Story line timings, for custom scenes. */
+  lines?: TimedLine[]
+  /** From `measureVoiceLevels`, for mouths in custom scenes. */
+  voiceLevels?: number[]
 }
 
 export interface CompileResult {
@@ -170,6 +176,10 @@ export function compileProject(opts: CompileOptions): CompileResult {
   const sectionOf = new Map(sections.flatMap((s) => s.sceneIds.map((id) => [id, s] as const)))
   const stillSecs: Record<string, number> = {}
 
+  const codeHash = opts.scenes.some((s) => s.kind === 'custom')
+    ? stageCustomScenes(projectDir, mediaDir)
+    : ''
+
   let hasVideoAssets = false
   const sceneFiles: string[] = []
   const sceneTimelineSlots: Array<{
@@ -215,33 +225,42 @@ export function compileProject(opts: CompileOptions): CompileResult {
 
     const fileName = `${scene.id}.html`
     const filePath = confinePath(compositionsDir, fileName)
-    writeFileSync(
-      filePath,
-      renderSceneHtml(scene, {
-        brand: sceneBrand,
-        width: safeW,
-        height: safeH,
-        projectDir,
-        htmlSubdir: compositionsDir,
-        mediaDir,
-        startSec: visualStart,
-        durationSec: visualDur,
-        gsapUrl: compGsapUrl,
-        fontLinkTags: fontHead.linkTags,
-        css: `${fontFacesCss}${brandCssVars(sceneBrand)}\n${sceneCss}${
-          profile
-            ? buildLiveSceneCss(
-                safeW,
-                safeH,
-                kinetic && isSpokenOnScreen(scene) ? clearance.open : clearance.captioned,
-                clearance.scrim,
-              )
-            : ''
-        }`,
-        ...(motion ? { motion } : {}),
-      }),
-      'utf8',
-    )
+    const pageOptions = {
+      brand: sceneBrand,
+      width: safeW,
+      height: safeH,
+      projectDir,
+      mediaDir,
+      startSec: visualStart,
+      durationSec: visualDur,
+      gsapUrl: compGsapUrl,
+      fontLinkTags: fontHead.linkTags,
+    }
+    const brandCss = `${fontFacesCss}${brandCssVars(sceneBrand)}`
+    const css = `${brandCss}\n${sceneCss}`
+    const html =
+      scene.kind === 'custom'
+        ? renderCustomSceneHtml(scene, {
+            ...pageOptions,
+            css: brandCss,
+            codeHash,
+            lines: opts.lines ?? [],
+            voiceLevels: opts.voiceLevels ?? [],
+          })
+        : renderSceneHtml(scene, {
+            ...pageOptions,
+            htmlSubdir: compositionsDir,
+            css: profile
+              ? `${css}${buildLiveSceneCss(
+                  safeW,
+                  safeH,
+                  kinetic && isSpokenOnScreen(scene) ? clearance.open : clearance.captioned,
+                  clearance.scrim,
+                )}`
+              : css,
+            ...(motion ? { motion } : {}),
+          })
+    writeFileSync(filePath, html, 'utf8')
     sceneFiles.push(fileName)
     sceneTimelineSlots.push({
       id: scene.id,

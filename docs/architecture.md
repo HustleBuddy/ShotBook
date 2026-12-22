@@ -112,6 +112,21 @@ A project with a motion profile (`brand.pace.profile`) or `sections` compiles in
 - **Clearance** (`layers/clearance.ts`) works out the space labels, captions, and app buttons need, so scenes stay out of it.
 - **Without a profile or sections**, scenes keep their original markup and motion (`scenes/classic-motion.ts`).
 
+#### Custom scenes
+
+A `custom` scene runs the creator's own `draw(t, api)` on a canvas:
+
+```text
+scenes/why.js ─▶ project/media/scenes/ ─┐
+engine/src/custom/stage-runtime.ts ─────┴▶ stage.js: loads code, fonts, images, then paints on `hf-seek`
+                                              │
+                     HyperFrames still or render ◀─┴─▶ layout check (cli/src/scene-check.ts)
+```
+
+- The scene page carries its times, story lines, voice loudness, colours, and values as JSON, so a frame depends only on `t`. The page also carries a hash of the code, which refreshes storyboard stills when a scene file changes.
+- Loading joins HyperFrames' `buildReady` list, so nothing is captured before fonts and images are in. A scene that crashes shows its message on screen.
+- `shotbook build` opens HyperFrames' own browser on a page served from this computer, draws every custom scene every 0.1 s with the same `stage.js`, and records where text lands. `engine/src/custom/check.ts` turns that into warnings.
+
 ### 4. Storyboard first (`shotbook storyboard`)
 
 1. Captures one still PNG per scene once everything in it has landed, or at the scene's representative beat when motion is off (hashing per-scene HTML, media, and overlapping caption slices so unchanged stills stay cached unless `--force` is passed).

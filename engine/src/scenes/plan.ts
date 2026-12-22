@@ -316,6 +316,9 @@ function planBuilds(scene: ResolvedScene, ctx: SceneMotionContext, exitAt: numbe
       ]
     case 'placeholder':
       return [appear('.sb-card', 0)]
+    // Custom scenes draw their own motion
+    case 'custom':
+      return []
     case 'endcard': {
       const hasLead = ctx.hasLogo || Boolean(input.title)
       return [

@@ -62,4 +62,4 @@ In `shots.json`, a scene can start on a story line instead of on spoken words:
 { "line": "hook", "part": 1, "kind": "headline", "title": "Still scans" }
 ```
 
-`part` counts from 0. `at` still works, and matches caption words. `shotbook lint` warns when `story.json` changed after it was voiced, and when `sources` is empty.
+`part` counts from 0. Custom scenes read the same times: `api.start("hook", 1)`, `api.end("hook")`, `api.mouth("asha")` ([scene-catalog.md](scene-catalog.md)). `at` still works, and matches caption words. `shotbook lint` warns when `story.json` changed after it was voiced, and when `sources` is empty.

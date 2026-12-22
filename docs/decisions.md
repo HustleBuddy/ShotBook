@@ -122,6 +122,13 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Why:** Multilingual reels often speak one language and caption another, and dialogue needs more than one voice. Writing the usual files means every later command works unchanged. The cache stops a one-word fix from paying for the whole script again.
 - **Trade-off:** Providers without word timings need a guess for where parts start, corrected by hand with `starts`. The exact-words rule now has one exception, which the creator approves by writing the caption.
 
+### D-016: Custom scenes are plain canvas code, checked in a real browser
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** `"kind": "custom"` loads a JavaScript file from the project's `scenes/` folder and calls `draw(t, api)`, where `t` is seconds in the whole video. `shotbook build` draws each one in HyperFrames' browser and reports crashes, frames that aren't repeatable, and text that is cut off or under Instagram's buttons.
+- **Why:** No list of built-in kinds covers every story, and a pure function of time is the one thing that renders the same in any order on any number of workers. HyperFrames can't see text inside a canvas and reports a crashed scene as fine, so Shotbook has to look for itself.
+- **Trade-off:** Custom scenes don't get Shotbook's entrances, pushes, or exits. The check only knows about text drawn directly on the canvas, and adds about two seconds to a build that has custom scenes.
+
 ---
 
 ## Open questions

@@ -1,12 +1,13 @@
 # Scene Catalog, Stock Media & SFX Rules (`scene-catalog`)
 
-Author `shots.json` using Shotbook's 20 original scene kinds, sequential word anchors, relative media rules, license-verified B-roll, and peak-aligned sound effects.
+Author `shots.json` using Shotbook's 20 original scene kinds, or scenes you draw yourself, sequential word anchors, relative media rules, license-verified B-roll, and peak-aligned sound effects.
 
 ## Anchoring & structure (`shots.json`)
 
 Every scene requires:
 - `"at"`: an exact phrase matching `audio/words_tight.json` (or `audio/words.json`) in strictly increasing spoken order.
-- `"kind"`: one of the 20 `SceneKind` values below.
+  Story projects can use `"line"` and `"part"` instead ([story-reel.md](story-reel.md)).
+- `"kind"`: one of the 20 kinds below, or `custom`.
 - Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
 - Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
 - Optional `"section"`: the id of a section from the top-level `sections` list. Later scenes stay in it until one names another.
@@ -41,6 +42,45 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
 | `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
+
+## Custom scenes (`custom`)
+
+When no built-in kind fits, draw the scene on a canvas. It sits beside normal scenes, under the same captions and labels.
+
+```json
+{ "at": "spare data", "kind": "custom", "src": "scenes/why.js", "params": { "dots": 40 }, "images": ["assets/phone.png"] }
+```
+
+```js
+// scenes/why.js
+export function draw(t, api) {
+  const { ctx, width, colors, fonts } = api
+  const local = t - api.scene.start
+  ctx.fillStyle = colors.accent
+  ctx.font = `800 96px ${fonts.display}`
+  ctx.textAlign = 'center'
+  ctx.fillText('Spare data', width / 2, 700 - 40 * Math.max(0, 1 - local * 4))
+}
+```
+
+`draw` runs once per frame on a cleared canvas. **`t` is seconds in the whole video.** Work everything out from `t`: frames are drawn out of order and by several workers, so counters, timers, `Math.random()`, and `Date.now()` make the video flicker.
+
+| `api.` | What it gives you |
+| --- | --- |
+| `ctx`, `width`, `height` | The canvas, in video pixels |
+| `scene.start`, `.end`, `.duration` | When this scene is on screen |
+| `start(line, part?)`, `end(line, part?)` | Times of a story line or part, from `story.json` |
+| `speaker()` | Who is talking now, or `null` |
+| `mouth(speaker?)` | How open a mouth is now, 0 to 1, from the voice's loudness. 0 while someone else talks |
+| `params` | The scene's `params`, so one file can draw several scenes |
+| `image(path)` | A picture listed in the scene's `images` |
+| `random(seed)` | A fixed "random" number from 0 to 1 for that seed |
+| `colors`, `fonts` | Brand tokens, already recoloured for the scene's section |
+
+- Keep the code in `scenes/`. Files there can import each other. The background is transparent until you paint it.
+- Custom scenes start and end with a cut. Draw your own transitions, or use a section `wipe`.
+- `shotbook build` draws every custom scene in a hidden browser and reports `sceneIssues`: crashes, frames that change between draws, text cut off at the edges, and on 9:16, text where Instagram puts its own buttons (keep y 269 to 1248, x 65 to 1015). A crash also shows its message in the storyboard and makes `build` exit with 1.
+- It only measures text drawn straight onto `ctx`. Look at the storyboard for overlapping shapes and captions.
 
 ## Motion, sections & kinetic captions
 

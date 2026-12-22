@@ -337,6 +337,9 @@ export function renderSceneInnerHtml(
         <h2 class="sb-h2">${escapeHtml(input.label ?? scene.id)}</h2>
         <p class="sb-sub">${escapeHtml(input.note ?? input.title ?? scene.at)}</p>
       </div>`
+    // Drawn on its own page by custom/scene.ts
+    case 'custom':
+      return ''
     case 'endcard': {
       const theme = inferBrandTheme(brand)
       const fallbackLogo =

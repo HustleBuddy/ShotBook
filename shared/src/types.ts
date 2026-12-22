@@ -260,6 +260,7 @@ export type SceneKind =
   | 'split'
   | 'clip'
   | 'placeholder'
+  | 'custom'
   | 'terminal'
   | 'code'
   | 'chat'
@@ -336,6 +337,10 @@ export interface SceneInput {
   language?: string
   highlightLines?: number[]
   note?: string
+  /** Values a custom scene reads as `api.params`. */
+  params?: Record<string, unknown>
+  /** Pictures a custom scene draws with `api.image(path)`. */
+  images?: string[]
 }
 
 export interface ShotsDocument {

@@ -278,7 +278,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         lintCommand({ projectDir, json })
         break
       case 'build':
-        buildCommand({ projectDir, json })
+        await buildCommand({ projectDir, json })
         break
       case 'storyboard':
         storyboardCommand({

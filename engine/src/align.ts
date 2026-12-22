@@ -302,7 +302,9 @@ export function resolveScenes(
   }
 
   const lastWordEnd = words.at(-1)?.endSec ?? 0
-  const videoEnd = Math.max(transcript.durationSec ?? 0, lastWordEnd + tailPadSec)
+  // A story sets its own silence at the end
+  const storyEnd = transcript.lines ? transcript.durationSec : undefined
+  const videoEnd = storyEnd ?? Math.max(transcript.durationSec ?? 0, lastWordEnd + tailPadSec)
 
   for (let i = 0; i < resolved.length; i++) {
     const current = resolved[i]

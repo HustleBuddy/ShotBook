@@ -7,6 +7,8 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 ### Added
 
 - Story files: `shotbook tts story.json` voices a script line by line, with one voice per speaker and captions that can differ from the speech. Unchanged lines are reused from `audio/tts-cache/`, and the command prints how many characters were sent. Scenes can start on a story `line` and `part` instead of an `at` phrase.
+- Custom scenes: `"kind": "custom"` draws your own canvas code from `scenes/`, with helpers for story line times, voice-driven mouths, brand colours and fonts, and images. They work beside the built-in kinds.
+- `shotbook build` draws every custom scene in a hidden browser and warns about crashes, frames that would flicker, and text cut off at the edges or under Instagram's buttons.
 - Sarvam voices for Indian languages, in stories and with `shotbook tts --provider sarvam` (needs your own `SARVAM_API_KEY`), plus `--model` and `--language` for `tts`.
 - `shotbook pace [file]` scores how much a video moves (average motion, big moments, still time, first payoff, longest wait for a change, flashes) against a `calm`, `standard`, or `punchy` profile, and lists weak moments with the words spoken there and a suggested fix. The targets are a first calibration.
 - Motion for all 20 scene kinds: words and items land as they're spoken, a slow drift keeps scenes alive, and the camera pushes in when nothing else changes. It turns on with `pace.profile` in `brand/design.json`, or with `sections`. Other projects keep their current look.

@@ -53,6 +53,7 @@ function collectSceneMediaRefs(scene: SceneInput): string[] {
   if (typeof scene.right?.src === 'string' && scene.right.src.trim()) {
     refs.push(scene.right.src.trim())
   }
+  refs.push(...(scene.images ?? []))
   return refs
 }
 
@@ -88,6 +89,8 @@ function lintFlatStretches(opts: {
   const limitSec = PACE_TARGETS[profile].changeGapSec
   const sections = resolveSections(opts.resolved, opts.brand, opts.sections)
   return opts.resolved.flatMap((scene, index) => {
+    // Custom scenes draw their own motion, which only a render can measure
+    if (scene.kind === 'custom') return []
     const context = sceneMotionContext(opts.resolved, index, { ...opts, profile, sections })
     const changes = [...planSceneMotion(scene, context).changeSecs, context.durationSec]
     let fromSec = 0
@@ -128,7 +131,7 @@ export function lintProject(opts: {
   const hasScreenshots = Boolean(opts.assets?.assets.some((a) => a.kind === 'screenshot'))
 
   for (const scene of opts.resolved) {
-    if (scene.durationSec > maxHold + 0.25) {
+    if (scene.durationSec > maxHold + 0.25 && scene.kind !== 'custom') {
       issues.push({
         severity: 'warning',
         code: 'LONG_HOLD',
@@ -165,7 +168,7 @@ export function lintProject(opts: {
           code: 'MISSING_MEDIA',
           sceneId: scene.id,
           message: `${scene.id} references missing media file "${src}".`,
-          hint: 'Fix the path in shots.json or place the asset inside assets/.',
+          hint: 'Fix the path in shots.json, or add the file there.',
         })
       }
     }

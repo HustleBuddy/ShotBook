@@ -24,3 +24,9 @@ export function shortsSafeBottomPx(height: number): number {
 export function safeTextInsetPx(width: number): number {
   return Math.round(width * 0.012)
 }
+
+/**
+ * The part of a 9:16 frame Instagram Reels leaves clear, as fractions of the frame. It is wider than
+ * `SHORTS_SAFE_AREA`, which has to clear three apps at once.
+ */
+export const REELS_SAFE_AREA = { top: 0.14, bottom: 0.65, left: 0.06, right: 0.94 } as const

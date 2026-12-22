@@ -42,7 +42,7 @@ flowchart LR
 2. **Initialize from a starter.** `shotbook init` scaffolds `shotbook.json`, `brand/design.json`, `shots.json`, and working folders (`audio/`, `assets/`, `sfx/`).
 3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
 4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`).
-5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
+5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds, plus scenes you draw yourself on a canvas, sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
 6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks. `shotbook pace` scores how much the video moves and lists the moments that fall flat.
 
 ## Quick start
@@ -193,6 +193,7 @@ my-first-video/
 │   ├── captions.srt             # generated SubRip subtitles
 │   └── captions.ass             # brand-styled ASS captions
 ├── assets/                      # screenshots, recordings, and broll/stock_manifest.json
+├── scenes/                      # code for `custom` scenes (optional)
 ├── sfx/                         # .wav sound effects + optional manifest.json
 ├── shots.json                   # declarative beats anchored with exact `at` phrases
 ├── project/                     # compiled HyperFrames HTML scenes & shotbook-build.json

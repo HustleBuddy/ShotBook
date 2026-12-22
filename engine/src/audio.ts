@@ -22,6 +22,23 @@ export interface WavAnalysis {
 
 const PEAK_ALIGNED_NAMES = new Set(['whoosh', 'riser', 'swell', 'sweep'])
 
+/** How often voice loudness is sampled for characters' mouths. */
+export const VOICE_LEVELS_PER_SEC = 30
+
+/** Measure voice loudness from 0 (silent) to 1 (loud speech) over time, from mono samples. */
+export function measureVoiceLevels(samples: Int16Array, sampleRate: number): number[] {
+  const size = Math.max(1, Math.round(sampleRate / VOICE_LEVELS_PER_SEC))
+  const levels: number[] = []
+  for (let from = 0; from < samples.length; from += size) {
+    const part = samples.subarray(from, from + size)
+    let sum = 0
+    for (const sample of part) sum += sample * sample
+    levels.push(Math.sqrt(sum / part.length))
+  }
+  const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)] ?? 0
+  return levels.map((level) => (loud > 0 ? Math.min(1, level / loud) : 0))
+}
+
 /** Parse an uncompressed PCM/IEEE-float WAV buffer and measure peak, onset, and RMS. */
 export function analyzeWavPcm(bytes: Uint8Array): WavAnalysis {
   if (bytes.byteLength < 44) {
