@@ -42,7 +42,7 @@ ${c.bold('Setup & project')}
   skill [--off]            Install or remove the Shotbook skill for coding agents
 
 ${c.bold('Voice & media')}
-  tts [script.txt]         Optional voiceover via free Edge TTS or pluggable BYOK provider
+  tts [script|story.json]  Voiceover with free Edge TTS, Sarvam, or your own endpoint
   transcribe [audio]       Generate word-level timestamps (audio/words.json)
   tighten [audio]          Trim long pauses, normalize loudness, remap word timings
   captions [transcript]    Export .srt and styled .ass captions from word timestamps
@@ -191,6 +191,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
           provider: String(parsed.values.provider ?? 'edge'),
           voice: typeof parsed.values.voice === 'string' ? parsed.values.voice : undefined,
           rate: typeof parsed.values.rate === 'string' ? parsed.values.rate : undefined,
+          model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
+          language: typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
           projectDir,
           json,
         })

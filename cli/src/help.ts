@@ -47,14 +47,21 @@ Install the Shotbook skill into detected coding agents.
   --off                    Remove the installed skill copies
   --quiet                  Print nothing on success`,
 
-  tts: `Usage: shotbook tts [script.txt] [options] [--json]
+  tts: `Usage: shotbook tts [script.txt | story.json] [options] [--json]
 
 Generate a voiceover. Edge TTS also writes script-exact audio/words.json.
 
-  --provider <edge|custom> Edge TTS (free, default) or your BYOK endpoint from .env
+A story.json has several lines, each with its own speaker. Its voices are set in
+the file, so only --out and --words apply. It writes audio/voice_tight.wav and
+audio/words_tight.json, and reuses unchanged lines from audio/tts-cache.
+
+  --provider <name>        edge (free, default), sarvam (needs SARVAM_API_KEY),
+                           or custom (your endpoint from .env)
   --voice <name>           Voice, e.g. en-US-AndrewNeural or en-IN-PrabhatNeural
                            (list them with: edge-tts --list-voices)
   --rate <percent>         Speaking rate, e.g. "+5%"
+  --model <name>           Provider model, e.g. bulbul:v3 (sarvam, custom)
+  --language <code>        Spoken language, e.g. hi-IN (sarvam, custom)
   --out <file>             Audio output (default audio/voice.mp3)
   --words <file>           Word timings output (default audio/words.json)
   --no-words               Skip writing word timings`,

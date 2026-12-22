@@ -71,6 +71,18 @@ Creator has voiceover?
 2. **Free Edge TTS fallback**: When a creator only has a script and wants a fast draft or faceless narration, `shotbook tts` uses free zero-key **Edge TTS** by default (streaming native `WordBoundary` timings directly into script-exact `audio/words.json` without needing Whisper), or delegates to any user-configured `TtsProvider` adapter via BYOK.
 3. **Transcribe & tighten**: Local Whisper (`faster-whisper`) writes word-level timestamps for creator recordings or custom TTS; FFmpeg trims long pauses cleanly, normalizes voice loudness, and maps timings into `words_tight.json` alongside a pacing/gap summary.
 
+#### Stories with several voices
+
+```text
+story.json ─▶ parseStory (engine/src/story.ts) ─▶ worker `story` ─▶ audio/voice_tight.wav
+              checks it, fills in defaults          one clip per line     audio/words_tight.json
+                                                    audio/tts-cache/      (words + `lines`)
+```
+
+- `shotbook tts story.json` speaks each line in its speaker's voice, then trims, levels, and joins the clips. A clip's file name is a hash of its text and voice settings, so only changed lines are sent again.
+- `words_tight.json` holds the caption words as usual, plus `lines`: when every line and part starts and ends. Scenes can start on a `line` and `part` instead of an `at` phrase.
+- Edge gives exact word times. For other providers, a part starts at the pause nearest to where its text should begin, and `starts` overrides the guess.
+
 ### 3. Scene compilation (`shotbook build`)
 
 1. Loads `brand/design.json` (colors, fonts, caption style, SFX preferences, max hold duration) and the project's `shots.json` (or `shots.ts`).

@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { buildCaptionGroups, formatAssFromCues, formatSrtFromCues } from '@shotbook/engine'
-import { CliError, info, ok, printSuccess, warn } from '../output.ts'
+import { CliError, info, ok, printSuccess, table, warn } from '../output.ts'
 import {
   aspectToDimensions,
   loadBrandDesign,
   loadProjectConfig,
+  loadStory,
   loadTranscript,
   resolveProjectDir,
   resolveVoicePath,
@@ -20,6 +21,8 @@ export function ttsCommand(opts: {
   provider: string
   voice?: string
   rate?: string
+  model?: string
+  language?: string
   projectDir?: string
   json: boolean
 }): void {
@@ -31,6 +34,11 @@ export function ttsCommand(opts: {
       `No script file found at ${scriptFile}.`,
       'Provide your own recorded `audio/voice.mp3` or create `script.txt` and re-run `shotbook tts`.',
     )
+  }
+
+  if (extname(scriptFile).toLowerCase() === '.json') {
+    storyVoiceCommand(scriptFile, projectDir, opts)
+    return
   }
 
   const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'voice.mp3'))
@@ -45,6 +53,8 @@ export function ttsCommand(opts: {
   if (wordsFile) args.push('--words', wordsFile)
   if (opts.voice) args.push(`--voice=${opts.voice}`)
   if (opts.rate) args.push(`--rate=${opts.rate}`)
+  if (opts.model) args.push('--model', opts.model)
+  if (opts.language) args.push('--language', opts.language)
 
   const data = runPythonWorker<{
     provider: string
@@ -68,6 +78,61 @@ export function ttsCommand(opts: {
   } else {
     info('\n  Next: shotbook transcribe audio/voice.mp3')
   }
+}
+
+/** Speak a story file, one clip per line, and write the finished voice with its timings. */
+function storyVoiceCommand(
+  storyFile: string,
+  projectDir: string,
+  opts: { outPath?: string; wordsOutPath?: string; json: boolean },
+): void {
+  const story = loadStory(storyFile)
+  // The result is already trimmed and levelled, so it takes the place of `shotbook tighten`
+  const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'voice_tight.wav'))
+  const wordsFile = resolve(projectDir, opts.wordsOutPath ?? join('audio', 'words_tight.json'))
+  const data = runPythonWorker<{
+    outFile: string
+    wordsFile: string
+    durationSec: number
+    lineCount: number
+    clips: { made: number; reused: number }
+    characters: {
+      sent: number
+      reused: number
+      byProvider: Record<string, { sent: number; reused: number }>
+    }
+    lines: Array<{ id: string; speaker: string; startSec: number; endSec: number }>
+  }>(
+    'story',
+    [
+      ...['--out', outFile, '--words', wordsFile],
+      ...['--cache', join(projectDir, 'audio', 'tts-cache')],
+    ],
+    projectDir,
+    JSON.stringify(story),
+  )
+  if (opts.json) {
+    printSuccess(data, true)
+    return
+  }
+
+  ok(`Voiced ${data.lineCount} lines (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
+  info(`  Line and word timings -> ${data.wordsFile}`)
+  info(`  Clips: ${data.clips.made} new, ${data.clips.reused} reused from audio/tts-cache`)
+  for (const [provider, used] of Object.entries(data.characters.byProvider)) {
+    info(`  Characters (${provider}): ${used.sent} sent, ${used.reused} reused`)
+  }
+  const rows = data.lines.map((line) => [
+    `  ${line.id}`,
+    line.speaker,
+    `${line.startSec.toFixed(2)}s to ${line.endSec.toFixed(2)}s`,
+  ])
+  info(`\n${table(rows)}\n`)
+  const cfg = loadProjectConfig(projectDir)
+  if ((cfg.voice || cfg.transcript) && !opts.outPath) {
+    warn('shotbook.json sets its own `voice` or `transcript`. Remove them to use this voice.')
+  }
+  info('\n  Next: shotbook build')
 }
 
 export function transcribeCommand(opts: {

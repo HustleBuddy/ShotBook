@@ -63,6 +63,7 @@ Starters:
 | Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
+| Make a story with several voices, captions that differ from the speech, and scenes timed to `story.json` lines | [references/story-reel.md](references/story-reel.md) |
 | Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
 | Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
@@ -77,7 +78,8 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
-   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`, with a `--voice` matching the script's language and accent), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider custom`, run `shotbook transcribe` afterward.
+   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`, with a `--voice` matching the script's language and accent), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider sarvam` or `custom`, run `shotbook transcribe` afterward.
+   - Several speakers, or captions in another language than the voice: write `story.json` and run `shotbook tts story.json --json` instead (`references/story-reel.md`).
 4. **Transcribe (if recorded/custom) & tighten:**
    - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`. Pass `--language <code>` (e.g. `en`, `hi`) whenever narration is not plain English; for mixed-language scripts such as Hinglish, follow `references/script-and-audio.md` §3a before writing any `at` phrase.
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`) and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`) directly so you can audit gaps (`> 4 s` internal / `> 5 s` tail) without extra shell scripts.
@@ -101,7 +103,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 ## Guardrails
 
 - **Own voice first:** Never force synthetic TTS if the user wants to record or already supplied `audio/voice.*`.
-- **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy.
+- **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy. In a story, on-screen text matches the `caption` the creator approved.
 - **No guessing:** When brand handles, local paths, voice choice, or missing recordings are ambiguous, ask crisp option questions.
 - **No leaked secrets:** Never print, log, or commit API keys. Optional keys stay in the user's own `.env` and are read only by the local CLI.
 - **Verify before claiming ready:** Never report audio levels without `shotbook check --json` or visual polish without checking storyboard and rendered frames.

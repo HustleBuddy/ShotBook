@@ -54,7 +54,7 @@ def compute_keep_segments(total_duration: float, cuts: list[tuple[float, float]]
     return [(s, e) for s, e in keeps if e - s > 0.02]
 
 
-def _shift_timestamp(t: float, cuts: list[tuple[float, float]]) -> float:
+def shift_timestamp(t: float, cuts: list[tuple[float, float]]) -> float:
     removed = 0.0
     for c_start, c_end in sorted(cuts):
         if t <= c_start:
@@ -77,8 +77,8 @@ def remap_transcript_for_cuts(
     for seg in transcript.get("segments", []):
         new_words = []
         for w in seg.get("words", []):
-            ns = _shift_timestamp(float(w["startSec"]), cuts)
-            ne = max(ns + 0.02, _shift_timestamp(float(w["endSec"]), cuts))
+            ns = shift_timestamp(float(w["startSec"]), cuts)
+            ne = max(ns + 0.02, shift_timestamp(float(w["endSec"]), cuts))
             new_words.append({"word": w["word"], "startSec": ns, "endSec": round(ne, 3)})
         if new_words:
             new_segments.append(

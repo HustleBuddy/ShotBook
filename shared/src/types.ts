@@ -17,7 +17,7 @@ export interface ErrorEnvelope {
 
 export type AspectRatio = '16:9' | '9:16' | '1:1'
 
-export type TtsProviderName = 'edge' | 'custom'
+export type TtsProviderName = 'edge' | 'sarvam' | 'custom'
 
 export interface ProjectConfig {
   schemaVersion: number
@@ -154,6 +154,12 @@ export interface TranscriptWord {
   word: string
   startSec: number
   endSec: number
+  /** Story line this word belongs to, so captions never run from one line into the next. */
+  line?: string
+  /** Marked with `*stars*` in a story caption, so kinetic captions colour it. */
+  accent?: boolean
+  /** Usable as an anchor but left out of captions. */
+  hidden?: boolean
 }
 
 export interface TranscriptSegment {
@@ -163,10 +169,79 @@ export interface TranscriptSegment {
   words: TranscriptWord[]
 }
 
+/** One stretch of a story line: what the voice said and what the caption showed. */
+export interface TimedPart {
+  startSec: number
+  endSec: number
+  say: string
+  caption: string
+}
+
+/** When one story line was spoken. */
+export interface TimedLine {
+  id: string
+  speaker: string
+  language?: string
+  startSec: number
+  endSec: number
+  parts: TimedPart[]
+}
+
 export interface TranscriptDocument {
   language?: string
   durationSec?: number
   segments: TranscriptSegment[]
+  /** Written by `shotbook tts story.json`. Other transcripts don't have lines. */
+  lines?: TimedLine[]
+}
+
+export interface StoryPart {
+  /** Spoken text. */
+  say: string
+  /** On-screen text. Defaults to `say`. An empty string shows nothing. */
+  caption: string
+}
+
+export interface StoryVoice {
+  provider: TtsProviderName
+  voice?: string
+  /** 1 is the voice's normal speed. */
+  pace: number
+  model?: string
+  /** Spoken language, for example `hi-IN`. */
+  language?: string
+  temperature?: number
+}
+
+export interface StoryLine {
+  id: string
+  speaker: string
+  parts: StoryPart[]
+  language?: string
+  /** Silence after this line. */
+  gapSec: number
+  /** False keeps this line out of captions, for lines whose words are already on a card. */
+  captions: boolean
+  /** Where each part starts, in seconds from the start of the line, when the guess is off. */
+  starts?: number[]
+}
+
+export interface StorySource {
+  claim: string
+  url: string
+}
+
+/** A checked `story.json` with every default filled in. */
+export interface StoryDocument {
+  title?: string
+  language?: string
+  leadSec: number
+  outroSec: number
+  /** Longer pauses inside a line are shortened to this. */
+  maxPauseSec: number
+  voices: Record<string, StoryVoice>
+  lines: StoryLine[]
+  sources: StorySource[]
 }
 
 export type SceneKind =
@@ -226,7 +301,12 @@ export interface SfxCue {
 
 export interface SceneInput {
   id?: string
-  at: string
+  /** Exact words where the scene starts. Story projects can use `line` instead. */
+  at?: string
+  /** ID of the story line where the scene starts. */
+  line?: string
+  /** Which part of `line` the scene starts on, counting from 0. */
+  part?: number
   kind: SceneKind
   sfx?: string | SfxCue
   stopDownSec?: number

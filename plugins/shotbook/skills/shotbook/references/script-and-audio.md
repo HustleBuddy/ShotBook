@@ -24,7 +24,12 @@ Never default to synthetic TTS without confirming with the creator first:
    shotbook tts script.txt --provider edge --voice en-US-AndrewNeural --json
    ```
    Optional `--rate "+5%"` adjusts cadence without distorting pitch. Edge TTS streams native `WordBoundary` timings and automatically writes script-exact `audio/words.json` plus `summary` (`wordCount`, `durationSec`, `wpm`, `tailGapSec`, `largeGaps`) — **skip `shotbook transcribe` for Edge TTS**.
-3. **Optional BYOK provider:** If the creator uses a custom HTTP TTS endpoint (configured via `.env`: `SHOTBOOK_TTS_URL`, `TTS_API_KEY`, optional `SHOTBOOK_TTS_VOICE`), run:
+3. **Optional Sarvam voices (Indian languages):** needs the creator's own `SARVAM_API_KEY` and may cost money, so ask first:
+   ```bash
+   shotbook tts script.txt --provider sarvam --model bulbul:v3 --voice shubh --language hi-IN --json
+   ```
+   Then transcribe it like a recording. For several speakers, use `story.json` ([story-reel.md](story-reel.md)).
+4. **Optional BYOK provider:** If the creator uses a custom HTTP TTS endpoint (configured via `.env`: `SHOTBOOK_TTS_URL`, `TTS_API_KEY`, optional `SHOTBOOK_TTS_VOICE`), run:
    ```bash
    shotbook tts script.txt --provider custom --json
    ```

@@ -8,6 +8,7 @@ import {
   DEFAULT_BRAND,
   type SceneInput,
   type SectionInput,
+  type TranscriptDocument,
 } from '@shotbook/shared'
 import { flattenWords, resolveScenes } from '../src/align.ts'
 import { compileProject } from '../src/compiler.ts'
@@ -57,11 +58,12 @@ function build(
     sections?: SectionInput[]
     counter?: CounterInput
     scenes?: SceneInput[]
+    transcript?: TranscriptDocument
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'shotbook-layers-'))
   dirs.push(dir)
-  const transcript = transcriptOf(SCRIPT)
+  const transcript = opts.transcript ?? transcriptOf(SCRIPT)
   const result = compileProject({
     projectDir: dir,
     title: 'Layers',
@@ -205,6 +207,18 @@ describe('kinetic captions', () => {
     const words = [...html.matchAll(/<span id="cap-[^"]+"[^>]*>([^<]+)<\/span>/g)].map((m) => m[1])
     expect(words.join(' ')).toBe('Every frame follows your voice today Captions land on time')
     expect(html).toContain('window.__timelines["captions"]')
+  })
+
+  test('colours words starred in a story caption', () => {
+    const transcript = transcriptOf('Codes keep spare data')
+    for (const word of transcript.segments[0]?.words ?? []) word.accent = word.word === 'spare'
+    const { read } = build({
+      brand: brandWith({ mode: 'kinetic' }, { profile: 'punchy' }),
+      scenes: [{ at: 'Codes', kind: 'callout', title: 'Codes' }],
+      transcript,
+    })
+    const accents = [...read('captions.html').matchAll(/class="sb-kin-accent"[^>]*>([^<]+)</g)]
+    expect(accents.map((m) => m[1])).toEqual(['spare'])
   })
 })
 

@@ -103,7 +103,7 @@ export function buildCaptionGroups(
   input: TranscriptDocument | TranscriptWord[],
   opts: CaptionGroupOptions = {},
 ): CaptionCue[] {
-  const words = extractWords(input)
+  const words = extractWords(input).filter((w) => !w.hidden)
   if (words.length === 0) return []
 
   const maxWords = Math.max(1, Math.min(14, Math.round(opts.maxWordsPerCue ?? 6)))
@@ -129,13 +129,16 @@ export function buildCaptionGroups(
         (sec) => prev.startSec < sec - 0.02 && word.startSec >= sec - 0.02,
       )
 
-      if (hitLimit || hitSentence || hitClause || hitPause || hitBreak) {
+      const hitLine = prev.line !== word.line
+
+      if (hitLimit || hitSentence || hitClause || hitPause || hitBreak || hitLine) {
         rawGroups.push(current)
         current = []
       }
     }
 
     current.push({
+      ...word,
       word: word.word.trim(),
       startSec: roundMs(Math.max(0, word.startSec)),
       endSec: roundMs(Math.max(word.startSec + 0.05, word.endSec)),

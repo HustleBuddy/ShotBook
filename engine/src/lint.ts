@@ -6,6 +6,7 @@ import type {
   ResolvedScene,
   SceneInput,
   SectionInput,
+  StoryDocument,
   TranscriptDocument,
 } from '@shotbook/shared'
 import { findCueWordSec, flattenWords } from './align.ts'
@@ -13,6 +14,7 @@ import { resolveCaptionLayout } from './captions.ts'
 import { PACE_TARGETS } from './pace.ts'
 import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
 import { resolveSections } from './sections.ts'
+import { lintStory } from './story.ts'
 
 export interface ProjectLintIssue {
   severity: 'error' | 'warning'
@@ -119,6 +121,7 @@ export function lintProject(opts: {
   width: number
   height: number
   sections?: SectionInput[]
+  story?: StoryDocument
 }): ProjectLintReport {
   const issues: ProjectLintIssue[] = []
   const maxHold = opts.brand.pace.maxHoldSec
@@ -169,6 +172,7 @@ export function lintProject(opts: {
   }
 
   issues.push(...lintUnspokenCues(opts.resolved), ...lintFlatStretches(opts))
+  if (opts.story) issues.push(...lintStory(opts.story, opts.transcript))
 
   const { captions } = opts.brand
   if (

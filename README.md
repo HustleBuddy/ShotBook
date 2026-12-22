@@ -161,7 +161,8 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook init [starter] [dir]` | Scaffold a project (`saas-demo`, `short-reel`, `explainer`; or `--brand-only`) |
 | `shotbook brand [check\|preview\|init]` | Validate WCAG contrast, render `brand/preview.html`, or scaffold `brand/` |
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
-| `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`, emitting `audio/words.json` natively via `WordBoundary`) or BYOK HTTP (`--provider custom`) |
+| `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`, emitting `audio/words.json` natively via `WordBoundary`), Sarvam (`--provider sarvam`), or BYOK HTTP (`--provider custom`) |
+| `shotbook tts story.json` | Voice a story line by line: one voice per speaker, captions that can differ from the speech, and unchanged lines reused from `audio/tts-cache/` |
 | `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` (for human recordings or custom TTS) |
 | `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
@@ -220,7 +221,7 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
         (worker/)               (engine/)
     Python 3.10+ stdio      TypeScript modules
     - faster-whisper        - sequential word aligner
-    - edge-tts / BYOK TTS   - 19 HTML/CSS scene builders
+    - edge-tts / BYOK TTS   - 20 HTML/CSS scene builders
     - ffmpeg tighten        - WAV PCM SFX peak alignment
     - stock (Pexels/Wiki)   - ebur128 audio & sampled frame audit
                                    |
@@ -238,7 +239,7 @@ Shotbook keeps orchestration and deterministic scene/audio logic in TypeScript, 
 | `engine/` | Word-cue aligner, 20-kind HTML/CSS scene compiler, WCAG brand/asset checker, SRT/ASS & live captions, WAV PCM/audio & frame verifier |
 | `worker/` | Python adapters for `faster-whisper`, `edge-tts` / custom HTTP TTS, FFmpeg pause tightening, and SSRF-safe stock search |
 | `starters/` | Zero-edit sample projects (`saas-demo`, `short-reel`, `explainer`) |
-| `skills/shotbook/` | Modular agent skill (`SKILL.md` + 5 workflow guides in `references/`) installed via `shotbook skill` |
+| `skills/shotbook/` | Modular agent skill (`SKILL.md` + 6 workflow guides in `references/`) installed via `shotbook skill` |
 | `plugins/shotbook/` | Claude Code plugin (manifest, icon, and a synced copy of the skill) listed by `.claude-plugin/marketplace.json` |
 
 For detailed flows and design rationale, see [docs/architecture.md](docs/architecture.md).
@@ -280,7 +281,7 @@ See [docs/roadmap.md](docs/roadmap.md) for delivery gates and success metrics.
 | [Tech Stack](docs/tech-stack.md) | Technology choices and external dependencies |
 | [Architecture](docs/architecture.md) | System boundaries and execution flows |
 | [Roadmap](docs/roadmap.md) | Phases 1–4, milestones, and business model |
-| [Decisions](docs/decisions.md) | Architecture decision log (`D-001`–`D-011`) |
+| [Decisions](docs/decisions.md) | Architecture decision log |
 | [Writing Style](docs/writing-style.md) | CLI copy, error messages, and documentation tone |
 | [Agent Skill](skills/shotbook/SKILL.md) | Agent workflow skill installed by `shotbook skill` |
 | [AGENTS.md](AGENTS.md) | Repository guide for AI coding agents and contributors |

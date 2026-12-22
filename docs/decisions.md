@@ -115,6 +115,13 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Why:** "Feels flat" needs a number an agent can act on, and one bar for every video would push tutorials to reel speed. Flashing is a safety limit, so it isn't optional.
 - **Trade-off:** The score measures movement, not quality, and doesn't predict views. The targets come from Shotbook's own renders and one reference reel. They still need checking against at least five videos ranked by a person.
 
+### D-015: Story files with one voice per speaker and a clip cache
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** `story.json` holds lines with an id, a speaker, and parts, where each part has its own spoken text and caption. `shotbook tts story.json` writes the same `voice_tight.wav` and `words_tight.json` other projects use, plus line timings. Sarvam joins Edge as a built-in provider, always optional. On-screen text in a story matches the caption the creator wrote, not the spoken words.
+- **Why:** Multilingual reels often speak one language and caption another, and dialogue needs more than one voice. Writing the usual files means every later command works unchanged. The cache stops a one-word fix from paying for the whole script again.
+- **Trade-off:** Providers without word timings need a guess for where parts start, corrected by hand with `starts`. The exact-words rule now has one exception, which the creator approves by writing the caption.
+
 ---
 
 ## Open questions

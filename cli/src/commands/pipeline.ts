@@ -40,6 +40,7 @@ import {
   aspectToDimensions,
   loadBrandDesign,
   loadProjectConfig,
+  loadProjectStory,
   loadSfxManifest,
   loadShots,
   loadTranscript,
@@ -137,6 +138,7 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     width,
     height,
     sections: shots.sections,
+    story: loadProjectStory(projectDir, transcript),
   })
 
   const compiled = compileProject({
@@ -204,6 +206,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
     width: shots.width ?? dims.width,
     height: shots.height ?? dims.height,
     sections: shots.sections,
+    story: loadProjectStory(projectDir, transcript),
   })
 
   if (!report.passed) process.exitCode = 1

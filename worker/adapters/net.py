@@ -13,6 +13,13 @@ MAX_RESPONSE_BYTES = 25 * 1024 * 1024
 BLOCKED_HOST_SUFFIXES = (".local", ".internal", ".localhost")
 
 
+class HttpError(WorkerError):
+    """An HTTP error reply, with the start of its body so callers can explain it."""
+
+    status: int = 0
+    body: bytes = b""
+
+
 def _is_disallowed_ip(ip_str: str) -> bool:
     addr = ipaddress.ip_address(ip_str)
     return (
@@ -125,11 +132,14 @@ def open_safe_https(
                 chunks.append(chunk)
             return b"".join(chunks), content_type
     except urllib.error.HTTPError as exc:
-        raise WorkerError(
+        err = HttpError(
             "HTTP_ERROR",
             f"Remote server returned HTTP {exc.code} for {urllib.parse.urlparse(url).hostname}.",
             "Verify API credentials, query parameters, and endpoint availability.",
-        ) from exc
+        )
+        err.status = exc.code
+        err.body = exc.read(4096)
+        raise err from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise WorkerError(
             "NETWORK_ERROR",

@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { analyzeWavPcm, isPaceProfile } from '@shotbook/engine'
+import { analyzeWavPcm, isPaceProfile, parseStory } from '@shotbook/engine'
 import {
   type AspectRatio,
   type BrandCaptionOverrides,
@@ -14,6 +14,7 @@ import {
   type ProjectConfig,
   type SfxManifestEntry,
   type ShotsDocument,
+  type StoryDocument,
   type TranscriptDocument,
 } from '@shotbook/shared'
 import { CliError } from './output.ts'
@@ -30,9 +31,15 @@ export interface CommandBinaryOutput {
   stderr: string
 }
 
-export function runCommand(cmd: string, args: string[], cwd?: string): CommandOutput {
+export function runCommand(
+  cmd: string,
+  args: string[],
+  cwd?: string,
+  input?: string,
+): CommandOutput {
   const result = spawnSync(cmd, args, {
     cwd,
+    input,
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -562,6 +569,20 @@ export function loadTranscript(
   }
 }
 
+/** Load and check a story file. */
+export function loadStory(storyPath: string): StoryDocument {
+  return parseStory(readJsonFile(storyPath, 'story.json'))
+}
+
+/** Load the story behind this voiceover, if `shotbook tts story.json` made it. */
+export function loadProjectStory(
+  projectDir: string,
+  transcript: TranscriptDocument,
+): StoryDocument | undefined {
+  const storyPath = join(projectDir, 'story.json')
+  return transcript.lines && existsSync(storyPath) ? loadStory(storyPath) : undefined
+}
+
 export function resolveVoicePath(projectDir: string, explicit?: string): string | undefined {
   const candidates = explicit
     ? [resolve(projectDir, explicit)]
@@ -684,6 +705,7 @@ export function runPythonWorker<T extends Record<string, unknown>>(
   subcommand: string,
   args: string[],
   cwd?: string,
+  input?: string,
 ): T {
   const py = findPythonCommand()
   if (!py) {
@@ -702,7 +724,7 @@ export function runPythonWorker<T extends Record<string, unknown>>(
     )
   }
 
-  const res = runCommand(py.cmd, [...py.prefixArgs, workerScript, subcommand, ...args], cwd)
+  const res = runCommand(py.cmd, [...py.prefixArgs, workerScript, subcommand, ...args], cwd, input)
   const lines = res.stdout
     .trim()
     .split(/\r?\n/)

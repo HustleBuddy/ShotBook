@@ -1,6 +1,7 @@
 import type {
   ResolvedScene,
   SceneInput,
+  TimedLine,
   TranscriptDocument,
   TranscriptWord,
 } from '@shotbook/shared'
@@ -71,8 +72,8 @@ export function joinSplitNumbers(words: TranscriptWord[]): TranscriptWord[] {
     const prev = out.at(-1)
     if (prev && NUMBER_HEAD_RE.test(prev.word.trim()) && NUMBER_TAIL_RE.test(word.word.trim())) {
       out[out.length - 1] = {
+        ...prev,
         word: `${prev.word.trim()}${word.word.trim()}`,
-        startSec: prev.startSec,
         endSec: Math.max(prev.endSec, word.endSec),
       }
     } else {
@@ -173,6 +174,76 @@ function validateSceneId(rawId: string | undefined, idx: number, seen: Set<strin
   return id
 }
 
+/** Find when a line, or one of its parts, starts and ends. */
+export function findLineSpan(
+  lines: TimedLine[] | undefined,
+  id: string,
+  part?: number,
+): { startSec: number; endSec: number; text: string } {
+  if (!lines || lines.length === 0) {
+    throw new AlignError(
+      'NO_STORY_LINES',
+      `"${id}" is a story line, but this voiceover has no line timings.`,
+      'Run `shotbook tts story.json`, or use `at` with spoken words instead.',
+    )
+  }
+  const line = lines.find((l) => l.id === id)
+  if (!line) {
+    throw new AlignError(
+      'UNKNOWN_LINE',
+      `There's no story line called "${id}".`,
+      `Use one of: ${lines.map((l) => l.id).join(', ')}.`,
+    )
+  }
+  if (part === undefined) {
+    const text = line.parts.map((p) => p.caption || p.say).join(' ')
+    return { startSec: line.startSec, endSec: line.endSec, text }
+  }
+  const found = line.parts[part]
+  if (!found) {
+    throw new AlignError(
+      'UNKNOWN_PART',
+      `Line "${id}" has no part ${part}.`,
+      `Parts count from 0, so use 0${line.parts.length > 1 ? ` to ${line.parts.length - 1}` : ''}.`,
+    )
+  }
+  return { startSec: found.startSec, endSec: found.endSec, text: found.caption || found.say }
+}
+
+/** Find where a scene starts, from its story `line` or from its spoken `at` words. */
+function resolveSceneStart(
+  scene: SceneInput,
+  id: string,
+  words: TranscriptWord[],
+  cursor: number,
+  normalizedWords: Array<{ token: string; origIdx: number }>,
+  transcript: TranscriptDocument,
+): { text: string; startSec: number; wordIndex: number; nextWordIndex: number } {
+  if (scene.line === undefined) {
+    const at = scene.at ?? ''
+    const wordIndex = findPhraseIndex(words, at, cursor, normalizedWords)
+    const startSec = words[wordIndex]?.startSec ?? 0
+    return { text: at, startSec, wordIndex, nextWordIndex: wordIndex + 1 }
+  }
+  if (scene.at !== undefined) {
+    throw new AlignError(
+      'TWO_ANCHORS',
+      `${id} has both \`at\` and \`line\`, so its start is unclear.`,
+      'Keep one of them.',
+    )
+  }
+  const span = findLineSpan(transcript.lines, scene.line, scene.part ?? 0)
+  const found = words.findIndex((w) => w.startSec >= span.startSec - 0.002)
+  const wordIndex = found < 0 ? words.length : found
+  const ownsWord = (words[wordIndex]?.startSec ?? Number.POSITIVE_INFINITY) < span.endSec
+  return {
+    text: span.text,
+    startSec: span.startSec,
+    wordIndex,
+    nextWordIndex: ownsWord ? wordIndex + 1 : wordIndex,
+  }
+}
+
 /** Resolve all declarative scenes sequentially against word-level transcript timings. */
 export function resolveScenes(
   scenes: SceneInput[],
@@ -205,19 +276,25 @@ export function resolveScenes(
     const scene = scenes[idx]
     if (!scene) continue
     const id = validateSceneId(scene.id, idx, seenIds)
-    const wordIdx = findPhraseIndex(words, scene.at, cursor, normalizedWords)
-    const startWord = words[wordIdx]
-    if (!startWord) continue
-    cursor = wordIdx + 1
+    const start = resolveSceneStart(scene, id, words, cursor, normalizedWords, transcript)
+    const before = resolved.at(-1)
+    if (scene.line !== undefined && before && start.startSec <= before.startSec) {
+      throw new AlignError(
+        'SCENE_OUT_OF_ORDER',
+        `${id} starts at ${start.startSec.toFixed(2)}s, which isn't after ${before.id} (${before.startSec.toFixed(2)}s).`,
+        'List scenes in spoken order, each with its own starting point.',
+      )
+    }
+    cursor = start.nextWordIndex
 
     resolved.push({
       index: idx,
       id,
       kind: scene.kind,
-      at: scene.at,
-      wordIndex: wordIdx,
-      startSec: roundMs(startWord.startSec),
-      endSec: roundMs(startWord.endSec),
+      at: start.text,
+      wordIndex: start.wordIndex,
+      startSec: roundMs(start.startSec),
+      endSec: roundMs(start.startSec),
       durationSec: 0,
       words: [],
       input: scene,

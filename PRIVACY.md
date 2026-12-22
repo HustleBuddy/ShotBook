@@ -17,6 +17,8 @@ Shotbook makes network requests only for steps you or your agent run, and only t
 | Websites, YouTube or Instagram pages you name | Brand onboarding | Ordinary page requests to the URLs you give |
 | Pexels API | `shotbook stock`, only if you set `PEXELS_API_KEY` | Your search query and your own API key |
 | Wikimedia Commons API | `shotbook stock` fallback | Your search query |
+| Microsoft Edge text-to-speech | `shotbook tts` with an `edge` voice (the default) | Your script text |
+| Sarvam API | `shotbook tts` with a `sarvam` voice, only if you set `SARVAM_API_KEY` | Your script text and your own API key |
 | A text-to-speech endpoint you configure | Voiceover, only if you set `SHOTBOOK_TTS_URL` | Your script text and your own `TTS_API_KEY` |
 | Google Fonts, jsDelivr (GSAP) | Rendering, when a scene uses them | Standard font and script requests, no project content |
 | Hugging Face | First transcription | Download of the Whisper model, no audio |

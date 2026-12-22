@@ -19,6 +19,14 @@ def main() -> int:
     p_tts.add_argument("--provider", default="edge")
     p_tts.add_argument("--voice")
     p_tts.add_argument("--rate", default="+0%")
+    p_tts.add_argument("--model")
+    p_tts.add_argument("--language")
+
+    # The checked story arrives as JSON on stdin
+    p_story = sub.add_parser("story")
+    p_story.add_argument("--out", required=True)
+    p_story.add_argument("--words", required=True)
+    p_story.add_argument("--cache", required=True)
 
     p_tr = sub.add_parser("transcribe")
     p_tr.add_argument("--audio", required=True)
@@ -51,6 +59,17 @@ def main() -> int:
                 voice=args.voice,
                 rate=args.rate,
                 words_out_path=pathlib.Path(args.words) if args.words else None,
+                model=args.model,
+                language=args.language,
+            )
+        elif args.cmd == "story":
+            from adapters.story import build_story_voice
+
+            data = build_story_voice(
+                json.loads(sys.stdin.buffer.read().decode("utf8")),
+                pathlib.Path(args.out),
+                pathlib.Path(args.words),
+                pathlib.Path(args.cache),
             )
         elif args.cmd == "transcribe":
             from adapters.transcribe import transcribe_audio

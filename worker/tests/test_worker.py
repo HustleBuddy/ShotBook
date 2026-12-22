@@ -1,5 +1,9 @@
 """Unit tests for Shotbook Python media worker adapters."""
 
+import array
+import base64
+import json
+import math
 import pathlib
 import sys
 
@@ -8,7 +12,10 @@ import pytest
 WORKER_DIR = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WORKER_DIR))
 
+from adapters import story as story_adapter
+from adapters import tts as tts_adapter
 from adapters.env import load_env_key
+from adapters.net import HttpError
 from adapters.stock import is_commercial_license_safe, slugify, validate_public_https_url
 from adapters.tighten import (
     compute_keep_segments,
@@ -22,7 +29,7 @@ from adapters.transcript_utils import (
     join_split_numbers,
     summarize_transcript,
 )
-from adapters.tts import WorkerError, synthesize_tts
+from adapters.tts import WorkerError, run_sarvam_tts, synthesize_tts
 
 
 def test_env_key_lookup(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -247,3 +254,162 @@ def test_synthesize_tts_writes_words_json_from_edge_boundaries(
     assert res["wordsFile"] == str(out_words)
     assert res["wordCount"] == 2
     assert res["summary"]["tailGapSec"] == 0.15
+
+
+def _tone(*parts: tuple[float, float]) -> array.array:
+    """Build a clip from `(seconds, loudness)` stretches."""
+    out = array.array("h")
+    for seconds, level in parts:
+        for i in range(round(seconds * story_adapter.RATE)):
+            out.append(int(level * 32767 * math.sin(i * 0.05)))
+    return out
+
+
+def test_sarvam_request_and_key_stay_private(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: dict = {}
+
+    def fake_post(url, headers, data, **_kwargs):
+        sent.update(url=url, headers=headers, body=json.loads(data))
+        return json.dumps({"audios": [base64.b64encode(b"RIFF").decode()]}).encode(), "json"
+
+    monkeypatch.setenv("SARVAM_API_KEY", "sk-test-only")
+    monkeypatch.setattr(tts_adapter, "open_safe_https", fake_post)
+    out = tmp_path / "clip.wav"
+    run_sarvam_tts("नमस्ते", out, voice="shubh", pace=1.1, model="bulbul:v3", language="hi-IN")
+    assert out.read_bytes() == b"RIFF"
+    assert sent["headers"]["api-subscription-key"] == "sk-test-only"
+    assert sent["body"] == {
+        "text": "नमस्ते",
+        "language_code": "hi-IN",
+        "pace": 1.1,
+        "speech_sample_rate": 24000,
+        "output_audio_codec": "wav",
+        "speaker": "shubh",
+        "model": "bulbul:v3",
+    }
+
+    def refuse(*_args, **_kwargs):
+        err = HttpError("HTTP_ERROR", "HTTP 400", "")
+        err.status, err.body = 400, b'{"error": {"message": "Unknown speaker"}}'
+        raise err
+
+    monkeypatch.setattr(tts_adapter, "open_safe_https", refuse)
+    with pytest.raises(WorkerError, match="Unknown speaker") as exc:
+        run_sarvam_tts("hi", out)
+    assert "sk-test-only" not in f"{exc.value}{exc.value.hint}"
+
+
+def test_sarvam_needs_a_key(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tts_adapter, "load_env_key_with_source", lambda _key: (None, None))
+    with pytest.raises(WorkerError) as exc:
+        run_sarvam_tts("hi", tmp_path / "clip.wav")
+    assert exc.value.code == "MISSING_SARVAM_KEY"
+
+
+def test_clip_cache_reuses_only_identical_clips(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spoken: list[str] = []
+
+    def fake_speak(text, _voice, out_path):
+        spoken.append(text)
+        out_path.write_bytes(b"audio")
+        return [{"word": text, "startSec": 0.1, "endSec": 0.4}]
+
+    def fake_ffmpeg(args, _problem):
+        story_adapter._write_wav(pathlib.Path(args[-1]), _tone((0.5, 0.4)))
+
+    monkeypatch.setattr(story_adapter, "speak_clip", fake_speak)
+    monkeypatch.setattr(story_adapter, "_run_ffmpeg", fake_ffmpeg)
+    voice = {"provider": "edge", "voice": "a", "pace": 1}
+    first = story_adapter.load_clip("Hi", voice, tmp_path)
+    again = story_adapter.load_clip("Hi", voice, tmp_path)
+    assert (first[2], again[2]) == (False, True)
+    assert again[:2] == first[:2]
+    for text, settings in [
+        ("Hi!", voice),
+        ("Hi", {**voice, "pace": 1.1}),
+        ("Hi", {**voice, "voice": "b"}),
+        ("Hi", {**voice, "model": "m"}),
+    ]:
+        assert story_adapter.load_clip(text, settings, tmp_path)[2] is False
+    assert len(spoken) == 5
+
+
+def test_tidy_clip_trims_shortens_and_levels() -> None:
+    clip = _tone((0.5, 0), (1.0, 0.1), (1.0, 0), (1.0, 0.1), (0.5, 0))
+    words = [
+        {"word": "one", "startSec": 0.5, "endSec": 1.5},
+        {"word": "two", "startSec": 2.5, "endSec": 3.5},
+    ]
+    tidy, moved = story_adapter.tidy_clip(clip, words, max_pause_sec=0.2)
+    assert len(tidy) / story_adapter.RATE == pytest.approx(2.28, abs=0.05)
+    assert moved[0]["startSec"] == pytest.approx(0.02, abs=0.02)
+    assert moved[1]["startSec"] == pytest.approx(1.22, abs=0.03)
+    quiet, _ = story_adapter.tidy_clip(_tone((1.0, 0.02)), [], 0.2)
+    loud, _ = story_adapter.tidy_clip(_tone((1.0, 0.8)), [], 0.2)
+    assert max(quiet) == pytest.approx(max(loud), rel=0.05)
+    with pytest.raises(WorkerError, match="silence"):
+        story_adapter.tidy_clip(_tone((1.0, 0)), [], 0.2)
+
+
+def test_part_starts_use_word_timings_then_pauses_then_manual() -> None:
+    parts = [{"say": "one two"}, {"say": "three four"}]
+    clip = _tone((0.9, 0.3), (0.2, 0), (1.0, 0.3))
+    words = [
+        {"word": w, "startSec": s, "endSec": s + 0.2}
+        for w, s in [("one", 0.0), ("two", 0.3), ("three", 1.13), ("four", 1.5)]
+    ]
+    assert story_adapter.find_part_starts(parts, words, clip) == [0.0, 1.13]
+    assert story_adapter.find_part_starts(parts, [], clip)[1] == pytest.approx(1.1, abs=0.02)
+    assert story_adapter.find_part_starts(parts, words, clip, [0, 0.7]) == [0.0, 0.7]
+
+
+def test_caption_words_keep_their_own_time_or_share_the_part() -> None:
+    assert story_adapter.parse_caption("The *extra data* , here!") == [
+        ("The", False),
+        ("extra", True),
+        ("data ,", True),
+        ("here!", False),
+    ]
+    spoken = [
+        {"word": "Spare", "startSec": 1.0, "endSec": 1.2},
+        {"word": "data", "startSec": 1.8, "endSec": 2.0},
+    ]
+    same = story_adapter.time_caption("*Spare* data", "Spare data", 1.0, 2.0, spoken)
+    assert [(w["startSec"], w.get("accent")) for w in same] == [(1.0, True), (1.8, None)]
+    other = story_adapter.time_caption("Hidden copies", "chhupi hui copy", 1.0, 2.0, spoken)
+    assert other[0]["startSec"] == 1.0
+    assert other[-1]["endSec"] == pytest.approx(2.0)
+
+
+def test_story_voice_writes_lines_words_and_usage(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        story_adapter, "load_clip", lambda text, voice, _dir: (_tone((1.0, 0.3)), [], text == "two")
+    )
+    monkeypatch.setattr(story_adapter, "_run_ffmpeg", lambda _args, _problem: None)
+    line = {"speaker": "host", "gapSec": 0.5, "captions": True}
+    story = {
+        "leadSec": 0.2,
+        "outroSec": 1,
+        "maxPauseSec": 0.3,
+        "voices": {"host": {"provider": "sarvam", "pace": 1}},
+        "lines": [
+            {**line, "id": "a", "parts": [{"say": "one!", "caption": "ek"}]},
+            {**line, "id": "b", "parts": [{"say": "two", "caption": ""}]},
+        ],
+    }
+    words_path = tmp_path / "words.json"
+    data = story_adapter.build_story_voice(story, tmp_path / "v.wav", words_path, tmp_path)
+    doc = json.loads(words_path.read_text(encoding="utf8"))
+    assert [(x["id"], x["startSec"], x["endSec"]) for x in doc["lines"]] == [
+        ("a", 0.2, 1.2),
+        ("b", 1.7, 2.7),
+    ]
+    assert doc["durationSec"] == 3.7
+    assert [w.get("hidden") for s in doc["segments"] for w in s["words"]] == [None, True]
+    assert data["characters"]["byProvider"] == {"sarvam": {"sent": 4, "reused": 3}}
