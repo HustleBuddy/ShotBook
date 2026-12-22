@@ -1,11 +1,11 @@
 {
   "language": "en",
-  "durationSec": 4.2,
+  "durationSec": 7.25,
   "segments": [
     {
       "startSec": 0.1,
-      "endSec": 4.0,
-      "text": "Three seconds to hook attention. Every frame locked to your voice.",
+      "endSec": 6.45,
+      "text": "Three seconds to hook attention. Every frame locked to your voice. Captions land on every word.",
       "words": [
         { "word": "Three", "startSec": 0.1, "endSec": 0.45 },
         { "word": "seconds", "startSec": 0.5, "endSec": 0.9 },
@@ -17,7 +17,12 @@
         { "word": "locked", "startSec": 2.95, "endSec": 3.3 },
         { "word": "to", "startSec": 3.35, "endSec": 3.5 },
         { "word": "your", "startSec": 3.55, "endSec": 3.75 },
-        { "word": "voice.", "startSec": 3.8, "endSec": 4.1 }
+        { "word": "voice.", "startSec": 3.8, "endSec": 4.15 },
+        { "word": "Captions", "startSec": 4.75, "endSec": 5.2 },
+        { "word": "land", "startSec": 5.25, "endSec": 5.5 },
+        { "word": "on", "startSec": 5.55, "endSec": 5.65 },
+        { "word": "every", "startSec": 5.7, "endSec": 5.95 },
+        { "word": "word.", "startSec": 6.0, "endSec": 6.45 }
       ]
     }
   ]

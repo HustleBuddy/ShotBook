@@ -1,22 +1,37 @@
 {
   "schemaVersion": 1,
   "title": "Vertical Short Reel",
+  "counter": { "label": "Part", "total": 3 },
+  "sections": [
+    { "id": "hook", "label": "Hook", "count": 1 },
+    { "id": "sync", "label": "Sync", "theme": "accent", "count": 2 },
+    { "id": "words", "label": "Words", "theme": "light", "count": 3 }
+  ],
   "scenes": [
     {
       "at": "Three seconds to hook",
+      "section": "hook",
       "kind": "headline",
-      "lines": ["3 SECONDS", "TO HOOK"],
+      "lines": ["3 SECONDS", "TO HOOK", "ATTENTION"],
       "accentWords": ["3", "HOOK"]
     },
     {
       "at": "Every frame locked",
+      "section": "sync",
       "kind": "callout",
       "title": "Exact Beat Sync",
       "items": [
-        { "text": "Your voice first" },
-        { "text": "Storyboard review" },
-        { "text": "Clean audio mix" }
+        { "text": "Your voice first", "atWord": "frame" },
+        { "text": "Storyboard review", "atWord": "locked" },
+        { "text": "Clean audio mix", "atWord": "your" }
       ]
+    },
+    {
+      "at": "Captions land on every",
+      "section": "words",
+      "kind": "headline",
+      "lines": ["CAPTIONS", "LAND ON", "EVERY WORD"],
+      "accentWords": ["WORD"]
     }
   ]
 }

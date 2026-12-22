@@ -17,7 +17,11 @@ from adapters.tighten import (
     remap_transcript_for_cuts,
     tighten_audio,
 )
-from adapters.transcript_utils import build_script_aligned_transcript, summarize_transcript
+from adapters.transcript_utils import (
+    build_script_aligned_transcript,
+    join_split_numbers,
+    summarize_transcript,
+)
 from adapters.tts import WorkerError, synthesize_tts
 
 
@@ -75,6 +79,24 @@ def test_silence_parsing_and_timestamp_remap() -> None:
     assert remapped["durationSec"] == 3.0
     assert remapped["segments"][0]["words"][0]["startSec"] == 0.2
     assert remapped["segments"][0]["words"][1]["startSec"] == 1.4
+
+
+def test_join_split_numbers_keeps_timing_and_leaves_other_words_alone() -> None:
+    words = [
+        {"word": "got", "startSec": 0.0, "endSec": 0.2},
+        {"word": "72", "startSec": 0.3, "endSec": 0.7},
+        {"word": ",000,", "startSec": 0.7, "endSec": 1.1},
+        {"word": "at", "startSec": 1.2, "endSec": 1.3},
+        {"word": "3", "startSec": 1.4, "endSec": 1.5},
+        {"word": ".5", "startSec": 1.5, "endSec": 1.7},
+        {"word": "%", "startSec": 1.7, "endSec": 1.8},
+        {"word": "10", "startSec": 1.9, "endSec": 2.0},
+        {"word": "20", "startSec": 2.1, "endSec": 2.2},
+    ]
+    joined = join_split_numbers(words)
+    assert [w["word"] for w in joined] == ["got", "72,000,", "at", "3.5%", "10", "20"]
+    assert joined[1]["startSec"] == 0.3
+    assert joined[1]["endSec"] == 1.1
 
 
 def test_srt_formatting() -> None:

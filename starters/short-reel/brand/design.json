@@ -20,11 +20,12 @@
   },
   "captions": {
     "enabled": true,
+    "mode": "kinetic",
     "fontSizePx": 60,
-    "maxBottomY": 1480,
+    "maxBottomY": 1248,
     "byAspect": {
       "16:9": { "fontSizePx": 54, "maxBottomY": 960 },
-      "9:16": { "fontSizePx": 60, "maxBottomY": 1480 },
+      "9:16": { "fontSizePx": 60, "maxBottomY": 1248 },
       "1:1": { "fontSizePx": 52, "maxBottomY": 920 }
     }
   },
@@ -35,6 +36,7 @@
     "musicVolume": 0.12
   },
   "pace": {
+    "profile": "punchy",
     "maxHoldSec": 2.5
   }
 }

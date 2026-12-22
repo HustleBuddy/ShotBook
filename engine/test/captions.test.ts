@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { DEFAULT_BRAND, type TranscriptDocument } from '@shotbook/shared'
-import { buildCaptionGroups, formatAss, formatSrt, resolveCaptionLayout } from '../src/captions.ts'
+import {
+  buildCaptionGroups,
+  fitFontToLongestWord,
+  formatAss,
+  formatSrt,
+  resolveCaptionLayout,
+} from '../src/captions.ts'
 
 const SAMPLE_DOC: TranscriptDocument = {
   language: 'en',
@@ -68,15 +74,17 @@ describe('captions formatter', () => {
     )
   })
 
-  test('resolves aspect overrides and scales 1080p maxBottomY safely when reused on 9:16', () => {
+  test('keeps default 9:16 captions above app buttons and honors explicit bounds', () => {
     const layoutScaled = resolveCaptionLayout(
       { ...DEFAULT_BRAND, captions: { enabled: true, fontSizePx: 52, maxBottomY: 780 } },
       1080,
       1920,
     )
     expect(layoutScaled.aspectRatio).toBe('9:16')
-    expect(layoutScaled.maxBottomY).toBeGreaterThan(1300)
-    expect(layoutScaled.marginBottomPx).toBeLessThan(600)
+    // TikTok, Reels, and Shorts all leave 1248px and up clear, and the rail starts at 780px across
+    expect(layoutScaled.maxBottomY).toBe(1248)
+    expect(layoutScaled.insideAppSafeArea).toBe(true)
+    expect(540 + layoutScaled.maxWidthPx / 2).toBeLessThanOrEqual(780)
 
     const layoutExplicit = resolveCaptionLayout(
       {
@@ -94,5 +102,14 @@ describe('captions formatter', () => {
     expect(layoutExplicit.fontSizePx).toBe(62)
     expect(layoutExplicit.maxBottomY).toBe(1500)
     expect(layoutExplicit.marginBottomPx).toBe(420)
+    expect(layoutExplicit.insideAppSafeArea).toBe(false)
+    expect(layoutExplicit.maxWidthPx).toBe(864)
+  })
+
+  test('shrinks captions only when one word is too wide for the column', () => {
+    expect(fitFontToLongestWord('Three seconds to hook', 60, 430)).toBe(60)
+    const fitted = fitFontToLongestWord('Internationalization matters', 60, 430)
+    expect(fitted).toBeLessThan(60)
+    expect(fitted).toBeGreaterThanOrEqual(24)
   })
 })

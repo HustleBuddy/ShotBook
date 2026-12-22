@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
   "title": "SaaS Product Demo",
+  "sections": [
+    { "id": "problem" },
+    { "id": "workflow", "theme": "light" },
+    { "id": "ship", "theme": "accent" }
+  ],
   "scenes": [
     {
       "at": "Stop fighting timeline",
@@ -10,6 +15,7 @@
     },
     {
       "at": "Drop your voiceover",
+      "section": "workflow",
       "kind": "terminal",
       "label": "Terminal",
       "lines": [
@@ -24,18 +30,22 @@
       "kind": "flow",
       "items": [
         {
-          "label": "Voiceover"
+          "label": "Voiceover",
+          "atWord": "review"
         },
         {
-          "label": "Storyboard"
+          "label": "Storyboard",
+          "atWord": "every"
         },
         {
-          "label": "Verified MP4"
+          "label": "Verified MP4",
+          "atWord": "still"
         }
       ]
     },
     {
       "at": "ship in minutes",
+      "section": "ship",
       "kind": "headline",
       "lines": ["SHIP IN", "MINUTES"],
       "accentWords": ["MINUTES"]

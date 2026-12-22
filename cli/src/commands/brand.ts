@@ -51,7 +51,7 @@ function buildLightDefaults(name: string): BrandDesign {
       maxBottomY: 960,
       byAspect: {
         '16:9': { fontSizePx: 54, maxBottomY: 960 },
-        '9:16': { fontSizePx: 60, maxBottomY: 1480 },
+        '9:16': { fontSizePx: 60, maxBottomY: 1248 },
         '1:1': { fontSizePx: 52, maxBottomY: 920 },
       },
     },
@@ -69,7 +69,7 @@ function buildDarkDefaults(name: string): BrandDesign {
       maxBottomY: 960,
       byAspect: {
         '16:9': { fontSizePx: 54, maxBottomY: 960 },
-        '9:16': { fontSizePx: 60, maxBottomY: 1480 },
+        '9:16': { fontSizePx: 60, maxBottomY: 1248 },
         '1:1': { fontSizePx: 52, maxBottomY: 920 },
       },
     },

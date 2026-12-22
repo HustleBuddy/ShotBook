@@ -61,6 +61,11 @@ export interface BrandCaptionOverrides {
   maxBottomY?: number
 }
 
+export type CaptionMode = 'pill' | 'kinetic'
+
+/** How energetic a video should feel. Leaving it unset keeps the original, mostly still scenes. */
+export type PaceProfileName = 'calm' | 'standard' | 'punchy'
+
 export interface BrandDesign {
   name: string
   theme?: BrandTheme
@@ -83,9 +88,15 @@ export interface BrandDesign {
     display: string
     body: string
     mono: string
+    /** Font for accent words in kinetic captions. Falls back to `display`. */
+    accent?: string
   }
   captions: {
     enabled: boolean
+    /** `pill` shows a phrase at a time. `kinetic` lands each word as it's spoken. */
+    mode?: CaptionMode
+    /** Where kinetic captions sit. Pill captions always sit at the bottom. */
+    position?: 'top' | 'bottom'
     fontSizePx: number
     maxBottomY: number
     byAspect?: Partial<Record<AspectRatio, BrandCaptionOverrides>>
@@ -98,6 +109,7 @@ export interface BrandDesign {
   }
   pace: {
     maxHoldSec: number
+    profile?: PaceProfileName
   }
   rules?: string[]
 }
@@ -179,6 +191,29 @@ export type SceneKind =
   | 'browser'
   | 'endcard'
 
+/** How a scene leaves the screen before the next one. */
+export type SceneExit = 'rise' | 'slide' | 'fade' | 'toss' | 'cut'
+
+export type SectionTheme = 'light' | 'dark' | 'accent'
+
+/** How a section's colour takes over from the one before it. */
+export type SectionWipe = 'halftone' | 'slide' | 'cut'
+
+export interface SectionInput {
+  id: string
+  /** Shown on screen, so it uses script words or gets approved at the storyboard. */
+  label?: string
+  theme?: SectionTheme
+  /** Position in the `counter`, for example 2 of 3. */
+  count?: number
+  wipe?: SectionWipe
+}
+
+export interface CounterInput {
+  label: string
+  total: number
+}
+
 export type SfxAlign = 'peak' | 'onset' | 'end'
 
 export interface SfxCue {
@@ -195,6 +230,11 @@ export interface SceneInput {
   kind: SceneKind
   sfx?: string | SfxCue
   stopDownSec?: number
+  /** ID from `sections`. Scenes without one stay in the section before them. */
+  section?: string
+  exit?: SceneExit
+  /** Headline words to cross out right after they land. */
+  strikeWords?: string[]
   // Flexible per-kind fields validated by the compiler
   title?: string
   subtitle?: string
@@ -224,6 +264,8 @@ export interface ShotsDocument {
   width?: number
   height?: number
   fps?: number
+  counter?: CounterInput
+  sections?: SectionInput[]
   scenes: SceneInput[]
 }
 
@@ -323,6 +365,46 @@ export interface FrameAuditReport {
   blankFrames: number
   samples: FrameAuditSample[]
   warnings: string[]
+}
+
+export type PaceCheckId =
+  | 'motion'
+  | 'bigMoments'
+  | 'stillShare'
+  | 'longestStill'
+  | 'firstPayoff'
+  | 'changeGap'
+  | 'flashes'
+
+export interface PaceCheck {
+  id: PaceCheckId
+  label: string
+  /** Null when the video never reaches the thing being measured. */
+  value: number | null
+  target: number
+  /** `min` means at least the target, `max` means at most. */
+  direction: 'min' | 'max'
+  unit: string
+  passed: boolean
+}
+
+export interface PaceWeakMoment {
+  startSec: number
+  endSec: number
+  motion: number
+  sceneId?: string
+  words: string
+  suggestion: string
+}
+
+export interface PaceReport {
+  passed: boolean
+  profile: PaceProfileName
+  /** 0-100 against the profile's targets. It measures pacing and does not predict views. */
+  score: number
+  durationSec: number
+  checks: PaceCheck[]
+  weakMoments: PaceWeakMoment[]
 }
 
 export interface ContrastPairReport {

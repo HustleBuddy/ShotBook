@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { analyzeWavPcm } from '@shotbook/engine'
+import { analyzeWavPcm, isPaceProfile } from '@shotbook/engine'
 import {
   type AspectRatio,
   type BrandCaptionOverrides,
@@ -420,6 +420,15 @@ function normalizeBrandLogos(raw: unknown): BrandLogos | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+function checkCaptionChoice(field: string, value: unknown, choices: string[]): void {
+  if (value === undefined || choices.includes(value as string)) return
+  throw new CliError(
+    'INVALID_BRAND',
+    `Unknown captions.${field} "${String(value)}" in brand/design.json.`,
+    `Use ${choices.join(' or ')}, or remove it.`,
+  )
+}
+
 function normalizeCaptionAspectOverrides(
   raw: unknown,
 ): Partial<Record<AspectRatio, BrandCaptionOverrides>> | undefined {
@@ -466,6 +475,15 @@ export function loadBrandDesign(projectDir: string): { brand: BrandDesign; found
       const assetsCatalog =
         typeof rawCatalog === 'string' && rawCatalog.trim() ? rawCatalog.trim() : undefined
       const byAspect = normalizeCaptionAspectOverrides(rawCaptions?.byAspect)
+      if (parsed.pace?.profile !== undefined && !isPaceProfile(parsed.pace.profile)) {
+        throw new CliError(
+          'INVALID_BRAND',
+          `Unknown pace.profile "${String(parsed.pace.profile)}" in brand/design.json.`,
+          'Use calm, standard, or punchy, or remove it.',
+        )
+      }
+      checkCaptionChoice('mode', rawCaptions?.mode, ['pill', 'kinetic'])
+      checkCaptionChoice('position', rawCaptions?.position, ['top', 'bottom'])
       return {
         found: true,
         brand: {

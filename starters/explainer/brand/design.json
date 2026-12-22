@@ -8,7 +8,7 @@
     "text": "#111827",
     "muted": "#4B5563",
     "accent": "#2563EB",
-    "secondaryAccent": "#D97706",
+    "secondaryAccent": "#B45309",
     "positive": "#059669",
     "danger": "#DC2626",
     "onAccent": "#FFFFFF"
@@ -24,7 +24,7 @@
     "maxBottomY": 960,
     "byAspect": {
       "16:9": { "fontSizePx": 52, "maxBottomY": 960 },
-      "9:16": { "fontSizePx": 58, "maxBottomY": 1480 },
+      "9:16": { "fontSizePx": 58, "maxBottomY": 1248 },
       "1:1": { "fontSizePx": 50, "maxBottomY": 920 }
     }
   },
@@ -35,6 +35,7 @@
     "musicVolume": 0.1
   },
   "pace": {
+    "profile": "calm",
     "maxHoldSec": 4.0
   }
 }

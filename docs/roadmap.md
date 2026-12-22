@@ -28,6 +28,7 @@ This doc covers what Shotbook builds, in what order, the gates to move between p
 - Brand & asset verification: `shotbook brand check|preview|init` (deterministic WCAG 2.1 contrast audit, multi-aspect caption bounds, and self-contained `brand/preview.html`), `shotbook assets` header scanner, and `shotbook init --brand-only`.
 - `shotbook storyboard`: one still per scene + `storyboard/index.html` review sheet.
 - `shotbook render` + `shotbook check`: HyperFrames MP4 render + built-in `ebur128` loudness (`-14 LUFS`, `<= -1 dBTP`), SFX gap check, and sampled frame audit.
+- Motion: sections, wipes, kinetic captions, and `calm` / `standard` / `punchy` profiles, scored by `shotbook pace`. Next steps are in [plans/reel-capabilities.md](plans/reel-capabilities.md).
 - `shotbook skill`: one-command skill install across Claude Code, Codex, Antigravity, and Cursor.
 
 **Not in Phase 1:** cloud rendering, hosted storyboard links, managed API billing, or a full web NLE.

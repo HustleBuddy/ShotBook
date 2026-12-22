@@ -24,7 +24,7 @@
     "maxBottomY": 960,
     "byAspect": {
       "16:9": { "fontSizePx": 54, "maxBottomY": 960 },
-      "9:16": { "fontSizePx": 60, "maxBottomY": 1480 },
+      "9:16": { "fontSizePx": 60, "maxBottomY": 1248 },
       "1:1": { "fontSizePx": 52, "maxBottomY": 920 }
     }
   },
@@ -35,6 +35,7 @@
     "musicVolume": 0.12
   },
   "pace": {
+    "profile": "standard",
     "maxHoldSec": 3.0
   }
 }

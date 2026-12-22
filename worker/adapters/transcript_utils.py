@@ -13,6 +13,29 @@ def normalize_word_token(raw: str) -> str:
     return _NON_WORD_RE.sub("", raw).lower()
 
 
+_NUMBER_HEAD_RE = re.compile(r"\d$")
+_NUMBER_TAIL_RE = re.compile(r"^(?:[.,:]\d|%)")
+
+
+def join_split_numbers(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Join numbers Whisper split in two, such as `72` + `,000,` or `3` + `.5`."""
+    out: list[dict[str, Any]] = []
+    for word in words:
+        if (
+            out
+            and _NUMBER_HEAD_RE.search(out[-1]["word"])
+            and _NUMBER_TAIL_RE.match(word["word"])
+        ):
+            out[-1] = {
+                **out[-1],
+                "word": out[-1]["word"] + word["word"],
+                "endSec": max(out[-1]["endSec"], word["endSec"]),
+            }
+        else:
+            out.append(word)
+    return out
+
+
 def _split_script_tokens(script_text: str) -> list[str]:
     tokens: list[str] = []
     for raw in script_text.split():

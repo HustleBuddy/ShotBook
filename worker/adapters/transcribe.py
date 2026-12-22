@@ -6,7 +6,7 @@ import pathlib
 from typing import Any
 
 from adapters.env import WorkerError
-from adapters.transcript_utils import summarize_transcript
+from adapters.transcript_utils import join_split_numbers, summarize_transcript
 
 
 def transcribe_audio(
@@ -68,7 +68,7 @@ def transcribe_audio(
                 "startSec": round(float(seg.start), 3),
                 "endSec": round(float(seg.end), 3),
                 "text": (seg.text or "").strip(),
-                "words": words,
+                "words": join_split_numbers(words),
             }
         )
 

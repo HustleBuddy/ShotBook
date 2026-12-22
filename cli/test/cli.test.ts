@@ -229,6 +229,81 @@ describe('shotbook CLI', () => {
     }
   }, 15_000)
 
+  test('pace scores movement and exits non-zero when a video falls short', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-pace-'))
+    const makeVideo = (name: string, source: string) => {
+      const file = join(tmp, name)
+      const res = spawnSync(
+        'ffmpeg',
+        ['-y', '-v', 'error', '-f', 'lavfi', '-i', source, '-pix_fmt', 'yuv420p', file],
+        { windowsHide: true },
+      )
+      expect(res.status).toBe(0)
+      return file
+    }
+    type Report = {
+      ok: boolean
+      data: { passed: boolean; score: number; profile: string; checks: { id: string }[] }
+      error: { code: string }
+    }
+    const pace = (...args: string[]) => {
+      const res = runCli(['pace', ...args, '--json'])
+      return { status: res.status, report: JSON.parse(res.stdout) as Report }
+    }
+    try {
+      const still = pace(makeVideo('still.mp4', 'color=c=navy:s=320x180:r=30:d=3'))
+      expect(still.status).toBe(1)
+      expect(still.report.data.passed).toBe(false)
+      expect(still.report.data.profile).toBe('standard')
+
+      const busyFile = makeVideo('busy.mp4', 'testsrc2=size=320x180:rate=30:duration=3')
+      const busy = pace(busyFile, '--profile', 'calm')
+      expect(busy.report.data.score).toBeGreaterThan(still.report.data.score)
+      expect(busy.report.data.checks.map((pc) => pc.id)).toContain('flashes')
+
+      const badProfile = pace(busyFile, '--profile', 'frantic')
+      expect(badProfile.status).toBe(1)
+      expect(badProfile.report.error.code).toBe('INVALID_FLAG')
+      expect(pace(join(tmp, 'missing.mp4')).report.error.code).toBe('NO_MEDIA_TO_CHECK')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  test("explains pace profiles and caption modes it can't use", () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-motion-'))
+    const proj = join(tmp, 'reel')
+    const errorOf = (args: string[]) =>
+      (
+        JSON.parse(runCli([...args, '--project', proj, '--json']).stdout) as {
+          error?: { code: string }
+        }
+      ).error?.code
+    try {
+      expect(runCli(['init', 'short-reel', proj, '--json']).status).toBe(0)
+      expect(runCli(['build', '--project', proj, '--json']).status).toBe(0)
+      // The starter ships with kinetic captions, which FFmpeg subtitles can't draw
+      expect(errorOf(['render', '--ass-captions'])).toBe('INVALID_FLAG')
+
+      const brandFile = join(proj, 'brand', 'design.json')
+      const saved = readFileSync(brandFile, 'utf8')
+      type Brand = { pace: { profile: string }; captions: { mode: string; position?: string } }
+      const buildWith = (edit: (brand: Brand) => void) => {
+        const brand = JSON.parse(saved) as Brand
+        edit(brand)
+        writeFileSync(brandFile, JSON.stringify(brand))
+        return errorOf(['build'])
+      }
+      expect(buildWith((b) => Object.assign(b.pace, { profile: 'frantic' }))).toBe('INVALID_BRAND')
+      expect(buildWith((b) => Object.assign(b.captions, { mode: 'karaoke' }))).toBe('INVALID_BRAND')
+      expect(buildWith((b) => Object.assign(b.captions, { position: 'left' }))).toBe(
+        'INVALID_BRAND',
+      )
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 30_000)
+
   test('captions generates .srt and .ass files synchronized with brand tokens', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'shotbook-cap-'))
     const proj = join(tmp, 'cap-demo')
@@ -520,6 +595,7 @@ describe('shotbook CLI', () => {
         data: {
           passed: boolean
           frameAudit?: { passed: boolean; sampledCount: number; blankFrames: number }
+          pace?: { score: number; profile: string; passed: boolean }
         }
       }
       expect(checked.ok).toBe(true)
@@ -527,6 +603,7 @@ describe('shotbook CLI', () => {
       expect(checked.data.frameAudit?.passed).toBe(true)
       expect(checked.data.frameAudit?.sampledCount).toBe(4)
       expect(checked.data.frameAudit?.blankFrames).toBe(0)
+      expect(checked.data.pace).toMatchObject({ profile: 'standard', passed: true })
     } finally {
       try {
         rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -535,4 +612,29 @@ describe('shotbook CLI', () => {
       }
     }
   }, 240_000)
+})
+
+describe('per-command help', () => {
+  test('`<command> --help` prints that command and its flags', () => {
+    const res = runCli(['transcribe', '--help'])
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('Usage: shotbook transcribe')
+    expect(res.stdout).toContain('--language')
+  })
+
+  test('every dispatched command has help text', () => {
+    const main = readFileSync(CLI_ENTRY, 'utf8')
+    const commands = [...main.matchAll(/case '([a-z-]+)':/g)].map((m) => m[1] ?? '')
+    expect(commands.length).toBeGreaterThan(10)
+    const missing = commands.filter((cmd) => {
+      const out = runCli([cmd, '--help']).stdout
+      return !out.includes(`Usage: shotbook ${cmd}`)
+    })
+    expect(missing).toEqual([])
+  })
+
+  test('unknown command with --help falls back to global help', () => {
+    const res = runCli(['nope', '--help'])
+    expect(res.stdout).toContain('Setup & project')
+  })
 })

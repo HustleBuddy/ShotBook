@@ -101,6 +101,20 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Why:** Relying on coding agents to hand-calculate WCAG contrast ratios, hand-write `brand/preview.html`, or guess image specs caused inaccurate contrast claims, cropped/occluded preview screenshots, and `9:16` caption drift when reusing a `16:9` brand file.
 - **Trade-off:** `BrandDesign` gains optional fields while preserving full backward compatibility for existing `brand/design.json` files.
 
+### D-013: A layer stack with motion that projects opt into
+- **Status:** Decided
+- **Date:** 2026-12-22
+- **Decision:** Compile the backdrop, scenes, section labels, wipes, and captions as separate layers. Describe motion as data (`MotionStep`) that one function prints as a GSAP timeline. Turn both on only when `brand.pace.profile` or `sections` is set.
+- **Why:** Scenes that own their background can't keep a label, texture, or caption moving across a cut, and that made renders feel like slides. Planning motion as data also lets `lint` find quiet stretches before a render.
+- **Trade-off:** Two motion paths exist until the original one is retired. Older projects keep their look, but don't get the new motion until they set a profile.
+
+### D-014: Score motion against a profile, as advice
+- **Status:** Decided, thresholds provisional
+- **Date:** 2026-12-22
+- **Decision:** `shotbook pace` measures frame-to-frame brightness change and compares it with `calm`, `standard`, or `punchy` targets. `shotbook check` shows the score without failing on it. Only the flash limit (more than 3 large flashes in one second) fails a check.
+- **Why:** "Feels flat" needs a number an agent can act on, and one bar for every video would push tutorials to reel speed. Flashing is a safety limit, so it isn't optional.
+- **Trade-off:** The score measures movement, not quality, and doesn't predict views. The targets come from Shotbook's own renders and one reference reel. They still need checking against at least five videos ranked by a person.
+
 ---
 
 ## Open questions

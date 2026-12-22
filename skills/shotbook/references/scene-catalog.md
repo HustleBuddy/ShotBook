@@ -9,6 +9,8 @@ Every scene requires:
 - `"kind"`: one of the 20 `SceneKind` values below.
 - Optional `"id"`: safe alphanumeric/dash/underscore identifier (must not be `"index"`).
 - Optional `"sfx"`: `"<name>"` or `{ "name", "atWord?", "align": "peak" | "onset" | "end", "volume?", "offsetSec?" }`.
+- Optional `"section"`: the id of a section from the top-level `sections` list. Later scenes stay in it until one names another.
+- Optional `"exit"`: `rise` | `slide` | `fade` | `toss` | `cut`. Leave it out unless one exit needs to feel different.
 - Optional `"stopDownSec"`: pause background music cleanly for `N` seconds at the start of the scene for dramatic emphasis.
 
 Never hardcode start/end seconds — Shotbook computes each scene's window sequentially until the next scene's `at` match (or end of transcript).
@@ -18,7 +20,7 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 ### Text, chapters & comparisons
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]` | Opening punch, bold claim, big number callout |
+| `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]`, `strikeWords?: string[]` | Opening punch, bold claim, big number callout. `accentWords` get the accent colour, `strikeWords` get crossed out |
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
 | `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
 | `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
@@ -40,11 +42,62 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
 
+## Motion, sections & kinetic captions
+
+Scenes hold still by default. Motion turns on when `brand/design.json` sets `pace.profile`, or when `shots.json` has `sections`:
+
+| `pace.profile` | Feels like | Use for |
+| --- | --- | --- |
+| `calm` | Slow drift, no camera pushes | Tutorials, long explainers, code walkthroughs |
+| `standard` | A push-in when a scene goes quiet | Product demos, launch videos |
+| `punchy` | Quick pushes, word trails, moving texture | Reels, Shorts, TikTok |
+
+With motion on, headline words land as they're spoken, items land on their `atWord`, and the camera moves when nothing else does. So the best way to add energy is to **give every item an `atWord`**, not to add more scenes.
+
+**Sections** group scenes under one background, with an optional label and counter that stay put while scenes change:
+
+```json
+{
+  "counter": { "label": "Part", "total": 3 },
+  "sections": [
+    { "id": "hook", "label": "Hook", "count": 1 },
+    { "id": "proof", "label": "Proof", "count": 2, "theme": "accent" },
+    { "id": "ask", "label": "Your turn", "count": 3, "theme": "light", "wipe": "slide" }
+  ],
+  "scenes": [
+    { "at": "Three seconds", "kind": "headline", "section": "hook" },
+    { "at": "Here's the proof", "kind": "callout", "section": "proof" }
+  ]
+}
+```
+
+- `theme`: `light`, `dark`, or `accent` (the brand accent becomes the background). Shotbook adjusts text colours so they stay readable.
+- `wipe`: `halftone` (default), `slide`, or `cut`. A wipe only plays when the background colour changes.
+- Section labels and the counter are on-screen text. Use words from the script, or get them approved at the storyboard.
+- Two to four sections suit a 30-60 second video. A new colour every scene stops meaning anything.
+
+**Kinetic captions** (`captions.mode: "kinetic"` in `brand/design.json`) land one word at a time instead of showing a phrase in a pill:
+
+- `captions.position`: `bottom` (default) or `top`. Use `top` on 9:16 when scenes need more room.
+- `fonts.accent`: an optional second font for words in the scene's `accentWords`.
+- Captions step aside when a `headline` already shows every spoken word.
+- `shotbook render --ass-captions` can't draw them. Leave that flag off.
+
 ## Media Path Rules (strictly enforced by compiler)
 
 1. Check `assets/README.md` (and `shotbook assets --json`) first — whenever a beat refers to the creator's product or logo, reference their real image (`assets/...`, or `../assets/...` from child video folders under a shared channel root) in `screen`, `browser`, `clip`, `split`, or `endcard` rather than generic stock.
 2. Every `src` **must be a relative path inside the project directory** (or inside the immediate sibling channel-root `../assets/` directory). Remote URLs (`https://`), absolute paths, other `..` escapes, and `.svg` paths in scene media tags are rejected by the compiler.
 3. Supported extensions: raster `.png`, `.jpg`, `.webp` and video `.mp4`, `.webm`, `.mov`.
+4. If an `assets/README.md` uses another tool's vocabulary (`still=True`, a `full` shot kind, `edit_kit`), map it to Shotbook kinds: a still screenshot is `screen` / `browser` with an image `src`, and a full-bleed image or video is `broll` or `clip`.
+
+## Recording the creator's own product
+
+Some apps hide their windows from screen capture on purpose: interview or meeting overlays, password managers, DRM video players, and Electron apps that call `setContentProtection(true)`. OBS, Windows Game Bar, macOS screen recording, and browser tab capture all record those windows as blank or black.
+
+- **Check before asking for a recording.** Search the creator's repo for `setContentProtection`, `SetWindowDisplayAffinity`, or `NSWindowSharingNone`, or ask whether the app is meant to be invisible on screen share.
+- **If it is protected,** ask the creator to record with that protection turned off (a dev or demo build, or a settings toggle if the app has one), or use existing still screenshots and transparent UI cutouts from `assets/` in `screen` / `split` scenes.
+- **Never fake a protected capture** with a generated image that claims to be real product UI.
+- **Selling the hidden-window feature itself?** Show it as a `comparison` or `split` scene (what the user sees vs what a viewer sees) built from real screenshots.
 
 ## Stock & AI Visual Waterfall (`shotbook stock`)
 
