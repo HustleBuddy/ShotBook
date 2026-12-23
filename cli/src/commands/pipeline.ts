@@ -846,6 +846,15 @@ export async function checkCommand(opts: {
     )
   }
 
+  const videoInfo = probeVideoInfo(mediaFile)
+  if (videoInfo.hasVideo && !videoInfo.hasAudio) {
+    throw new CliError(
+      'NO_AUDIO_STREAM',
+      `${mediaFile} has no sound, so Shotbook can't check its loudness.`,
+      'Add audio/voice.mp3 or run `shotbook tts`, then run `shotbook build` and `shotbook render` again. To score only the movement, run `shotbook pace`.',
+    )
+  }
+
   const ff = runCommand('ffmpeg', [
     '-nostats',
     '-i',
@@ -904,7 +913,6 @@ export async function checkCommand(opts: {
     speechMusicHeadroomDb,
   })
 
-  const videoInfo = probeVideoInfo(mediaFile)
   let frameAudit: FrameAuditReport | undefined
   let pace: PaceReport | undefined
   if (videoInfo.hasVideo && videoInfo.width && videoInfo.height && videoInfo.durationSec) {

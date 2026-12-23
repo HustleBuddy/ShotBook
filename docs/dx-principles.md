@@ -49,6 +49,8 @@ The CLI infers context from the current project folder:
 
 Flags always override `shotbook.json`, and `shotbook.json` overrides detection.
 
+A tightened voice only wins until you make a newer one: `tts` and `transcribe` rename the older pair to `*.old-1.*`, so the next build uses the new voice.
+
 ### Short, guessable commands
 
 Commands are plain verbs you say out loud:

@@ -79,3 +79,5 @@ shotbook tighten --json
   - Typical engaging YouTube tutorial / demo pace sits around **155–185 WPM**; short vertical reels often push **170–195 WPM**.
   - If too sluggish (`< 135 WPM`), trim redundant setup sentences or adjust tighten thresholds before building scenes.
 - Keep visual scene durations under `brand.pace.maxHoldSec` (`3.5 s` default) during continuous narration by switching views, highlighting details, or moving into `split` / `callout` transitions.
+
+**Changing the voice later:** run `shotbook tts` again (or `shotbook transcribe` for a new recording), then `shotbook tighten`. The older tightened files are renamed to `audio/voice_tight.old-1.wav` and `audio/words_tight.old-1.json`, and `warnings` in the output says so. Don't delete them without asking: they can be the only copy left of a recording.

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analyzeWavPcm, isPaceProfile, parseStory } from '@shotbook/engine'
@@ -586,12 +586,62 @@ export function loadProjectStory(
 export function resolveVoicePath(projectDir: string, explicit?: string): string | undefined {
   const candidates = explicit
     ? [resolve(projectDir, explicit)]
-    : [
-        join(projectDir, 'audio', 'voice_tight.wav'),
-        join(projectDir, 'audio', 'voice.mp3'),
-        join(projectDir, 'audio', 'voice.wav'),
-      ]
+    : [join(projectDir, 'audio', 'voice_tight.wav'), ...sourceVoicePaths(projectDir)]
   return candidates.find((p) => existsSync(p))
+}
+
+/** Where a voice lives before `shotbook tighten`, in the order builds look for it. */
+function sourceVoicePaths(projectDir: string): string[] {
+  return [join(projectDir, 'audio', 'voice.mp3'), join(projectDir, 'audio', 'voice.wav')]
+}
+
+/** Pick the voice `shotbook transcribe` reads when it gets no path. */
+export function resolveVoiceToTranscribe(projectDir: string): string | undefined {
+  // A tightened voice that has its words is finished, so new words are for the recording behind it.
+  // A story's voice has no recording behind it.
+  const finished =
+    existsSync(join(projectDir, 'audio', 'words_tight.json')) &&
+    !existsSync(join(projectDir, 'story.json'))
+  const recording = sourceVoicePaths(projectDir).find((p) => existsSync(p))
+  return (finished ? recording : undefined) ?? resolveVoicePath(projectDir)
+}
+
+/**
+ * Rename an older tightened voice and its words, which builds would pick over `voiceFile`.
+ * They are never deleted: they can be the only copy left of a creator's recording.
+ * Returns warnings for the creator.
+ */
+export function setAsideTightened(projectDir: string, voiceFile: string): string[] {
+  const audioDir = join(projectDir, 'audio')
+  const older = ['voice_tight.wav', 'words_tight.json'].filter((f) => existsSync(join(audioDir, f)))
+  const isProjectVoice = sourceVoicePaths(projectDir).find((p) => existsSync(p)) === voiceFile
+  if (older.length === 0 || !isProjectVoice) return []
+
+  const voiceName = `audio/${basename(voiceFile)}`
+  const cfg = loadProjectConfig(projectDir)
+  const usesOtherVoice = cfg.voice && resolve(projectDir, cfg.voice) !== voiceFile
+  const usesOtherWords =
+    cfg.transcript && resolve(projectDir, cfg.transcript) !== join(audioDir, 'words.json')
+  if (usesOtherVoice || usesOtherWords) {
+    return [
+      `shotbook.json sets its own \`voice\` or \`transcript\`, so videos don't use ${voiceName} yet. Remove them, then run \`shotbook tighten ${voiceName}\`.`,
+    ]
+  }
+
+  let copy = 1
+  const renamed = (file: string) => file.replace('.', `.old-${copy}.`)
+  while (older.some((file) => existsSync(join(audioDir, renamed(file))))) copy++
+  try {
+    for (const file of older) renameSync(join(audioDir, file), join(audioDir, renamed(file)))
+  } catch {
+    throw new CliError(
+      'TIGHT_VOICE_IN_USE',
+      `Couldn't rename the older tightened voice in ${audioDir}, so videos don't use ${voiceName} yet.`,
+      'Close any app that has it open, then rename voice_tight.wav and words_tight.json yourself.',
+    )
+  }
+  const kept = older.map((file) => `audio/${renamed(file)}`).join(' and ')
+  return [`Videos now use ${voiceName}. The older tightened voice is kept as ${kept}.`]
 }
 
 export function resolveMusicPath(projectDir: string, explicit?: string): string | undefined {
