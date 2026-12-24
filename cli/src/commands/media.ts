@@ -12,6 +12,7 @@ import {
   resolveProjectDir,
   resolveVoicePath,
   resolveVoiceToTranscribe,
+  resolveWordsOutPath,
   runPythonWorker,
   setAsideTightened,
 } from '../project.ts'
@@ -165,7 +166,9 @@ export function transcribeCommand(opts: {
   }
 
   const projectWords = join(projectDir, 'audio', 'words.json')
-  const outFile = opts.outPath ? resolve(projectDir, opts.outPath) : projectWords
+  const outFile = opts.outPath
+    ? resolve(projectDir, opts.outPath)
+    : resolveWordsOutPath(projectDir, audioFile)
   mkdirSync(dirname(outFile), { recursive: true })
 
   const args = ['--audio', audioFile, '--out', outFile]
@@ -188,7 +191,12 @@ export function transcribeCommand(opts: {
 
   ok(`Transcribed ${data.wordCount} words (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
   for (const w of warnings) warn(w)
-  info(`\n  Next: shotbook tighten${opts.audioPath ? ` ${opts.audioPath}` : ''}`)
+  const isTightened = audioFile === join(projectDir, 'audio', 'voice_tight.wav')
+  info(
+    isTightened
+      ? '\n  Next: shotbook build && shotbook storyboard'
+      : `\n  Next: shotbook tighten${opts.audioPath ? ` ${opts.audioPath}` : ''}`,
+  )
 }
 
 /** Sound files can carry cover art, which FFprobe reports as video. */

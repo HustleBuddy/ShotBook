@@ -51,7 +51,7 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 - Numbers that Whisper splits, such as `72` and `,000`, are joined, so captions show `72,000` and cue words can match it.
 - Scene videos have ids and untimed wrappers, which clears the errors `hyperframes check` reported on them.
 - Videos use a new voice made after `shotbook tighten`. `tts` and `transcribe` used to leave the older tightened voice in place, and builds kept picking it. They now rename it to `audio/voice_tight.old-1.wav`, with its words, and say so.
-- `shotbook transcribe` without a path reads your recording again after `tighten`, not the tightened copy of the older one.
+- `shotbook transcribe` without a path reads your recording again after `tighten`, not the tightened copy of the older one. If only the tightened voice is left, it asks for the recording (`ALREADY_TIGHTENED`). Words from a tightened voice no longer replace the recording's own timings in `audio/words.json`.
 - `shotbook check` explains when a video has no sound and how to add it, instead of printing FFmpeg's log. The error code is `NO_AUDIO_STREAM`.
 - README quick start no longer runs `transcribe` after Edge `tts`, which already times the words.
 

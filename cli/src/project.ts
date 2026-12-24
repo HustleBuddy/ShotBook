@@ -634,6 +634,26 @@ export function resolveVoiceToTranscribe(projectDir: string): string | undefined
 }
 
 /**
+ * Pick where `shotbook transcribe` saves the words of `voiceFile`.
+ * `words.json` holds times in the recording, and `shotbook tighten` moves them to fit its cuts.
+ * Times from the tightened voice would be moved twice, so they go in `words_tight.json`.
+ */
+export function resolveWordsOutPath(projectDir: string, voiceFile: string): string {
+  const audioDir = join(projectDir, 'audio')
+  const tightWords = join(audioDir, 'words_tight.json')
+  // A story's voice is made already tightened, so there is no recording to mix it up with
+  const isFromRecording = !existsSync(join(projectDir, 'story.json'))
+  const isTightened = voiceFile === join(audioDir, 'voice_tight.wav')
+  if (!isTightened || !isFromRecording) return join(audioDir, 'words.json')
+  if (!existsSync(tightWords)) return tightWords
+  throw new CliError(
+    'ALREADY_TIGHTENED',
+    "audio/voice_tight.wav is already tightened and has its words, so there's nothing new to transcribe.",
+    'Pass the recording it came from, like `shotbook transcribe assets/take.mp4`. To time the tightened voice again, add `--out audio/words_tight.json`.',
+  )
+}
+
+/**
  * Rename an older tightened voice and its words, which builds would pick over `voiceFile`.
  * They are never deleted: they can be the only copy left of a creator's recording.
  * Returns warnings for the creator.

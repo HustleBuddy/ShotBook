@@ -82,7 +82,8 @@ An older tightened voice is renamed and kept, so builds use the new words.
   --model <size>           Whisper model: tiny, base (default), small, medium, large-v3
   --device <cpu|cuda>      Where to run Whisper (default cpu)
   --threads <n>            CPU threads
-  --out <file>             Output path (default audio/words.json)`,
+  --out <file>             Output path (default audio/words.json, or
+                           audio/words_tight.json for audio/voice_tight.wav)`,
 
   tighten: `Usage: shotbook tighten [audio or video] [--transcript <file>] [--json]
 

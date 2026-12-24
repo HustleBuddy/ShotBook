@@ -85,3 +85,5 @@ After tightening:
 - Keep visual scene durations under `brand.pace.maxHoldSec` (`3.5 s` default) during continuous narration by switching views, highlighting details, or moving into `split` / `callout` transitions.
 
 **Changing the voice later:** run `shotbook tts` again (or `shotbook transcribe` for a new recording), then `shotbook tighten`. The older tightened files are renamed to `audio/voice_tight.old-1.wav` and `audio/words_tight.old-1.json`, and `warnings` in the output says so. Don't delete them without asking: they can be the only copy left of a recording.
+
+For a filmed take, always name the video in both commands. Without a path, `transcribe` has no recording to read and stops with `ALREADY_TIGHTENED`.

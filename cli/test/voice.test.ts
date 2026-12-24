@@ -127,6 +127,31 @@ describe('a new voice after `shotbook tighten`', () => {
     expect(existsSync(join(dir, 'audio', 'voice_tight.wav'))).toBe(true)
   }, 60_000)
 
+  test('words for a tightened voice never replace the ones for its recording', () => {
+    const dir = tightenedProject({ 'audio/voice_tight.wav': 'new take' })
+    rmSync(join(dir, 'audio', 'words_tight.json'))
+    const recorded = read(dir, 'audio/words.json')
+    run(dir, 'transcribe')
+    expect(read(dir, 'audio/words_tight.json')).toContain('new')
+    expect(read(dir, 'audio/words.json')).toBe(recorded)
+  }, 60_000)
+
+  test('transcribe asks for the recording when only a finished tightened voice is left', () => {
+    // What a filmed take leaves behind: its sound is in assets/take.mp4, not audio/voice.mp3
+    const dir = tightenedProject()
+    rmSync(join(dir, 'audio', 'voice.mp3'))
+    const recorded = read(dir, 'audio/words.json')
+    for (const path of [[], ['audio/voice_tight.wav']]) {
+      const { status, body } = run(dir, 'transcribe', ...path)
+      expect(status).toBe(1)
+      expect(body.error.code).toBe('ALREADY_TIGHTENED')
+      expect(body.error.hint).toContain('assets/take.mp4')
+      expect(read(dir, 'audio/words.json')).toBe(recorded)
+    }
+    const again = run(dir, 'transcribe', 'audio/voice_tight.wav', '--out', 'audio/words_tight.json')
+    expect(again.status).toBe(0)
+  }, 60_000)
+
   test('a story voice stays when transcribe gets no path', () => {
     const dir = tightenedProject({ 'story.json': '{}' })
     expect(run(dir, 'transcribe').status).toBe(0)
