@@ -1,4 +1,9 @@
-import { flattenWords, MIN_VOICE_OVER_EFFECTS_DB, measureVoiceOverEffects } from '@shotbook/engine'
+import {
+  flattenWords,
+  MIN_VOICE_OVER_EFFECTS_DB,
+  measureVoiceOverEffects,
+  monoGain,
+} from '@shotbook/engine'
 import type { PlannedSfxEvent, TranscriptDocument } from '@shotbook/shared'
 import { info } from '../output.ts'
 import { decodeMono, probeAudioInfo, runPythonWorker } from '../project.ts'
@@ -109,7 +114,7 @@ async function measureLevels(
     ),
   )
   // The build lowers a mono voice by 3 dB, but not effects. See `voiceVol` in the compiler.
-  const voiceGain = probeAudioInfo(voiceFile).channels === 1 ? Math.SQRT1_2 : 1
+  const voiceGain = monoGain(probeAudioInfo(voiceFile).channels)
   return measureVoiceOverEffects({
     voice: await decodeMono(voiceFile, SAMPLE_RATE),
     effects: sfxEvents.flatMap((event) => {

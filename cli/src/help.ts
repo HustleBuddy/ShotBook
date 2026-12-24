@@ -118,7 +118,8 @@ Render one still per scene plus storyboard/index.html.
 
   render: `Usage: shotbook render [options] [--json]
 
-Render the final MP4 via HyperFrames and FFmpeg.
+Render the final MP4 via HyperFrames and FFmpeg. Each render gets the next number,
+such as renders/launch_v02.mp4, so earlier versions stay.
 
   --quality <level>        draft, looks, standard, delivery, or high
   --ass-captions           Burn in .ass subtitles with FFmpeg
@@ -127,7 +128,7 @@ Render the final MP4 via HyperFrames and FFmpeg.
   --no-browser-gpu         Disable GPU in the capture browser
   --fast-capture           Use HyperFrames' experimental fast capture
   --workers <n>            Parallel capture workers
-  --out <file>             Output path`,
+  --out <file>             Exact output path. Replaces that file if it exists`,
 
   sfx: `Usage: shotbook sfx init [--force] [--json]
 

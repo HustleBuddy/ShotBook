@@ -25,7 +25,7 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]`, `strikeWords?: string[]` | Opening punch, bold claim, big number callout. `accentWords` get the accent colour, `strikeWords` get crossed out |
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
 | `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
-| `comparison` / `split` | `left?: { title?, label?, body?, src? }`, `right?: { title?, label?, body?, src? }` | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
+| `comparison` / `split` | `left?: { title?, label?, body?, src?, startOffsetSec?, clipVolume? }`, `right?:` the same | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
 | `endcard` | `src?: string`, `title?: string`, `subtitle?: string`, `cta?: string`, `label?: string` | Brand closing card with auto-resolved dark/light logo and high-contrast CTA pill |
 | `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
 
@@ -39,10 +39,29 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 ### Product UI, code, chat & B-roll
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `screen` / `browser` / `clip` | `src?: string`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
-| `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`) | Full-bleed atmospheric video or still imagery (zero text overlays) |
+| `screen` / `browser` / `clip` | `src?: string`, `startOffsetSec?: number`, `clipVolume?: number`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
+| `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`), `startOffsetSec?: number`, `clipVolume?: number` | Full-bleed atmospheric video or still imagery (zero text overlays) |
 | `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
+
+## Trimming clips and playing their sound
+
+Any scene that shows a video can pick where it starts and how loud it is:
+
+```json
+{ "at": "watch this", "kind": "clip", "src": "assets/take.mp4", "startOffsetSec": 12.5, "clipVolume": 0.3 }
+```
+
+| Field | What it does |
+| --- | --- |
+| `startOffsetSec` | Skips this many seconds at the start of the video. The scene's length still comes from the spoken words, so there is no end time to set |
+| `clipVolume` | Plays the clip's own sound. `1` is the recorded level, up to `3.98` boosts a quiet clip. Left out, the clip is silent |
+
+- In `split` and `comparison`, put them inside `left` or `right`. Each side is trimmed on its own.
+- **Use one long recording many times.** Give each scene the same `src` and a different `startOffsetSec`.
+- **Keep the voiceover clear.** Start near `0.2` when someone is speaking over the clip. Use `1` only where the voiceover pauses, then run `shotbook check`.
+- **Don't use `clipVolume` on the recording your voiceover came from.** The voice would play twice.
+- `lint` and `build` warn when a clip is too short for its scene (it freezes on its last frame), has no sound to play, or when these fields sit on something that isn't a video. Starting past the end of the file is an error.
 
 ## Cover (`cover`)
 

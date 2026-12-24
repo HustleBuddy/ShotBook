@@ -332,7 +332,10 @@ export interface SceneInput {
   left?: Record<string, unknown>
   right?: Record<string, unknown>
   src?: string
+  /** Seconds to skip at the start of a video `src`. The `left` and `right` sides take it too. */
   startOffsetSec?: number
+  /** How loud a video's own sound plays: 1 is as recorded. Left out, it's silent. Also on sides. */
+  clipVolume?: number
   highlight?: { x: number; y: number; width: number; height: number; atWord?: string }
   value?: number
   min?: number

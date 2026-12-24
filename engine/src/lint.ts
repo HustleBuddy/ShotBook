@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
 import type {
   AssetScanReport,
   BrandDesign,
@@ -12,9 +10,11 @@ import type {
 import { findCueWordSec, flattenWords } from './align.ts'
 import { listSfxCues } from './audio.ts'
 import { resolveCaptionLayout } from './captions.ts'
+import { type ClipInfoMap, lintClips } from './clips.ts'
+import { findMediaFile } from './media.ts'
 import { PACE_TARGETS } from './pace.ts'
 import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
-import { resolveSections } from './sections.ts'
+import { resolveSections, visualStartSec } from './sections.ts'
 import { lintStory } from './story.ts'
 
 export interface ProjectLintIssue {
@@ -31,18 +31,6 @@ export interface ProjectLintReport {
   warningCount: number
   issues: ProjectLintIssue[]
   warnings: string[]
-}
-
-function resolveMediaExists(projectDir: string, rawSrc: string): boolean {
-  const normalized = rawSrc.trim().replaceAll('\\', '/')
-  if (!normalized || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(normalized) || normalized.startsWith('//')) {
-    return false
-  }
-  if (normalized.startsWith('../assets/')) {
-    const parentAssets = resolve(dirname(resolve(projectDir)), 'assets')
-    return existsSync(resolve(parentAssets, normalized.slice('../assets/'.length)))
-  }
-  return existsSync(resolve(projectDir, normalized))
 }
 
 function collectSceneMediaRefs(scene: SceneInput): string[] {
@@ -142,12 +130,15 @@ export function lintProject(opts: {
   height: number
   sections?: SectionInput[]
   story?: StoryDocument
+  /** Lengths and sound of the videos in `resolved`. Without it, clips aren't checked against them. */
+  clips?: ClipInfoMap
 }): ProjectLintReport {
   const issues: ProjectLintIssue[] = []
   const maxHold = opts.brand.pace.maxHoldSec
+  const live = resolvePaceProfile(opts.brand, opts.sections) !== undefined
   const hasScreenshots = Boolean(opts.assets?.assets.some((a) => a.kind === 'screenshot'))
 
-  for (const scene of opts.resolved) {
+  for (const [index, scene] of opts.resolved.entries()) {
     const mayHold = scene.kind === 'custom' || scene.input.hold
     if (scene.durationSec > maxHold + 0.25 && !mayHold) {
       issues.push({
@@ -180,7 +171,7 @@ export function lintProject(opts: {
     }
 
     for (const src of collectSceneMediaRefs(scene.input)) {
-      if (!resolveMediaExists(opts.projectDir, src)) {
+      if (!findMediaFile(opts.projectDir, src)) {
         issues.push({
           severity: 'error',
           code: 'MISSING_MEDIA',
@@ -190,6 +181,7 @@ export function lintProject(opts: {
         })
       }
     }
+    issues.push(...lintClips(scene, scene.endSec - visualStartSec(scene, index, live), opts.clips))
   }
 
   issues.push(

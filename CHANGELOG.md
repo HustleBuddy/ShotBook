@@ -6,6 +6,8 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- Clips can start partway in with `startOffsetSec`, and play their own sound with `clipVolume`. Both work in `clip`, `broll`, `screen`, and `browser` scenes, and on each side of `split` and `comparison`.
+- `shotbook lint` and `build` warn when a clip is too short for its scene, has no sound to play, or has these settings where no video is shown. Starting past the end of a clip is an error.
 - Story files: `shotbook tts story.json` voices a script line by line, with one voice per speaker and captions that can differ from the speech. Unchanged lines are reused from `audio/tts-cache/`, and the command prints how many characters were sent. Scenes can start on a story `line` and `part` instead of an `at` phrase.
 - Custom scenes: `"kind": "custom"` draws your own canvas code from `scenes/`, with helpers for story line times, voice-driven mouths, brand colours and fonts, and images. They work beside the built-in kinds.
 - `shotbook build` draws every custom scene in a hidden browser and warns about crashes, frames that would flicker, and text cut off at the edges or under Instagram's buttons.
@@ -31,12 +33,14 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- `shotbook render` numbers each video (`_v01`, `_v02`, and so on). It used to replace `_v01` every time.
 - 9:16 captions sit above the TikTok, Reels, and Shorts buttons by default (`maxBottomY` 1248, was 1480), and use a narrower column. `shotbook brand init` writes the new value.
 - Starters show the new motion: `short-reel` has sections and kinetic captions, `saas-demo` has sections, and `explainer` uses the `calm` profile.
 - Skill: read a project's `DESIGN.md` before asking brand questions, and map other tools' asset notes (`still=True`, `full`) to Shotbook scene kinds.
 
 ### Fixed
 
+- `startOffsetSec` was accepted in `shots.json` but did nothing.
 - Errors about scene timing and invalid options now show their fix as a separate hint, and their own error code with `--json`.
 - `PRIVACY.md` lists Microsoft Edge text-to-speech, the default voice.
 - Brand fonts with a number in their name, such as `Baloo 2`, work without quotes. CSS used to reject them, and text fell back to a default font.

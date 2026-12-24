@@ -95,6 +95,10 @@ story.json ─▶ parseStory (engine/src/story.ts) ─▶ worker `story` ─▶ 
    - Enforces minimum `>= 0.35 s` spacing so SFX never overlap into mud.
 4. Writes HyperFrames scene files (`project/compositions/scene-*.html` and optional `captions.html`), `project/index.html`, staged `project/media/` assets (including local HyperFrames GSAP when available), and audio clips (`<audio>`), while surfacing `lintProject()` warnings (`shotbook lint`) for long holds, missing media, or transcript gaps.
 
+#### Clips
+
+`engine/src/clips.ts` holds everything about videos inside scenes. `readClip` checks `startOffsetSec` and `clipVolume`, and `renderClipVideo` writes them as HyperFrames' `data-media-start` and `data-volume`. The CLI reads each file once with FFprobe (`loadClipInfo`), so `lint` can compare its length with the scene, and mono clips can be lowered 3 dB to match stereo ones.
+
 #### The layer stack
 
 A project with a motion profile (`brand.pace.profile`) or `sections` compiles into stacked layers. Each is its own HyperFrames composition, so background, labels, and captions carry on while scenes change:
@@ -137,7 +141,7 @@ engine/src/custom/stage-runtime.ts ─────┴▶ stage.js: loads code, f
 
 ### 5. Render and verification (`shotbook render` + `shotbook check`)
 
-1. `shotbook render` runs HyperFrames (`render`, supporting `--quality`, `--gpu`, `--browser-gpu`, `--fast-capture`, `--workers`, and `--ass-captions` FFmpeg subtitle burn-in) to produce `renders/<name>_v01.mp4`.
+1. `shotbook render` runs HyperFrames (`render`, supporting `--quality`, `--gpu`, `--browser-gpu`, `--fast-capture`, `--workers`, and `--ass-captions` FFmpeg subtitle burn-in) to produce the next numbered file, such as `renders/<name>_v02.mp4`. Earlier renders are never replaced, unless `--out` names one.
 2. `shotbook check` runs Shotbook's own deterministic verification suite:
    - **Audio audit**: FFmpeg `ebur128` integrated loudness (`-14 LUFS ±1`) and true peak (`<= -1 dBTP`), SFX spacing verification (`>= 0.35 s`), and speech-vs-music RMS headroom check (computed directly from WAV PCM when available).
    - **Frame audit**: extracts sampled frames in bounded parallel FFmpeg passes (combining RGB24 analysis and `--save-frames` PNG output into one pass per timestamp) to check for missing media, solid blank frames, and safe-zone caption bounds.

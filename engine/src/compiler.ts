@@ -9,6 +9,8 @@ import type {
   TimedLine,
   TranscriptWord,
 } from '@shotbook/shared'
+import { monoGain } from './audio.ts'
+import type { ClipInfoMap } from './clips.ts'
 import { renderCustomSceneHtml, stageCustomScenes } from './custom/scene.ts'
 import { escapeHtml, finiteNumber, roundMs, SAFE_ID_PATTERN, VIDEO_EXT_RE } from './html.ts'
 import { renderBackdropHtml } from './layers/backdrop.ts'
@@ -59,6 +61,8 @@ export interface CompileOptions {
   voiceDurationSec?: number
   voiceChannels?: number
   music?: CompileMusicInput
+  /** Lengths and sound of the videos in `scenes`. */
+  clips?: ClipInfoMap
   gsapPath?: string
   sections?: SectionInput[]
   counter?: CounterInput
@@ -253,6 +257,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
         : renderSceneHtml(scene, {
             ...pageOptions,
             htmlSubdir: compositionsDir,
+            clips: opts.clips,
             css: profile
               ? `${css}${buildLiveSceneCss(
                   safeW,
@@ -332,8 +337,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
     const voiceDur = roundMs(
       Math.max(0.05, Math.min(totalDurationSec, opts.voiceDurationSec ?? totalDurationSec)),
     )
-    // Apply -3 dB pan-law gain for 1-channel mono sources so HyperFrames stereo mixdown keeps LUFS accurate
-    const voiceVol = opts.voiceChannels === 1 ? roundMs(Math.SQRT1_2) : 1
+    const voiceVol = roundMs(monoGain(opts.voiceChannels))
     audioTags.push(
       `<audio id="voiceover" src="./${escapeHtml(stagedVoicePath)}" data-start="0" data-duration="${voiceDur}" data-volume="${voiceVol}" data-track-index="1"></audio>`,
     )

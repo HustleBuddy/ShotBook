@@ -27,6 +27,11 @@ const PEAK_ALIGNED_NAMES = new Set(['whoosh', 'riser', 'swell', 'sweep'])
 /** How often voice loudness is sampled for characters' mouths. */
 export const VOICE_LEVELS_PER_SEC = 30
 
+/** HyperFrames plays a mono file 3 dB louder than a stereo one, so mono needs this gain to match. */
+export function monoGain(channels: number | undefined): number {
+  return channels === 1 ? Math.SQRT1_2 : 1
+}
+
 /** Measure voice loudness from 0 (silent) to 1 (loud speech) over time, from mono samples. */
 export function measureVoiceLevels(samples: Int16Array, sampleRate: number): number[] {
   const size = Math.max(1, Math.round(sampleRate / VOICE_LEVELS_PER_SEC))

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   evaluatePace,
@@ -25,17 +25,7 @@ import {
   probeVideoInfo,
   resolveProjectDir,
 } from '../project.ts'
-
-/** Find the newest numbered MP4 in `renders/`. */
-export function latestRender(projectDir: string): string | undefined {
-  const rendersDir = join(projectDir, 'renders')
-  if (!existsSync(rendersDir)) return undefined
-  const newest = readdirSync(rendersDir)
-    .filter((f) => f.toLowerCase().endsWith('.mp4'))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .at(-1)
-  return newest ? join(rendersDir, newest) : undefined
-}
+import { latestRender } from '../renders.ts'
 
 /** Stream small grayscale frames out of FFmpeg and measure them one by one. */
 function measurePace(file: string, width: number, height: number): Promise<PaceMeasurement> {

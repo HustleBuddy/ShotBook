@@ -39,6 +39,8 @@ shotbook render --json
 shotbook check --json --save-frames
 ```
 
+Each render gets the next number (`renders/<name>_v01.mp4`, `_v02`, and so on), so earlier versions stay for comparison. `check` and `pace` read the highest number. `--out <file>` writes to an exact path instead and replaces what is there. Read `outMp4` in the JSON for the file name, and tell the creator which number to watch.
+
 Use a command timeout `>= 120s` when running `shotbook render` instead of short polling loops. Optional render speed flags: `--quality draft` (fast motion iteration before final `looks` render) and `--ass-captions` (FFmpeg `.ass` subtitle burn-in instead of transparent HTML caption compositing). `--save-frames` writes sampled PNGs directly into `renders/qc/` for visual inspection.
 
 `shotbook check` runs Shotbook's built-in WAV PCM envelope/peak analyzer, FFmpeg `ebur128` meter, speech-vs-music RMS headroom check, and sampled RGB24 video frame audit:
@@ -71,7 +73,7 @@ shotbook pace --json
 Inspect the sampled stills in `renders/qc/` written by `shotbook check --json --save-frames`. Only when checking a specific transition cut or `highlight` entrance (`startSec - 0.06`, `startSec + 0.06`, `startSec + 0.35`), extract a targeted frame instead of re-scanning the entire MP4:
 
 ```bash
-ffmpeg -y -ss <t> -i renders/out.mp4 -frames:v 1 renders/qc/cut-check.png
+ffmpeg -y -ss <t> -i renders/<name>_v02.mp4 -frames:v 1 renders/qc/cut-check.png
 ```
 
 Check for common render defects:

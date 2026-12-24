@@ -1,4 +1,5 @@
 import type { BrandDesign, ResolvedScene } from '@shotbook/shared'
+import type { ClipInfoMap } from '../clips.ts'
 import { escapeHtml } from '../html.ts'
 import { renderTimelineScript } from '../motion.ts'
 import { buildClassicMotionScript } from './classic-motion.ts'
@@ -22,21 +23,19 @@ export interface SceneRenderOptions {
   gsapUrl: string
   fontLinkTags: string
   css: string
+  clips?: ClipInfoMap
   /** Set for projects with a pace profile. Without it, scenes settle once and hold. */
   motion?: SceneMotionContext
 }
 
 /** Render a standalone HyperFrames-compatible HTML document for one resolved Shotbook scene. */
 export function renderSceneHtml(scene: ResolvedScene, opts: SceneRenderOptions): string {
-  const { brand, width, height, projectDir, htmlSubdir, mediaDir, durationSec, motion } = opts
+  const { brand, width, height, durationSec, motion } = opts
   const id = escapeHtml(scene.id)
   const inner = renderSceneInnerHtml(
     scene,
     brand,
-    durationSec,
-    projectDir,
-    htmlSubdir,
-    mediaDir,
+    opts,
     motion
       ? {
           trails: motion.feel.trails,

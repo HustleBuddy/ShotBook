@@ -2,7 +2,14 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { analyzeWavPcm, isPaceProfile, parseStory } from '@shotbook/engine'
+import {
+  analyzeWavPcm,
+  type ClipInfo,
+  findMediaFile,
+  isPaceProfile,
+  listClips,
+  parseStory,
+} from '@shotbook/engine'
 import {
   type AspectRatio,
   type BrandCaptionOverrides,
@@ -12,6 +19,7 @@ import {
   type BrandTheme,
   DEFAULT_BRAND,
   type ProjectConfig,
+  type ResolvedScene,
   type SfxManifestEntry,
   type ShotsDocument,
   type StoryDocument,
@@ -124,6 +132,7 @@ export interface VideoProbeInfo {
   durationSec?: number
   hasVideo: boolean
   hasAudio: boolean
+  audioChannels?: number
   width?: number
   height?: number
 }
@@ -133,7 +142,7 @@ export function probeVideoInfo(filePath: string): VideoProbeInfo {
     '-v',
     'error',
     '-show_entries',
-    'format=duration:stream=codec_type,width,height',
+    'format=duration:stream=codec_type,width,height,channels',
     '-of',
     'json',
     filePath,
@@ -142,23 +151,41 @@ export function probeVideoInfo(filePath: string): VideoProbeInfo {
   try {
     const parsed = JSON.parse(res.stdout) as {
       format?: { duration?: string }
-      streams?: Array<{ codec_type?: string; width?: number; height?: number }>
+      streams?: Array<{
+        codec_type?: string
+        width?: number
+        height?: number
+        channels?: number
+      }>
     }
     const rawDur = parsed.format?.duration ? Number.parseFloat(parsed.format.duration) : Number.NaN
     const vStream = parsed.streams?.find((s) => s.codec_type === 'video')
-    const hasAudio = Boolean(parsed.streams?.some((s) => s.codec_type === 'audio'))
+    const aStream = parsed.streams?.find((s) => s.codec_type === 'audio')
     return {
       ...(Number.isFinite(rawDur) && rawDur > 0
         ? { durationSec: Math.round(rawDur * 1000) / 1000 }
         : {}),
       hasVideo: Boolean(vStream),
-      hasAudio,
+      hasAudio: Boolean(aStream),
+      ...(aStream?.channels ? { audioChannels: aStream.channels } : {}),
       ...(typeof vStream?.width === 'number' ? { width: vStream.width } : {}),
       ...(typeof vStream?.height === 'number' ? { height: vStream.height } : {}),
     }
   } catch {
     return { hasVideo: false, hasAudio: false }
   }
+}
+
+/** Read the length and sound of every video the scenes show. Skips files FFprobe can't read. */
+export function loadClipInfo(projectDir: string, scenes: ResolvedScene[]): Map<string, ClipInfo> {
+  const sources = new Set(scenes.flatMap((s) => listClips(s.input, s.id).map((clip) => clip.src)))
+  const infos = new Map<string, ClipInfo>()
+  for (const src of sources) {
+    const file = findMediaFile(projectDir, src)
+    const info = file ? probeVideoInfo(file) : undefined
+    if (info?.hasVideo) infos.set(src, info)
+  }
+  return infos
 }
 
 /** Resolve a bundled repository asset folder (`skills`, `starters`, `worker`) from source or dist. */

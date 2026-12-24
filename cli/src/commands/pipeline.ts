@@ -41,6 +41,7 @@ import {
   aspectToDimensions,
   decodeMono,
   loadBrandDesign,
+  loadClipInfo,
   loadProjectConfig,
   loadProjectStory,
   loadSfxManifest,
@@ -57,9 +58,10 @@ import {
   runBinaryCommandAsync,
   runCommand,
 } from '../project.ts'
+import { latestRender, nextRenderPath } from '../renders.ts'
 import { checkCustomScenes } from '../scene-check.ts'
 import { snapshotFrames } from '../snapshot.ts'
-import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
+import { describePaceCheck, scoreVideoPace } from './pace.ts'
 import { checkVoice, printVoiceCheck } from './voice-check.ts'
 
 function safeSlug(raw: string): string {
@@ -105,6 +107,7 @@ export async function buildCommand(opts: { projectDir?: string; json: boolean })
   }
 
   const resolved = resolveScenes(shots.scenes, transcript)
+  const clips = loadClipInfo(projectDir, resolved)
   const sfxManifest = loadSfxManifest(projectDir)
   const sfxEvents = planSfxEvents(resolved, sfxManifest, undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
@@ -121,6 +124,7 @@ export async function buildCommand(opts: { projectDir?: string; json: boolean })
     height,
     sections: shots.sections,
     story: loadProjectStory(projectDir, transcript),
+    clips,
   })
 
   const customSceneIds = resolved.filter((s) => s.kind === 'custom').map((s) => s.id)
@@ -138,6 +142,7 @@ export async function buildCommand(opts: { projectDir?: string; json: boolean })
     voiceDurationSec,
     voiceChannels: voiceInfo.channels,
     music: musicConfig,
+    clips,
     gsapPath: resolveHyperframesGsapPath(),
     sections: shots.sections,
     counter: shots.counter,
@@ -199,6 +204,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   const shots = loadShots(projectDir)
   const { transcript } = loadTranscript(projectDir, cfg.transcript)
   const resolved = resolveScenes(shots.scenes, transcript)
+  const clips = loadClipInfo(projectDir, resolved)
   planSfxEvents(resolved, loadSfxManifest(projectDir), undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
   const report = lintProject({
@@ -211,6 +217,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
     height: shots.height ?? dims.height,
     sections: shots.sections,
     story: loadProjectStory(projectDir, transcript),
+    clips,
   })
 
   if (!report.passed) process.exitCode = 1
@@ -576,7 +583,7 @@ export function renderCommand(opts: {
 
   const outMp4 = opts.outPath
     ? resolve(projectDir, opts.outPath)
-    : confinePath(join(projectDir, 'renders'), `${safeSlug(cfg.name)}_v01.mp4`)
+    : nextRenderPath(projectDir, safeSlug(cfg.name))
   mkdirSync(dirname(outMp4), { recursive: true })
 
   const hf = resolveHyperframesCommand()

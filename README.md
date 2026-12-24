@@ -182,11 +182,11 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
 | `shotbook sfx init` | Add a starter pack of eight sound effects to `sfx/`, made on your computer |
-| `shotbook lint` | Validate `shots.json` media paths, scene hold durations, cue words, quiet stretches, and transcript gaps before rendering |
+| `shotbook lint` | Validate `shots.json` media paths, clip lengths, scene hold durations, cue words, quiet stretches, and transcript gaps before rendering |
 | `shotbook build` | Match `shots.json` sequentially to spoken words, analyze WAV SFX peaks, lint, and compile `project/` |
 | `shotbook storyboard` | Render one `scene-*.png` still per scene (caching unchanged stills) and prepare `storyboard/index.html` |
 | `shotbook frames` | Save full-size stills without rendering: exact times (`--at 1.2,8.4`), a contact sheet (`--every 1`), or the `cover` from `shots.json` (`--cover`) |
-| `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into `renders/<name>_v01.mp4` |
+| `shotbook render` | Encode final MP4 via HyperFrames (`--quality`, `--gpu`, `--ass-captions`) into the next numbered file, such as `renders/<name>_v02.mp4` |
 | `shotbook check [file]` | Verify `-14 LUFS` loudness, `<= -1 dBTP` peak, `>= 0.35 s` SFX gaps, large flashes, and sampled video frames. `--voice` also transcribes the video, lists words that don't match the script, and measures the voice against sound effects |
 | `shotbook pace [file]` | Score movement against `calm`, `standard`, or `punchy` and list weak moments with the words spoken there |
 | `shotbook skill [--off]` | Install or remove [skills/shotbook/](skills/shotbook/SKILL.md) for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and `~/.agents/skills` |
@@ -217,7 +217,7 @@ my-first-video/
 │   ├── index.html               # sandboxed scene preview grid
 │   └── scene-*.png              # still frame per scene
 └── renders/
-    └── my-first-video_v01.mp4   # rendered video output
+    └── my-first-video_v01.mp4   # rendered videos, numbered from _v01
 ```
 
 ## Architecture
