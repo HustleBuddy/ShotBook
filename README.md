@@ -29,8 +29,11 @@ It is an open-source, voice-first video CLI and agent skill for Claude Code, Cod
 
 ```mermaid
 flowchart LR
-    A["Voiceover or script.txt"] --> B["transcribe / tts"]
+    A["Your recording"] --> B["transcribe (times the words)"]
+    S["script.txt"] --> T["tts (Edge also times the words)"]
+    T -->|"Sarvam or custom voice"| B
     B --> C["tighten (optional)"]
+    T -->|"Edge voice"| C
     C --> D["build (shots.json + design.json)"]
     D --> E["storyboard (stills + index.html)"]
     E -->|Adjust shots.json| D
@@ -40,8 +43,8 @@ flowchart LR
 
 1. **Preflight once.** `shotbook doctor` checks Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, and `edge-tts`, showing copy-paste fixes for anything missing.
 2. **Initialize from a starter.** `shotbook init` scaffolds `shotbook.json`, `brand/design.json`, `shots.json`, and working folders (`audio/`, `assets/`, `sfx/`).
-3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
-4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`). Give both a video of yourself speaking, and `tighten` cuts the picture to match.
+3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS, your own Sarvam key, or a configured custom endpoint.
+4. **Time words & trim dead air.** Edge TTS writes word-level timestamps (`audio/words.json`) as it speaks. For recordings and other voices, `shotbook transcribe` makes them. `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`). Give `transcribe` and `tighten` a video of yourself speaking, and the picture is cut to match.
 5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds, plus scenes you draw yourself on a canvas, sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
 6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks. `shotbook pace` scores how much the video moves and lists the moments that fall flat.
 
@@ -105,13 +108,25 @@ shotbook storyboard --project my-first-video
 
 Open `my-first-video/storyboard/index.html` (and the `scene-*.png` stills when HyperFrames is installed).
 
-Drop your own recording at `my-first-video/audio/voice.mp3` (or `.wav`), **or** generate narration from `script.txt`, then transcribe word timings and optionally trim long pauses:
+Add a voice in **one** of two ways. Drop your own recording at `my-first-video/audio/voice.mp3` (or `.wav`) and time its words:
+
+```bash
+shotbook transcribe audio/voice.mp3 --project my-first-video
+```
+
+Or generate narration from `script.txt`. The default Edge voice times the words too, so skip `transcribe`. Sarvam and custom voices still need it:
 
 ```bash
 shotbook tts script.txt --project my-first-video
-shotbook transcribe audio/voice.mp3 --project my-first-video
+```
+
+Then trim long pauses if you like:
+
+```bash
 shotbook tighten audio/voice.mp3 --project my-first-video
 ```
+
+To change the voice later, run the same steps again. Shotbook uses the new voice and keeps the older tightened one as `audio/voice_tight.old-1.wav`.
 
 Filmed yourself speaking? Use the video as the voiceover. Its pauses are cut from picture and sound together, so your lips stay in step:
 
@@ -212,7 +227,7 @@ my-first-video/
 │   └── design.md                # optional brand notes & dated rules
 ├── audio/
 │   ├── voice.mp3                # creator voiceover (or Edge TTS draft)
-│   ├── words.json               # faster-whisper transcript
+│   ├── words.json               # word timings from Edge TTS or transcribe
 │   ├── voice_tight.wav          # tightened & normalized voiceover
 │   ├── words_tight.json         # remapped transcript used by build
 │   ├── captions.srt             # generated SubRip subtitles

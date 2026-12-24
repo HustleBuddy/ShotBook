@@ -55,6 +55,7 @@ Install the Shotbook skill into detected coding agents.
   tts: `Usage: shotbook tts [script.txt | story.json] [options] [--json]
 
 Generate a voiceover. Edge TTS also writes script-exact audio/words.json.
+An older tightened voice is renamed and kept, so builds use the new one.
 
 A story.json has several lines, each with its own speaker. Its voices are set in
 the file, so only --out and --words apply. It writes audio/voice_tight.wav and
@@ -74,6 +75,7 @@ audio/words_tight.json, and reuses unchanged lines from audio/tts-cache.
   transcribe: `Usage: shotbook transcribe [audio] [options] [--json]
 
 Write word-level timestamps to audio/words.json with local faster-whisper.
+An older tightened voice is renamed and kept, so builds use the new words.
 
   --language <code>        Spoken language, e.g. en or hi (default: auto-detect).
                            Set it for any non-English or mixed-language narration.

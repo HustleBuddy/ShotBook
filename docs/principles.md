@@ -21,7 +21,7 @@ Before adding a scene parameter, CLI flag, or visual flourish, ask: **does it ea
 
 There is one clear way through every video edit:
 
-`init` -> `(voiceover or tts)` -> `transcribe` -> `tighten` -> `build` -> `storyboard` -> `render` -> `check`
+`init` -> `(voiceover + transcribe, or tts)` -> `tighten` -> `build` -> `storyboard` -> `render` -> `check`
 
 - Defaults handle 90% of edits (`1920x1080`, `30fps`, `words_tight.json`, brand tokens from `brand/design.json`).
 - Config files (`shotbook.json`) override defaults only when needed.

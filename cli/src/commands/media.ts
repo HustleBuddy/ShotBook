@@ -11,7 +11,9 @@ import {
   probeVideoInfo,
   resolveProjectDir,
   resolveVoicePath,
+  resolveVoiceToTranscribe,
   runPythonWorker,
+  setAsideTightened,
 } from '../project.ts'
 
 export function ttsCommand(opts: {
@@ -67,14 +69,18 @@ export function ttsCommand(opts: {
     durationSec?: number
     summary?: Record<string, unknown>
   }>('tts', args, projectDir)
+  const warnings = setAsideTightened(projectDir, outFile)
   if (opts.json) {
-    printSuccess(data, true)
+    printSuccess({ ...data, ...(warnings.length > 0 ? { warnings } : {}) }, true)
     return
   }
 
   ok(`Generated voiceover via ${data.provider} (${data.voice}) -> ${data.outFile}`)
   if (data.wordsFile) {
     info(`  Aligned ${data.wordCount ?? 0} words -> ${data.wordsFile}`)
+  }
+  for (const w of warnings) warn(w)
+  if (data.wordsFile) {
     info('\n  Next: shotbook tighten')
   } else {
     info('\n  Next: shotbook transcribe audio/voice.mp3')
@@ -149,7 +155,7 @@ export function transcribeCommand(opts: {
   const projectDir = resolveProjectDir(opts.projectDir)
   const audioFile = opts.audioPath
     ? resolve(projectDir, opts.audioPath)
-    : resolveVoicePath(projectDir)
+    : resolveVoiceToTranscribe(projectDir)
   if (!audioFile || !existsSync(audioFile)) {
     throw new CliError(
       'NO_AUDIO',
@@ -158,7 +164,8 @@ export function transcribeCommand(opts: {
     )
   }
 
-  const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'words.json'))
+  const projectWords = join(projectDir, 'audio', 'words.json')
+  const outFile = opts.outPath ? resolve(projectDir, opts.outPath) : projectWords
   mkdirSync(dirname(outFile), { recursive: true })
 
   const args = ['--audio', audioFile, '--out', outFile]
@@ -173,12 +180,14 @@ export function transcribeCommand(opts: {
     durationSec: number
     summary?: Record<string, unknown>
   }>('transcribe', args)
+  const warnings = outFile === projectWords ? setAsideTightened(projectDir, audioFile) : []
   if (opts.json) {
-    printSuccess(data, true)
+    printSuccess({ ...data, ...(warnings.length > 0 ? { warnings } : {}) }, true)
     return
   }
 
   ok(`Transcribed ${data.wordCount} words (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
+  for (const w of warnings) warn(w)
   info(`\n  Next: shotbook tighten${opts.audioPath ? ` ${opts.audioPath}` : ''}`)
 }
 

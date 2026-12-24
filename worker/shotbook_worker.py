@@ -151,20 +151,6 @@ def main() -> int:
             )
         )
         return 1
-    except Exception as err:
-        print(
-            json.dumps(
-                {
-                    "ok": False,
-                    "error": {
-                        "code": "WORKER_INTERNAL_ERROR",
-                        "message": str(err),
-                        "hint": "Re-run with `shotbook doctor` or check input files.",
-                    },
-                }
-            )
-        )
-        return 1
 
 
 if __name__ == "__main__":
