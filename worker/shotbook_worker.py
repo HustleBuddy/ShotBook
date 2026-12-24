@@ -47,6 +47,8 @@ def main() -> int:
     p_tg.add_argument("--out-audio", required=True)
     p_tg.add_argument("--out-words", required=True)
     p_tg.add_argument("--transcript")
+    p_tg.add_argument("--out-video")
+    p_tg.add_argument("--fps", type=float, default=30.0)
 
     p_st = sub.add_parser("stock")
     p_st.add_argument("--query", required=True)
@@ -105,6 +107,8 @@ def main() -> int:
                 pathlib.Path(args.out_audio),
                 pathlib.Path(args.out_words),
                 pathlib.Path(args.transcript) if args.transcript else None,
+                out_video=pathlib.Path(args.out_video) if args.out_video else None,
+                fps=args.fps,
             )
         elif args.cmd == "stock":
             from adapters.stock import fetch_stock_asset

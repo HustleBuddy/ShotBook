@@ -25,7 +25,7 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 | `headline` | `lines?: string[]`, `title?: string`, `accentWords?: string[]`, `strikeWords?: string[]` | Opening punch, bold claim, big number callout. `accentWords` get the accent colour, `strikeWords` get crossed out |
 | `chapter` | `label?: string`, `title?: string`, `subtitle?: string` | Distinct act or section transitions |
 | `callout` / `list` | `title?: string`, `items?: [{ text?, label?, atWord? }]` | Focus pill badges (`callout`) or numbered sequences (`list`) |
-| `comparison` / `split` | `left?: { title?, label?, body?, src?, startOffsetSec?, clipVolume? }`, `right?:` the same | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
+| `comparison` / `split` | `left?: { title?, label?, body?, src?, startOffsetSec?, clipVolume?, syncToVoice? }`, `right?:` the same | Before/after (`comparison`, defaults to `Before`/`After` + VS badge) or two-panel layouts (`split`, clean unlabelled panels when `title`/`label` omitted) |
 | `endcard` | `src?: string`, `title?: string`, `subtitle?: string`, `cta?: string`, `label?: string` | Brand closing card with auto-resolved dark/light logo and high-contrast CTA pill |
 | `placeholder` | `label?: string`, `note?: string`, `title?: string` | Marking a missing creator screen recording during draft layout |
 
@@ -39,8 +39,8 @@ Never hardcode start/end seconds — Shotbook computes each scene's window seque
 ### Product UI, code, chat & B-roll
 | Kind | Supported fields | Best used when |
 | --- | --- | --- |
-| `screen` / `browser` / `clip` | `src?: string`, `startOffsetSec?: number`, `clipVolume?: number`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
-| `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`), `startOffsetSec?: number`, `clipVolume?: number` | Full-bleed atmospheric video or still imagery (zero text overlays) |
+| `screen` / `browser` / `clip` | `src?: string`, `startOffsetSec?: number`, `clipVolume?: number`, `syncToVoice?: boolean`, `punchIn?`, `label?: string`, `title?: string`, `highlight?: { x, y, width, height, atWord? }` | App window (`screen`), URL toolbar frame (`browser`), or edge-to-edge clip (`clip`); automatically reserves caption bottom safe clearance when `brand.captions.enabled` is true |
+| `broll` | `src?: string` (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`), `startOffsetSec?: number`, `clipVolume?: number`, `syncToVoice?: boolean`, `punchIn?` | Full-bleed atmospheric video or still imagery (zero text overlays) |
 | `terminal` / `code` | `label?: string`, `language?: string`, `lines?: string[]` or `code?: string`, `highlightLines?: number[]` (1-based) | Shell demos (`terminal`) or line-numbered code (`code`) — prefer real `assets/` UI screenshots over synthetic `code` cards when showcasing product features |
 | `chat` | `title?: string`, `items?: [{ role, text, atWord? }]` | Agent/user prompts or support thread recreations |
 
@@ -60,8 +60,56 @@ Any scene that shows a video can pick where it starts and how loud it is:
 - In `split` and `comparison`, put them inside `left` or `right`. Each side is trimmed on its own.
 - **Use one long recording many times.** Give each scene the same `src` and a different `startOffsetSec`.
 - **Keep the voiceover clear.** Start near `0.2` when someone is speaking over the clip. Use `1` only where the voiceover pauses, then run `shotbook check`.
-- **Don't use `clipVolume` on the recording your voiceover came from.** The voice would play twice.
+- **Don't use `clipVolume` on the recording your voiceover came from.** The voice would play twice. Use `syncToVoice` instead (next section).
 - `lint` and `build` warn when a clip is too short for its scene (it freezes on its last frame), has no sound to play, or when these fields sit on something that isn't a video. Starting past the end of the file is an error.
+
+## Talking-head footage
+
+When the creator filmed themselves speaking, the video is also the voiceover:
+
+```bash
+shotbook transcribe assets/take.mp4 --json
+shotbook tighten assets/take.mp4 --json   # also writes assets/take_tight.mp4
+```
+
+`tighten` cuts the pauses out of the picture and the sound at the same points, so lips stay in step. Then show the tightened take wherever you like:
+
+```json
+{
+  "scenes": [
+    { "at": "Most people edit", "kind": "broll", "src": "assets/take_tight.mp4", "syncToVoice": true,
+      "punchIn": [{ "atWord": "hand", "scale": 1.2 }, { "atWord": "Now", "scale": 1 }] },
+    { "at": "three steps", "kind": "list", "items": [{ "text": "Record" }, { "text": "Cut" }],
+      "pip": { "src": "assets/take_tight.mp4", "syncToVoice": true } }
+  ]
+}
+```
+
+**`syncToVoice: true`** plays the take in step with the voiceover, whenever the scene starts. It replaces `startOffsetSec`, and works in every scene that shows video, in `left` and `right`, and in `pip`. Always point it at the `_tight.mp4`. `lint` warns when the video and the voiceover have different lengths.
+
+**`punchIn`** cuts to a closer view on a spoken word and stays there until the next one. It works in `broll`, `clip`, `screen`, and `browser` scenes, with pictures too.
+
+| Field | What it does |
+| --- | --- |
+| `atWord` | The word it lands on. Required |
+| `scale` | How close, from `1` (whole picture) to `3`. Default `1.15`. Add an entry with `1` to go back out |
+| `x`, `y` | The spot to move toward, from `0` (left, top) to `1` (right, bottom). Default `0.5` and `0.4`, about where a face is |
+
+Use one where the point changes or a word matters, about every 3 to 5 seconds. They also hide the jump where a pause was cut. Each one counts as a cut, so a long take with punch-ins doesn't trigger the long hold warning.
+
+**`pip`** puts a small video in a corner, over any scene kind, including `custom`. It takes `src`, `syncToVoice`, `startOffsetSec`, and `clipVolume`, plus:
+
+| Field | What it does |
+| --- | --- |
+| `corner` | `bottom-right` (default), `bottom-left`, `top-right`, or `top-left` |
+| `size` | Width as a share of the frame's shorter side, from `0.1` to `0.8`. Default `0.32` |
+| `shape` | `rounded` (default) or `circle` |
+
+- Repeat the same `pip` on neighbouring scenes to keep it on screen. It plays straight through the cuts.
+- On 9:16, use a bottom corner. The video then sits below the words and captions. Top corners cover the words.
+- It stays clear of captions and labels, but not of the scene itself. Check the storyboard, and change the corner if it covers something.
+
+For the person beside a graphic at full height, use `split` with the take on one side.
 
 ## Cover (`cover`)
 

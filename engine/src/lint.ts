@@ -10,9 +10,10 @@ import type {
 import { findCueWordSec, flattenWords } from './align.ts'
 import { listSfxCues } from './audio.ts'
 import { resolveCaptionLayout } from './captions.ts'
-import { type ClipInfoMap, lintClips } from './clips.ts'
+import { type ClipInfoMap, lintClips, lintTakes } from './clips.ts'
 import { findMediaFile } from './media.ts'
 import { PACE_TARGETS } from './pace.ts'
+import { lintPunchIns, longestShotSec, readPunchIns } from './punch-in.ts'
 import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
 import { resolveSections, visualStartSec } from './sections.ts'
 import { lintStory } from './story.ts'
@@ -42,6 +43,7 @@ function collectSceneMediaRefs(scene: SceneInput): string[] {
   if (typeof scene.right?.src === 'string' && scene.right.src.trim()) {
     refs.push(scene.right.src.trim())
   }
+  if (typeof scene.pip?.src === 'string' && scene.pip.src.trim()) refs.push(scene.pip.src.trim())
   refs.push(...(scene.images ?? []))
   return refs
 }
@@ -68,6 +70,7 @@ function lintUnspokenCues(scenes: ResolvedScene[]): ProjectLintIssue[] {
       ...(scene.input.items ?? []).map((item) => item.atWord),
       scene.input.highlight?.atWord,
       ...listSfxCues(scene.input.sfx).map((cue) => cue.atWord),
+      ...readPunchIns(scene).map((punch) => punch.atWord),
     ].filter((cue): cue is string => typeof cue === 'string' && cue.length > 0)
     return cues
       .filter((cue) => findCueWordSec(scene.words, cue) === undefined)
@@ -140,12 +143,13 @@ export function lintProject(opts: {
 
   for (const [index, scene] of opts.resolved.entries()) {
     const mayHold = scene.kind === 'custom' || scene.input.hold
-    if (scene.durationSec > maxHold + 0.25 && !mayHold) {
+    const shotSec = longestShotSec(scene)
+    if (shotSec > maxHold + 0.25 && !mayHold) {
       issues.push({
         severity: 'warning',
         code: 'LONG_HOLD',
         sceneId: scene.id,
-        message: `${scene.id} (${scene.kind}) holds ${scene.durationSec.toFixed(2)}s (> ${maxHold}s maxHoldSec).`,
+        message: `${scene.id} (${scene.kind}) holds ${shotSec.toFixed(2)}s (> ${maxHold}s maxHoldSec).`,
         hint: 'Split long narration spans with a second visual beat (split, callout, or broll). If viewers need the time, say why in `hold`.',
       })
     }
@@ -181,12 +185,15 @@ export function lintProject(opts: {
         })
       }
     }
-    issues.push(...lintClips(scene, scene.endSec - visualStartSec(scene, index, live), opts.clips))
+    const startSec = visualStartSec(scene, index, live)
+    const shown = { startSec, durationSec: scene.endSec - startSec }
+    issues.push(...lintClips(scene, shown, opts.clips), ...lintPunchIns(scene))
   }
 
   issues.push(
     ...lintUnspokenCues(opts.resolved),
     ...lintMissingSounds(opts.resolved),
+    ...lintTakes(opts.resolved, opts.clips, opts.transcript.durationSec),
     ...lintFlatStretches(opts),
   )
   if (opts.story) issues.push(...lintStory(opts.story, opts.transcript))

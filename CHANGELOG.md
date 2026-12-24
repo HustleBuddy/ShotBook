@@ -6,6 +6,10 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- `shotbook tighten assets/take.mp4` cuts pauses out of a video's picture and sound at the same points, into `assets/take_tight.mp4`. Cuts land on whole frames, so lips stay in step. Rotated, uneven frame rate, and HDR phone videos work too.
+- `syncToVoice` plays that take in step with the voiceover, in any scene that shows video. `lint` warns when its length doesn't match the voiceover, or when the voice would play twice.
+- `punchIn` cuts to a closer view of a video or picture on a spoken word.
+- `pip` keeps a small video in a corner over any scene, and plays straight through cuts between scenes.
 - Clips can start partway in with `startOffsetSec`, and play their own sound with `clipVolume`. Both work in `clip`, `broll`, `screen`, and `browser` scenes, and on each side of `split` and `comparison`.
 - `shotbook lint` and `build` warn when a clip is too short for its scene, has no sound to play, or has these settings where no video is shown. Starting past the end of a clip is an error.
 - Story files: `shotbook tts story.json` voices a script line by line, with one voice per speaker and captions that can differ from the speech. Unchanged lines are reused from `audio/tts-cache/`, and the command prints how many characters were sent. Scenes can start on a story `line` and `part` instead of an `at` phrase.

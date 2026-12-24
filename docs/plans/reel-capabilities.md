@@ -2,7 +2,7 @@
 
 This doc plans how Shotbook gains the capabilities shown in a 52-second reference reel: constant motion, kinetic captions, a presenter, talking-head edits, style packs, and a motion score.
 
-**Status:** Phases 0 and 2 are built (2026-12-22). Phase 1 works, but its targets still need checking against five ranked reference videos. Parts of phases 4 and 5 arrived with story reels (2026-12-23): custom scenes, a sound effects pack, and people with moods and moving mouths who live inside a scene. A presenter who stays on screen across every cut is still proposed, like phases 3, 6, and 7.
+**Status:** Phases 0 and 2 are built (2026-12-22). Phase 1 works, but its targets still need checking against five ranked reference videos. Parts of phases 4 and 5 arrived with story reels (2026-12-23): custom scenes, a sound effects pack, and people with moods and moving mouths who live inside a scene. A presenter who stays on screen across every cut is still proposed, like phases 6 and 7. Most of phase 3 is built (2026-12-24): `tighten` cuts a take's picture and sound together, and scenes have `syncToVoice`, `punchIn`, and `pip`. Still to do there: `--fillers`, `cutout`, and a `talking-head` starter.
 
 **The main finding:** Shotbook already covers most of the pipeline the reel advertises. What it lacks is motion. Scenes slide 12 px, settle in 0.3 s, and then sit still.
 
@@ -23,7 +23,7 @@ This doc plans how Shotbook gains the capabilities shown in a 52-second referenc
 | --- | --- | --- | --- |
 | 0:06 | Video made from code | Yes | None |
 | 0:19 | One line in, finished file out (script, voice, scenes, render) | Every command exists | The skill has no one-line path; it starts with a long intake |
-| 0:27 | Talking head: cuts pauses, adds captions, punch-ins and layouts | `tighten` cuts audio only | Video isn't cut to match; no footage layer, layouts, or punch-ins |
+| 0:27 | Talking head: cuts pauses, adds captions, punch-ins and layouts | `tighten` cuts picture and sound; `punchIn`, `pip`, and `split` | No `cutout`, and no list of "um" and "uh" to approve |
 | 0:35 | Four styles: print, 3D, toybox, talking head | One look | No style packs, no 3D |
 | 0:39 | "In your colours" | `brand/design.json` | No light, dark, or accent sections inside one video |
 | 0:40 | Scene library | 20 kinds, mostly static cards | Few kinds built for reels, and no way to add a one-off scene |

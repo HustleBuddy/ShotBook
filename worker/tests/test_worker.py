@@ -23,6 +23,7 @@ from adapters.tighten import (
     format_srt,
     parse_silence_intervals,
     remap_transcript_for_cuts,
+    snap_cuts_to_frames,
     tighten_audio,
 )
 from adapters.transcript_utils import (
@@ -168,6 +169,14 @@ def test_parse_negative_and_scientific_silence_timestamps() -> None:
     stderr = "[silencedetect @ 0x1] silence_start: -1.5e-05\n[silencedetect @ 0x1] silence_end: 0.65"
     cuts = parse_silence_intervals(stderr, keep_pad_sec=0.05, min_cut_sec=0.25)
     assert cuts == [(0.05, 0.6)]
+
+
+def test_cuts_snap_inward_to_whole_frames() -> None:
+    cuts = snap_cuts_to_frames([(1.01, 2.02), (3.0, 4.0), (5.001, 5.02)], fps=30)
+    # Never wider than the pause, exact on the grid, and dropped when no whole frame fits
+    assert cuts == [(31 / 30, 60 / 30), (3.0, 4.0)]
+    kept = compute_keep_segments(6.0, cuts)
+    assert all(abs(sec * 30 - round(sec * 30)) < 1e-4 for span in kept for sec in span)
 
 
 def test_script_aligned_transcript_preserves_punctuation_and_hyphens() -> None:

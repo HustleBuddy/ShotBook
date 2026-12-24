@@ -65,11 +65,20 @@ Creator has voiceover?
                              ▼
             transcribe ─▶ audio/words.json
             tighten    ─▶ audio/voice_tight.wav + audio/words_tight.json
+                          (+ assets/<take>_tight.mp4 when the voice came from a video)
 ```
 
 1. **Creator voice first**: Shotbook always prefers the creator's own voice recording or prompts them to record/provide one.
 2. **Free Edge TTS fallback**: When a creator only has a script and wants a fast draft or faceless narration, `shotbook tts` uses free zero-key **Edge TTS** by default (streaming native `WordBoundary` timings directly into script-exact `audio/words.json` without needing Whisper), or delegates to any user-configured `TtsProvider` adapter via BYOK.
 3. **Transcribe & tighten**: Local Whisper (`faster-whisper`) writes word-level timestamps for creator recordings or custom TTS; FFmpeg trims long pauses cleanly, normalizes voice loudness, and maps timings into `words_tight.json` alongside a pacing/gap summary.
+
+#### Cutting a filmed take
+
+`shotbook tighten assets/take.mp4` finds pauses in the sound once, then applies one cut list to picture and sound (`worker/adapters/tighten.py`):
+
+- **Steady time first.** Phones vary their frame rate and can start sound late, so both streams are put on one clock before anything is cut.
+- **Cuts land on whole frames.** `snap_cuts_to_frames` shrinks each cut to the frame grid. Picture and sound then lose exactly the same amount, so lips don't drift as cuts add up. A ten-minute test take with 153 cuts stayed within one frame.
+- **HDR becomes normal colours,** because HyperFrames renders SDR and phone HDR would look grey.
 
 #### Stories with several voices
 
@@ -97,7 +106,9 @@ story.json ─▶ parseStory (engine/src/story.ts) ─▶ worker `story` ─▶ 
 
 #### Clips
 
-`engine/src/clips.ts` holds everything about videos inside scenes. `readClip` checks `startOffsetSec` and `clipVolume`, and `renderClipVideo` writes them as HyperFrames' `data-media-start` and `data-volume`. The CLI reads each file once with FFprobe (`loadClipInfo`), so `lint` can compare its length with the scene, and mono clips can be lowered 3 dB to match stereo ones.
+`engine/src/clips.ts` holds everything about videos inside scenes. `readClip` checks `startOffsetSec`, `clipVolume`, and `syncToVoice` (which starts the video at the scene's own start time, so it matches the voiceover), and `renderClipVideo` writes them as HyperFrames' `data-media-start` and `data-volume`. The CLI reads each file once with FFprobe (`loadClipInfo`), so `lint` can compare its length with the scene, and mono clips can be lowered 3 dB to match stereo ones.
+
+`engine/src/punch-in.ts` plans `punchIn` jumps as motion steps on a wrapper around the picture. They work with and without a motion profile, and `lint` counts each one as a cut.
 
 #### The layer stack
 
@@ -108,12 +119,14 @@ A project with a motion profile (`brand.pace.profile`) or `sections` compiles in
 | 20 | Captions, `pill` or `kinetic` | `captions.html` | `engine/src/layers/pill-captions.ts`, `kinetic-captions.ts` |
 | 19 | Section wipes | `sb-wipes.html` | `engine/src/layers/wipes.ts` |
 | 18 | Section label and counter | `sb-chrome.html` | `engine/src/layers/chrome.ts` |
+| 15 | Small videos in a corner (`pip`) | `sb-pip.html` | `engine/src/layers/pip.ts` |
 | 10 | Scenes, with transparent backgrounds | `scene-*.html` | `engine/src/scenes/` |
 | 0 | Section backgrounds and texture | `sb-backdrop.html` | `engine/src/layers/backdrop.ts` |
 
 - **Sections** (`engine/src/sections.ts`) group neighbouring scenes. `palette.ts` recolours the brand for `light`, `dark`, or `accent` and keeps text at 4.5:1 contrast or better.
 - **Motion is data.** `scenes/plan.ts` turns a scene into a list of steps (`enter`, `type`, `count`, `push`, `drift`, `exit`, and so on), and `motion.ts` prints them as one paused GSAP timeline. Every step is finite and seeded, so a frame renders the same way twice. The same plan tells `lint` where nothing changes and tells `storyboard` when a scene has finished building.
 - **Clearance** (`layers/clearance.ts`) works out the space labels, captions, and app buttons need, so scenes stay out of it.
+- **Picture-in-picture is one layer for the whole video.** Neighbouring scenes with the same `pip` share one `<video>`, so a cut underneath never restarts it. It is the only layer here that projects without a profile can have too.
 - **Without a profile or sections**, scenes keep their original markup and motion (`scenes/classic-motion.ts`).
 
 #### Custom scenes

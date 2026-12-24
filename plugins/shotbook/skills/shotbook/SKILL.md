@@ -84,6 +84,7 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 4. **Transcribe (if recorded/custom) & tighten:**
    - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`. Pass `--language <code>` (e.g. `en`, `hi`) whenever narration is not plain English; for mixed-language scripts such as Hinglish, follow `references/script-and-audio.md` §3a before writing any `at` phrase.
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`) and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`) directly so you can audit gaps (`> 4 s` internal / `> 5 s` tail) without extra shell scripts.
+   - Filmed themselves speaking? Pass the video to both commands (`assets/take.mp4`). `tighten` then also writes `assets/take_tight.mp4`, with its picture cut to match. Show it with `syncToVoice`, `punchIn`, and `pip` ("Talking-head footage" in `references/scene-catalog.md`).
    - Optional external subtitles (`audio/captions.srt` / `.ass` for YouTube upload): `shotbook captions --json` (not required before `build`, since `build` reads `words_tight.json` directly).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.

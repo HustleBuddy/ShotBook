@@ -10,6 +10,7 @@ import type {
   TranscriptWord,
 } from '@shotbook/shared'
 import { monoGain } from './audio.ts'
+import { resolveCaptionLayout } from './captions.ts'
 import type { ClipInfoMap } from './clips.ts'
 import { renderCustomSceneHtml, stageCustomScenes } from './custom/scene.ts'
 import { escapeHtml, finiteNumber, roundMs, SAFE_ID_PATTERN, VIDEO_EXT_RE } from './html.ts'
@@ -23,8 +24,15 @@ import {
   renderKineticCaptionsHtml,
 } from './layers/kinetic-captions.ts'
 import { renderPillCaptionsHtml } from './layers/pill-captions.ts'
+import { planPips, renderPipHtml } from './layers/pip.ts'
 import { hasWipes, renderWipesHtml } from './layers/wipes.ts'
-import { buildBrandFontHead, confinePath, copyIfChanged, stageMediaFile } from './media.ts'
+import {
+  buildBrandFontHead,
+  confinePath,
+  copyIfChanged,
+  resolveSceneMediaSrc,
+  stageMediaFile,
+} from './media.ts'
 import { MOTION_FEELS } from './motion.ts'
 import { splitMusicSegments } from './music.ts'
 import { GSAP_CDN_URL, renderSceneHtml } from './scenes/document.ts'
@@ -84,10 +92,17 @@ export interface CompileResult {
 }
 
 /** IDs the compiler uses for its own files. */
-const RESERVED_IDS = new Set(['index', 'captions', 'sb-backdrop', 'sb-chrome', 'sb-wipes'])
+const RESERVED_IDS = new Set([
+  'index',
+  'captions',
+  'sb-backdrop',
+  'sb-chrome',
+  'sb-wipes',
+  'sb-pip',
+])
 
 /** Layer order, back to front. Paint order in HyperFrames comes from z-index, not track. */
-const LAYER_Z = { backdrop: 0, scenes: 10, chrome: 18, wipes: 19, captions: 20 } as const
+const LAYER_Z = { backdrop: 0, scenes: 10, pip: 15, chrome: 18, wipes: 19, captions: 20 } as const
 
 function cleanStaleProjectHtml(hyperframesDir: string, compositionsDir: string): void {
   if (existsSync(compositionsDir)) {
@@ -207,7 +222,8 @@ export function compileProject(opts: CompileOptions): CompileResult {
     }
     seenIds.add(scene.id)
 
-    for (const ref of [scene.input.src, scene.input.left?.src, scene.input.right?.src]) {
+    const { src, left, right, pip } = scene.input
+    for (const ref of [src, left?.src, right?.src, pip?.src]) {
       if (typeof ref === 'string' && VIDEO_EXT_RE.test(ref.trim())) {
         hasVideoAssets = true
       }
@@ -327,6 +343,27 @@ export function compileProject(opts: CompileOptions): CompileResult {
       )
       layerTags.push(layerMountTag('sb-chrome', totalDurationSec, 7, LAYER_Z.chrome))
     }
+  }
+
+  const pips = planPips(opts.scenes, profile !== undefined)
+  if (pips.length > 0) {
+    writeFileSync(
+      confinePath(compositionsDir, 'sb-pip.html'),
+      renderPipHtml(page, opts.brand, pips, {
+        space: {
+          chrome: chromeLayout,
+          clearance: clearance.captioned,
+          captionsEndPx:
+            kinetic || !opts.brand.captions.enabled
+              ? 0
+              : resolveCaptionLayout(opts.brand, safeW, safeH).maxBottomY,
+        },
+        clips: opts.clips,
+        stage: (src) => resolveSceneMediaSrc(src, projectDir, compositionsDir, mediaDir),
+      }),
+      'utf8',
+    )
+    layerTags.push(layerMountTag('sb-pip', totalDurationSec, 9, LAYER_Z.pip))
   }
 
   const audioTags: string[] = []

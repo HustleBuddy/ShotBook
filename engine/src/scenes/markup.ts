@@ -20,6 +20,8 @@ export interface LiveMarkup {
 
 /** Where a scene's pictures and videos live, and how long they stay on screen. */
 export interface SceneMedia {
+  /** Absolute time the scene appears. */
+  startSec: number
   durationSec: number
   projectDir: string
   htmlSubdir: string
@@ -29,7 +31,7 @@ export interface SceneMedia {
 
 /** Show the picture or video in `fields.src`. Returns an empty string without one. */
 function renderMedia(fields: object, videoId: string, media: SceneMedia, className = ''): string {
-  const clip = readClip(fields, videoId)
+  const clip = readClip(fields, videoId, media.startSec)
   const file = resolveSceneMediaSrc(clip.src, media.projectDir, media.htmlSubdir, media.mediaDir)
   if (!file) return ''
   if (!VIDEO_EXT_RE.test(file)) {
@@ -55,6 +57,11 @@ function renderSplitSide(
   return `<div class="sb-panel${accent ? ' sb-panel-accent' : ''}${mediaHtml ? '' : ' sb-panel-text-only'}">${tagHtml}${mediaHtml}${body ? `<div class="sb-panel-body">${escapeHtml(body)}</div>` : ''}</div>`
 }
 
+/** Wrap media that `punchIn` moves. Other scenes keep their markup as it was. */
+function withPunchIn(scene: ResolvedScene, html: string): string {
+  return scene.input.punchIn ? `<div class="sb-punch">${html}</div>` : html
+}
+
 function renderWindowMedia(scene: ResolvedScene, media: SceneMedia, live: boolean): string {
   const input = scene.input
   const highlightBox = input.highlight
@@ -64,9 +71,8 @@ function renderWindowMedia(scene: ResolvedScene, media: SceneMedia, live: boolea
     renderMedia(input, `${scene.id}-video`, media) ||
     `<div class="sb-placeholder-msg">${escapeHtml(input.title ?? scene.at)}</div>`
   // Media and its highlight move together when the camera pushes in
-  return live
-    ? `<div class="sb-media-cam">${mediaTag}${highlightBox}</div>`
-    : `${mediaTag}${highlightBox}`
+  const shown = withPunchIn(scene, `${mediaTag}${highlightBox}`)
+  return live ? `<div class="sb-media-cam">${shown}</div>` : shown
 }
 
 export function renderSceneInnerHtml(
@@ -239,9 +245,11 @@ export function renderSceneInnerHtml(
       </div>`
     }
     case 'broll': {
-      const full =
+      const full = withPunchIn(
+        scene,
         renderMedia(input, `${scene.id}-video`, media, 'sb-full') ||
-        '<div class="sb-full sb-empty-media"></div>'
+          '<div class="sb-full sb-empty-media"></div>',
+      )
       return live ? `<div class="sb-full-wrap">${full}</div>` : full
     }
     case 'screen': {

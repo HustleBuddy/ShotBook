@@ -19,6 +19,8 @@ export interface Clip {
   src: string
   startOffsetSec: number
   volume: number
+  /** Plays in step with the voiceover, so `startOffsetSec` is the scene's own start time. */
+  synced: boolean
 }
 
 const FULL_MEDIA_KINDS: ReadonlySet<SceneKind> = new Set(['screen', 'browser', 'clip', 'broll'])
@@ -30,16 +32,40 @@ const MAX_CLIP_VOLUME = 3.98
 const CLIP_FADE_SEC = 0.02
 /** A frame or two short is invisible, and FFprobe rounds durations. */
 const END_TOLERANCE_SEC = 0.1
+/** A take this much longer or shorter than the voiceover was not cut with it. */
+const SYNC_TOLERANCE_SEC = 0.25
+const CLIP_SETTINGS = ['startOffsetSec', 'clipVolume', 'syncToVoice'] as const
 
-/** Read the video fields of a scene, or of one side of a split. */
-export function readClip(fields: object, where: string): Clip {
-  const { src, startOffsetSec, clipVolume } = fields as Record<string, unknown>
+/** Whether a scene kind shows one picture or video on its own. */
+export function showsFullMedia(kind: SceneKind): boolean {
+  return FULL_MEDIA_KINDS.has(kind)
+}
+
+/** Read the video fields of a scene, one side of a split, or a `pip`. */
+export function readClip(fields: object, where: string, sceneStartSec = 0): Clip {
+  const { src, startOffsetSec, clipVolume, syncToVoice } = fields as Record<string, unknown>
+  if (syncToVoice !== undefined && typeof syncToVoice !== 'boolean') {
+    throw new AlignError(
+      'INVALID_CLIP',
+      `${where} has a \`syncToVoice\` of ${JSON.stringify(syncToVoice)}, which can't be used.`,
+      'Use true or false.',
+    )
+  }
+  if (syncToVoice && startOffsetSec !== undefined) {
+    throw new AlignError(
+      'INVALID_CLIP',
+      `${where} sets both \`syncToVoice\` and \`startOffsetSec\`.`,
+      'Keep `syncToVoice` for the take your voiceover came from, or `startOffsetSec` for any other clip.',
+    )
+  }
+  const offsetSec = readNumber(startOffsetSec, 'startOffsetSec', where, {
+    max: Number.MAX_VALUE,
+    hint: 'Use the number of seconds to skip at the start of the video, such as 12.5.',
+  })
   return {
     src: typeof src === 'string' ? src.trim() : '',
-    startOffsetSec: readNumber(startOffsetSec, 'startOffsetSec', where, {
-      max: Number.MAX_VALUE,
-      hint: 'Use the number of seconds to skip at the start of the video, such as 12.5.',
-    }),
+    startOffsetSec: syncToVoice ? sceneStartSec : offsetSec,
+    synced: syncToVoice === true,
     volume: readNumber(clipVolume, 'clipVolume', where, {
       max: MAX_CLIP_VOLUME,
       hint: `Use 0 for silent, 1 for the recorded level, and up to ${MAX_CLIP_VOLUME} to boost a quiet clip.`,
@@ -63,10 +89,14 @@ function readNumber(
 }
 
 /** List the videos a scene shows. */
-export function listClips(input: SceneInput, id: string): Array<Clip & { where: string }> {
+export function listClips(
+  input: SceneInput,
+  id: string,
+  sceneStartSec = 0,
+): Array<Clip & { where: string }> {
   return mediaFields(input, id)
     .filter((slot) => slot.shown)
-    .map(({ fields, where }) => ({ ...readClip(fields, where), where }))
+    .map(({ fields, where }) => ({ ...readClip(fields, where, sceneStartSec), where }))
     .filter((clip) => VIDEO_EXT_RE.test(clip.src))
 }
 
@@ -76,6 +106,7 @@ function mediaFields(input: SceneInput, id: string) {
     { where: id, fields: input as object, shown: FULL_MEDIA_KINDS.has(input.kind) },
     { where: `${id} (left)`, fields: input.left ?? {}, shown: sides },
     { where: `${id} (right)`, fields: input.right ?? {}, shown: sides },
+    { where: `${id} (pip)`, fields: input.pip ?? {}, shown: input.pip !== undefined },
   ]
 }
 
@@ -85,6 +116,8 @@ export function renderClipVideo(opts: {
   className?: string
   /** Path to the staged file, relative to the scene's page. */
   file: string
+  /** When it appears, in the page's own time. */
+  startSec?: number
   durationSec: number
   clip: Clip
   info?: ClipInfo
@@ -97,23 +130,24 @@ export function renderClipVideo(opts: {
       : 'muted'
   const trim = clip.startOffsetSec > 0 ? ` data-media-start="${roundMs(clip.startOffsetSec)}"` : ''
   const className = opts.className ? ` class="${opts.className}"` : ''
-  return `<video id="${escapeHtml(opts.id)}"${className} src="${escapeHtml(opts.file)}" ${sound} playsinline data-start="0" data-duration="${opts.durationSec}"${trim}></video>`
+  return `<video id="${escapeHtml(opts.id)}"${className} src="${escapeHtml(opts.file)}" ${sound} playsinline data-start="${opts.startSec ?? 0}" data-duration="${opts.durationSec}"${trim}></video>`
 }
 
 /** Find clips that run out, have no sound to play, or have settings that do nothing. */
 export function lintClips(
   scene: ResolvedScene,
-  shownSec: number,
+  /** When the scene is on screen, which can be earlier than its first word. */
+  shown: { startSec: number; durationSec: number },
   infos: ClipInfoMap | undefined,
 ): ProjectLintIssue[] {
-  const issues = listClips(scene.input, scene.id).flatMap((clip) => {
+  const issues = listClips(scene.input, scene.id, shown.startSec).flatMap((clip) => {
     const info = infos?.get(clip.src)
-    return info ? lintClip(scene.id, clip, shownSec, info) : []
+    return info ? lintClip(scene.id, clip, shown.durationSec, info) : []
   })
-  for (const { where, fields, shown } of mediaFields(scene.input, scene.id)) {
+  for (const { where, fields, shown: isShown } of mediaFields(scene.input, scene.id)) {
     const clip = readClip(fields, where)
-    const unused = ['startOffsetSec', 'clipVolume'].filter((field) => field in fields)
-    if (unused.length === 0 || (shown && VIDEO_EXT_RE.test(clip.src))) continue
+    const unused = CLIP_SETTINGS.filter((field) => field in fields)
+    if (unused.length === 0 || (isShown && VIDEO_EXT_RE.test(clip.src))) continue
     issues.push({
       severity: 'warning',
       code: 'CLIP_SETTING_IGNORED',
@@ -132,6 +166,19 @@ function lintClip(
   info: ClipInfo,
 ): ProjectLintIssue[] {
   const issues: ProjectLintIssue[] = []
+  if (clip.synced) {
+    // `lintTakes` checks its length against the whole voiceover
+    if (clip.volume > 0) {
+      issues.push({
+        severity: 'warning',
+        code: 'CLIP_DOUBLES_VOICE',
+        sceneId,
+        message: `${clip.where} sets \`clipVolume\` on the take the voiceover came from, so the voice plays twice.`,
+        hint: 'Remove `clipVolume`. The voiceover already carries this sound.',
+      })
+    }
+    return issues
+  }
   const leftSec = (info.durationSec ?? Number.POSITIVE_INFINITY) - clip.startOffsetSec
   if (leftSec <= 0) {
     issues.push({
@@ -160,4 +207,31 @@ function lintClip(
     })
   }
   return issues
+}
+
+/** Find takes that don't match the voiceover they should be in step with. One warning per video. */
+export function lintTakes(
+  scenes: ResolvedScene[],
+  infos: ClipInfoMap | undefined,
+  voiceSec: number | undefined,
+): ProjectLintIssue[] {
+  const takes = new Set(
+    scenes.flatMap((scene) =>
+      listClips(scene.input, scene.id)
+        .filter((clip) => clip.synced)
+        .map((clip) => clip.src),
+    ),
+  )
+  return [...takes].flatMap((src) => {
+    const takeSec = infos?.get(src)?.durationSec
+    if (!takeSec || !voiceSec || Math.abs(takeSec - voiceSec) <= SYNC_TOLERANCE_SEC) return []
+    return [
+      {
+        severity: 'warning' as const,
+        code: 'CLIP_OUT_OF_SYNC',
+        message: `${src} is ${takeSec.toFixed(1)}s long, but the voiceover it plays in step with is ${voiceSec.toFixed(1)}s. Lips won't match the words.`,
+        hint: 'Run `shotbook tighten` on the original take, and use the `_tight.mp4` it writes.',
+      },
+    ]
+  })
 }

@@ -235,7 +235,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   }
 }
 
-const LAYER_FILES = ['sb-backdrop.html', 'sb-chrome.html', 'sb-wipes.html']
+const LAYER_FILES = ['sb-backdrop.html', 'sb-chrome.html', 'sb-wipes.html', 'sb-pip.html']
 
 interface CaptionSlice {
   start: number
@@ -267,6 +267,18 @@ function parseCaptionsCacheSlices(captionsHtmlPath: string): {
   return { styleHash, slices }
 }
 
+/** Size and date of every file a page shows, so a replaced video or picture gets a new still. */
+function describeMediaFiles(htmlPath: string, compositionsDir: string): string {
+  return [...readFileSync(htmlPath, 'utf8').matchAll(/\bsrc="([^"]+)"/g)]
+    .map((match) => match[1] as string)
+    .filter((ref) => !/^https?:\/\//i.test(ref) && existsSync(resolve(compositionsDir, ref)))
+    .map((ref) => {
+      const { size, mtimeMs } = statSync(resolve(compositionsDir, ref))
+      return `|${ref}:${size}:${Math.floor(mtimeMs)}`
+    })
+    .join('')
+}
+
 function computeSceneStoryboardHash(opts: {
   sceneHtmlPath: string
   compositionsDir: string
@@ -281,17 +293,8 @@ function computeSceneStoryboardHash(opts: {
   if (opts.layersHtml) hash.update(opts.layersHtml)
   hash.update(`${opts.startSec}:${opts.endSec}:${opts.captureTime}\n`)
   if (existsSync(opts.sceneHtmlPath)) {
-    const html = readFileSync(opts.sceneHtmlPath, 'utf8')
-    hash.update(html)
-    for (const m of html.matchAll(/\bsrc="([^"]+)"/g)) {
-      const ref = m[1]
-      if (!ref || /^https?:\/\//i.test(ref)) continue
-      const abs = resolve(opts.compositionsDir, ref)
-      if (existsSync(abs)) {
-        const st = statSync(abs)
-        hash.update(`|${ref}:${st.size}:${Math.floor(st.mtimeMs)}`)
-      }
-    }
+    hash.update(readFileSync(opts.sceneHtmlPath, 'utf8'))
+    hash.update(describeMediaFiles(opts.sceneHtmlPath, opts.compositionsDir))
   }
   const t = Number.parseFloat(opts.captureTime)
   if (Number.isFinite(t) && opts.captionSlices.length > 0) {
@@ -413,7 +416,7 @@ export function storyboardCommand(opts: {
     // Shared layers sit behind and above every scene, so a change there refreshes all stills
     const layersHtml = LAYER_FILES.map((name) => join(compositionsDir, name))
       .filter((path) => existsSync(path))
-      .map((path) => readFileSync(path, 'utf8'))
+      .map((path) => readFileSync(path, 'utf8') + describeMediaFiles(path, compositionsDir))
       .join('\n')
     const nextCache: Record<string, string> = {}
     const expectedPngNames = new Set<string>()

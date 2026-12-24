@@ -82,10 +82,13 @@ Write word-level timestamps to audio/words.json with local faster-whisper.
   --threads <n>            CPU threads
   --out <file>             Output path (default audio/words.json)`,
 
-  tighten: `Usage: shotbook tighten [audio] [--transcript <file>] [--json]
+  tighten: `Usage: shotbook tighten [audio or video] [--transcript <file>] [--json]
 
 Trim long pauses, normalize loudness, and remap word timings to
-audio/voice_tight.wav and audio/words_tight.json.`,
+audio/voice_tight.wav and audio/words_tight.json.
+
+Give it a video, such as assets/take.mp4, to cut the picture at the same points.
+That also writes assets/take_tight.mp4. Your original file stays as it is.`,
 
   captions: `Usage: shotbook captions [transcript] [options] [--json]
 

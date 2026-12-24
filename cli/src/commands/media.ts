@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, extname, join, resolve } from 'node:path'
+import { dirname, extname, join, parse, resolve } from 'node:path'
 import { buildCaptionGroups, formatAssFromCues, formatSrtFromCues } from '@shotbook/engine'
 import { CliError, info, ok, printSuccess, table, warn } from '../output.ts'
 import {
@@ -8,6 +8,7 @@ import {
   loadProjectConfig,
   loadStory,
   loadTranscript,
+  probeVideoInfo,
   resolveProjectDir,
   resolveVoicePath,
   runPythonWorker,
@@ -178,8 +179,11 @@ export function transcribeCommand(opts: {
   }
 
   ok(`Transcribed ${data.wordCount} words (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
-  info('\n  Next: shotbook tighten')
+  info(`\n  Next: shotbook tighten${opts.audioPath ? ` ${opts.audioPath}` : ''}`)
 }
+
+/** Sound files can carry cover art, which FFprobe reports as video. */
+const SOUND_EXT_RE = /\.(mp3|m4a|wav|flac|ogg|opus|aac)$/i
 
 export function tightenCommand(opts: {
   audioPath?: string
@@ -213,9 +217,18 @@ export function tightenCommand(opts: {
   const args = ['--audio', audioFile, '--out-audio', outAudio, '--out-words', outWords]
   if (existsSync(transcriptIn)) args.push('--transcript', transcriptIn)
 
+  const isTake = !SOUND_EXT_RE.test(audioFile) && probeVideoInfo(audioFile).hasVideo
+  const takeSrc = `assets/${parse(audioFile).name}_tight.mp4`
+  if (isTake) {
+    const { fps } = loadProjectConfig(projectDir)
+    args.push('--out-video', join(projectDir, takeSrc), '--fps', String(fps))
+  }
+
   const data = runPythonWorker<{
     outAudio: string
+    outVideo?: string
     outWords: string | null
+    cutCount: number
     trimmedSec: number
     finalDurationSec: number
   }>('tighten', args, projectDir)
@@ -225,8 +238,17 @@ export function tightenCommand(opts: {
     return
   }
 
-  ok(`Tightened voiceover (removed ${data.trimmedSec.toFixed(2)} s of silence) -> ${data.outAudio}`)
-  info('\n  Next: shotbook build && shotbook storyboard')
+  const removed = `${data.cutCount} pauses, ${data.trimmedSec.toFixed(2)} s`
+  ok(`Tightened voiceover (removed ${removed}) -> ${data.outAudio}`)
+  if (data.outVideo) {
+    ok(`Cut the picture to match -> ${data.outVideo}`)
+    info(`\n  Show it in a scene with: "src": "${takeSrc}", "syncToVoice": true`)
+  }
+  info(
+    data.outWords
+      ? '\n  Next: shotbook build && shotbook storyboard'
+      : '\n  Next: shotbook transcribe audio/voice_tight.wav --out audio/words_tight.json',
+  )
 }
 
 export function stockCommand(opts: {

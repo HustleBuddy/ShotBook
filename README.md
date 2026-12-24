@@ -41,7 +41,7 @@ flowchart LR
 1. **Preflight once.** `shotbook doctor` checks Bun, Node.js, FFmpeg/ffprobe, HyperFrames, Python, `faster-whisper`, and `edge-tts`, showing copy-paste fixes for anything missing.
 2. **Initialize from a starter.** `shotbook init` scaffolds `shotbook.json`, `brand/design.json`, `shots.json`, and working folders (`audio/`, `assets/`, `sfx/`).
 3. **Start with voice or script.** Drop in your own `audio/voice.mp3` (or `.wav`), or run `shotbook tts` with free zero-key Edge TTS or a configured custom endpoint.
-4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`).
+4. **Time words & trim dead air.** `shotbook transcribe` produces word-level timestamps (`audio/words.json`); `shotbook tighten` trims long silences, normalizes loudness, and remaps timestamps (`audio/words_tight.json`). Give both a video of yourself speaking, and `tighten` cuts the picture to match.
 5. **Storyboard before full render.** `shotbook build` aligns 20 built-in HTML/CSS scene kinds, plus scenes you draw yourself on a canvas, sequentially to exact spoken words and measures WAV SFX peaks; `shotbook storyboard` captures one PNG still per scene alongside `storyboard/index.html`.
 6. **Render and verify.** `shotbook render` compiles to MP4 via HyperFrames, and `shotbook check` runs FFmpeg `ebur128` loudness/true-peak validation and SFX spacing checks. `shotbook pace` scores how much the video moves and lists the moments that fall flat.
 
@@ -113,6 +113,15 @@ shotbook transcribe audio/voice.mp3 --project my-first-video
 shotbook tighten audio/voice.mp3 --project my-first-video
 ```
 
+Filmed yourself speaking? Use the video as the voiceover. Its pauses are cut from picture and sound together, so your lips stay in step:
+
+```bash
+shotbook transcribe assets/take.mp4 --project my-first-video
+shotbook tighten assets/take.mp4 --project my-first-video
+```
+
+Then show `assets/take_tight.mp4` full screen, zoom in on a word (`punchIn`), or keep it in a corner over other scenes (`pip`). [The scene catalog](skills/shotbook/references/scene-catalog.md#talking-head-footage) has examples.
+
 Fetch license-checked stock imagery (`Pexels -> Wikimedia Commons -> AI prompt handoff`) if your scenes need B-roll:
 
 ```bash
@@ -177,8 +186,8 @@ Every command accepts `--project <dir>` and `--json` (printing one structured `{
 | `shotbook assets` | Inspect `assets/` dimensions, alpha, roles, and update `assets/README.md` (`--update-readme`) |
 | `shotbook tts [script.txt]` | Generate narration via free Edge TTS (`--provider edge`, emitting `audio/words.json` natively via `WordBoundary`), Sarvam (`--provider sarvam`), or BYOK HTTP (`--provider custom`) |
 | `shotbook tts story.json` | Voice a story line by line: one voice per speaker, captions that can differ from the speech, and unchanged lines reused from `audio/tts-cache/` |
-| `shotbook transcribe [audio]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` (for human recordings or custom TTS) |
-| `shotbook tighten [audio]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json` |
+| `shotbook transcribe [audio\|video]` | Extract word-level timestamps into `audio/words.json` via `faster-whisper` (for human recordings or custom TTS) |
+| `shotbook tighten [audio\|video]` | Trim pauses, normalize to `-14 LUFS`, and write `audio/voice_tight.wav` + `audio/words_tight.json`. For a video, also cut its picture at the same points into `assets/<name>_tight.mp4` |
 | `shotbook captions [transcript]` | Export `.srt` and styled `.ass` captions aligned to `brand/design.json` |
 | `shotbook stock "<query>"` | Fetch commercial-safe B-roll (Pexels -> Wikimedia Commons -> AI prompt) into `assets/broll/` |
 | `shotbook sfx init` | Add a starter pack of eight sound effects to `sfx/`, made on your computer |

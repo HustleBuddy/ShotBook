@@ -73,7 +73,11 @@ Trim dead air safely without breaking `shots.json` (because scenes anchor to wor
 shotbook tighten --json
 ```
 
-`shotbook tighten` writes `audio/voice_tight.wav`, remaps words into `audio/words_tight.json`, and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`). Run `shotbook captions --json` only when you want standalone `audio/captions.srt` / `audio/captions.ass` files (`shotbook build` reads `words_tight.json` directly). After tightening:
+`shotbook tighten` writes `audio/voice_tight.wav`, remaps words into `audio/words_tight.json`, and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`). Run `shotbook captions --json` only when you want standalone `audio/captions.srt` / `audio/captions.ass` files (`shotbook build` reads `words_tight.json` directly).
+
+If the voiceover came from a filmed take, give both commands the video: `shotbook transcribe assets/take.mp4 --json`, then `shotbook tighten assets/take.mp4 --json`. That also writes `assets/take_tight.mp4` (`outVideo`), with its picture cut at the same points. See "Talking-head footage" in `scene-catalog.md`. HDR phone video is converted to normal colours on the way.
+
+After tightening:
 
 - Check **speaking rate** (`totalWords / (totalDurationSec / 60)`):
   - Typical engaging YouTube tutorial / demo pace sits around **155–185 WPM**; short vertical reels often push **170–195 WPM**.

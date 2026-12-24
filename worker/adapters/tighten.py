@@ -1,6 +1,7 @@
 """FFmpeg silence tightening, EBU R128 loudness normalization, and timestamp remapping."""
 
 import json
+import math
 import pathlib
 import re
 import subprocess
@@ -14,6 +15,16 @@ from adapters.transcript_utils import summarize_transcript
 _NUM_RE = r"(-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
 SILENCE_START_RE = re.compile(rf"silence_start:\s*{_NUM_RE}")
 SILENCE_END_RE = re.compile(rf"silence_end:\s*{_NUM_RE}")
+
+# Recordings can start late or skip samples. Fill those gaps, so sound time equals picture time.
+_STEADY_AUDIO = "aresample=48000:async=1:first_pts=0,"
+_LEVEL_AUDIO = "aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11"
+# Phones record HDR as HLG or PQ. Shown without conversion, it looks grey and washed out.
+_HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+_HDR_TO_SDR = (
+    "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,"
+)
 
 
 def parse_silence_intervals(
@@ -47,11 +58,25 @@ def compute_keep_segments(total_duration: float, cuts: list[tuple[float, float]]
     cursor = 0.0
     for c_start, c_end in sorted(cuts):
         if c_start > cursor:
-            keeps.append((round(cursor, 3), round(c_start, 3)))
+            keeps.append((round(cursor, 6), round(c_start, 6)))
         cursor = max(cursor, c_end)
     if total_duration > cursor:
-        keeps.append((round(cursor, 3), round(total_duration, 3)))
+        keeps.append((round(cursor, 6), round(total_duration, 6)))
     return [(s, e) for s, e in keeps if e - s > 0.02]
+
+
+def snap_cuts_to_frames(cuts: list[tuple[float, float]], fps: float) -> list[tuple[float, float]]:
+    """Shrink each cut to whole frames, so picture and sound lose exactly the same amount.
+
+    Without this, lips drift further from the voice at every cut.
+    """
+    snapped = []
+    for start, end in cuts:
+        first = math.ceil(start * fps - 1e-6)
+        last = math.floor(end * fps + 1e-6)
+        if last > first:
+            snapped.append((first / fps, last / fps))
+    return snapped
 
 
 def shift_timestamp(t: float, cuts: list[tuple[float, float]]) -> float:
@@ -121,37 +146,130 @@ def _srt_time(sec: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def _probe_duration(audio_path: pathlib.Path) -> float:
+def _probe(media_path: pathlib.Path, entries: str) -> dict[str, Any]:
     proc = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(audio_path),
-        ],
+        ["ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", str(media_path)],
         capture_output=True,
         text=True,
+        encoding="utf8",
+        errors="replace",
         check=False,
     )
     if proc.returncode != 0:
         raise WorkerError(
             "FFPROBE_FAILED",
-            f"ffprobe couldn't read {audio_path}.",
+            f"ffprobe couldn't read {media_path}.",
             proc.stderr.strip() or "Verify FFmpeg/ffprobe are installed with `shotbook doctor`.",
         )
-    raw = proc.stdout.strip()
+    return json.loads(proc.stdout or "{}")
+
+
+def _probe_duration(audio_path: pathlib.Path) -> float:
+    raw = _probe(audio_path, "format=duration").get("format", {}).get("duration")
     try:
         return float(raw)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise WorkerError(
             "FFPROBE_INVALID_DURATION",
             f"ffprobe couldn't determine duration of {audio_path} (got {raw!r}).",
             "Ensure the audio file is a valid non-empty media file.",
         ) from exc
+
+
+def _probe_take(take_path: pathlib.Path, fps: float) -> tuple[float, bool]:
+    """Return how long a take has both picture and sound, in whole frames, and whether it's HDR."""
+    streams = _probe(take_path, "stream=codec_type,duration,color_transfer").get("streams", [])
+    if not any(st.get("codec_type") == "audio" for st in streams):
+        raise WorkerError(
+            "TAKE_HAS_NO_SOUND",
+            f"{take_path.name} has no sound, so there are no pauses to find.",
+            "Use the recording that has the voice in it.",
+        )
+    lengths = [_probe_duration(take_path)]
+    lengths += [float(st["duration"]) for st in streams if _is_number(st.get("duration"))]
+    is_hdr = any(st.get("color_transfer") in _HDR_TRANSFERS for st in streams)
+    return math.floor(min(lengths) * fps + 1e-6) / fps, is_hdr
+
+
+def _is_number(value: Any) -> bool:
+    try:
+        return float(value) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _run_ffmpeg(args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["ffmpeg", "-nostats", *args],
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        errors="replace",
+        check=False,
+    )
+
+
+def _run_filter_graph(
+    inputs: list[pathlib.Path], graph: str, tail_args: list[str]
+) -> subprocess.CompletedProcess[str]:
+    """Run FFmpeg with a filter graph, moving a long one into a file to fit the command line."""
+    base = ["-y", *(arg for path in inputs for arg in ("-i", str(path)))]
+    if len(graph) < 16000:
+        return _run_ffmpeg([*base, "-filter_complex", graph, *tail_args])
+    with tempfile.TemporaryDirectory() as tmp:
+        script = pathlib.Path(tmp) / "graph.txt"
+        script.write_text(graph, encoding="utf8")
+        done = _run_ffmpeg([*base, "-/filter_complex", str(script), *tail_args])
+        if done.returncode != 0 and "Unrecognized option '/filter_complex'" in done.stderr:
+            done = _run_ffmpeg([*base, "-filter_complex_script", str(script), *tail_args])
+        return done
+
+
+def _any_of(terms: list[str]) -> str:
+    """Add up FFmpeg conditions in nested pairs, because it rejects a flat list of about 100."""
+    if len(terms) == 1:
+        return terms[0]
+    half = len(terms) // 2
+    return f"({_any_of(terms[:half])}+{_any_of(terms[half:])})"
+
+
+def _cut_picture(
+    take_path: pathlib.Path,
+    voice_path: pathlib.Path,
+    out_video: pathlib.Path,
+    keeps: list[tuple[float, float]],
+    fps: float,
+    is_hdr: bool,
+) -> None:
+    """Keep the same stretches of picture as of sound, and pair them with the finished voice."""
+    if is_hdr and " zscale " not in _run_ffmpeg(["-hide_banner", "-filters"]).stdout:
+        raise WorkerError(
+            "HDR_NOT_SUPPORTED",
+            f"{take_path.name} is HDR, and this FFmpeg can't convert it to normal colours.",
+            "Install a full FFmpeg build (one with zscale), or export the take as SDR.",
+        )
+    frames = _any_of([f"between(n,{round(s * fps)},{round(e * fps) - 1})" for s, e in keeps])
+    graph = (
+        # A steady frame rate first, because phones vary theirs and frame numbers must mean time
+        f"[0:v:0]fps={fps:g}:start_time=0,select='{frames}',setpts=N/({fps:g}*TB),"
+        f"{_HDR_TO_SDR if is_hdr else ''}scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[v]"
+    )
+    out_video.parent.mkdir(parents=True, exist_ok=True)
+    done = _run_filter_graph(
+        [take_path, voice_path],
+        graph,
+        [
+            *("-map", "[v]", "-map", "1:a", "-r", f"{fps:g}"),
+            *("-c:v", "libx264", "-preset", "fast", "-crf", "18", "-g", str(round(fps))),
+            *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_video)),
+        ],
+    )
+    if done.returncode != 0:
+        raise WorkerError(
+            "FFMPEG_TIGHTEN_FAILED",
+            f"FFmpeg couldn't cut the picture of {take_path.name}.",
+            done.stderr.strip()[-600:],
+        )
 
 
 def _wav_duration(wav_path: pathlib.Path) -> float | None:
@@ -172,8 +290,13 @@ def tighten_audio(
     transcript_path: pathlib.Path | None = None,
     noise_db: float = -35.0,
     min_silence_sec: float = 0.42,
+    out_video: pathlib.Path | None = None,
+    fps: float = 30.0,
 ) -> dict[str, Any]:
-    """Detect long pauses, cut dead air, normalize loudness to -14 LUFS, and remap timings."""
+    """Detect long pauses, cut dead air, normalize loudness to -14 LUFS, and remap timings.
+
+    With `out_video`, `audio_path` is a filmed take, and its picture gets the same cuts.
+    """
     if not audio_path.is_file():
         raise WorkerError("NO_AUDIO", f"Audio file not found: {audio_path}", "Provide audio/voice.mp3.")
     if audio_path.resolve() == out_audio.resolve():
@@ -182,90 +305,53 @@ def tighten_audio(
             "Source audio and output audio cannot be the same file.",
             "Pass a source file like audio/voice.mp3 instead of audio/voice_tight.wav.",
         )
+    if out_video and audio_path.resolve() == out_video.resolve():
+        raise WorkerError(
+            "SAME_INPUT_OUTPUT",
+            f"{audio_path.name} is the file this command writes.",
+            "Pass the original recording instead.",
+        )
 
-    total_dur = _probe_duration(audio_path)
-    detect = subprocess.run(
+    is_hdr = False
+    if out_video:
+        total_dur, is_hdr = _probe_take(audio_path, fps)
+    else:
+        total_dur = _probe_duration(audio_path)
+    steady = _STEADY_AUDIO if out_video else ""
+
+    detect = _run_ffmpeg(
         [
-            "ffmpeg",
-            "-nostats",
-            "-i",
-            str(audio_path),
-            "-af",
-            f"silencedetect=noise={noise_db}dB:d={min_silence_sec}",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
+            *("-i", str(audio_path), "-vn"),
+            *("-af", f"{steady}silencedetect=noise={noise_db}dB:d={min_silence_sec}"),
+            *("-f", "null", "-"),
+        ]
     )
     cuts = [(s, min(e, total_dur)) for s, e in parse_silence_intervals(detect.stderr) if s < total_dur]
+    if out_video:
+        cuts = snap_cuts_to_frames(cuts, fps)
     keeps = compute_keep_segments(total_dur, cuts) or [(0.0, total_dur)]
 
     out_audio.parent.mkdir(parents=True, exist_ok=True)
-    base_cmd = ["ffmpeg", "-y", "-i", str(audio_path)]
-
-    if not cuts:
-        render = subprocess.run(
-            [
-                *base_cmd,
-                "-af",
-                "aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11",
-                "-ar",
-                "48000",
-                "-ac",
-                "2",
-                str(out_audio),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    else:
-        filter_parts = [
-            f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]"
+    tail_args = ["-ar", "48000", "-ac", "2", str(out_audio)]
+    if cuts or out_video:
+        n = len(keeps)
+        copies = "".join(f"[in{idx}]" for idx in range(n))
+        parts = [
+            f"[in{idx}]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]"
             for idx, (s, e) in enumerate(keeps)
         ]
-        concat_inputs = "".join(f"[a{idx}]" for idx in range(len(keeps)))
-        filter_complex = (
-            ";".join(filter_parts)
-            + f";{concat_inputs}concat=n={len(keeps)}:v=0:a=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1:LRA=11[out]"
+        joined = "".join(f"[a{idx}]" for idx in range(n))
+        graph = (
+            f"[0:a:0]{steady}asplit={n}{copies};{';'.join(parts)};"
+            f"{joined}concat=n={n}:v=0:a=1,{_LEVEL_AUDIO}[out]"
         )
-        tail_args = ["-map", "[out]", "-ar", "48000", "-ac", "2", str(out_audio)]
-
-        if len(filter_complex) < 16000:
-            render = subprocess.run(
-                [*base_cmd, "-filter_complex", filter_complex, *tail_args],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        else:
-            script_file = tempfile.NamedTemporaryFile(
-                mode="w", suffix=".txt", encoding="utf8", delete=False
-            )
-            script_path = pathlib.Path(script_file.name)
-            try:
-                script_file.write(filter_complex)
-                script_file.close()
-                render = subprocess.run(
-                    [*base_cmd, "-/filter_complex", str(script_path), *tail_args],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                if render.returncode != 0 and "Unrecognized option '/filter_complex'" in render.stderr:
-                    render = subprocess.run(
-                        [*base_cmd, "-filter_complex_script", str(script_path), *tail_args],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
-            finally:
-                script_path.unlink(missing_ok=True)
+        render = _run_filter_graph([audio_path], graph, ["-map", "[out]", *tail_args])
+    else:
+        render = _run_ffmpeg(["-y", "-i", str(audio_path), "-af", _LEVEL_AUDIO, *tail_args])
     if render.returncode != 0:
         raise WorkerError("FFMPEG_TIGHTEN_FAILED", "FFmpeg tighten failed.", render.stderr.strip())
+    if out_video:
+        _cut_picture(audio_path, out_audio, out_video, keeps, fps, is_hdr)
 
     trimmed_sec = round(sum(e - s for s, e in cuts), 3)
     final_dur = _wav_duration(out_audio)
@@ -285,7 +371,9 @@ def tighten_audio(
 
     return {
         "outAudio": str(out_audio),
+        **({"outVideo": str(out_video)} if out_video else {}),
         "outWords": str(out_words) if wrote_words else None,
+        "cutCount": len(cuts),
         "trimmedSec": trimmed_sec,
         "finalDurationSec": round(final_dur, 3),
         **(

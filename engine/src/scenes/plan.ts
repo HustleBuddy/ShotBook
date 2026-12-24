@@ -19,6 +19,7 @@ import {
   trail,
   type,
 } from '../motion.ts'
+import { planPunchIns } from '../punch-in.ts'
 import { type ResolvedSection, visualStartSec } from '../sections.ts'
 import { findSpokenSecs, headlineLines, splitDisplayWords } from './words.ts'
 
@@ -301,6 +302,7 @@ function planBuilds(scene: ResolvedScene, ctx: SceneMotionContext, exitAt: numbe
       return [
         appear(scene.kind === 'clip' ? '.sb-clip-frame' : '.sb-window', 0),
         ...highlightBuilds(scene, relative, latest, feel),
+        ...planPunchIns(scene, ctx.startSec),
       ]
     case 'broll':
       return [
@@ -313,6 +315,7 @@ function planBuilds(scene: ResolvedScene, ctx: SceneMotionContext, exitAt: numbe
           dur: feel.enterSec,
           ease: 'power3.out',
         },
+        ...planPunchIns(scene, ctx.startSec),
       ]
     case 'placeholder':
       return [appear('.sb-card', 0)]

@@ -46,7 +46,7 @@ ${c.bold('Setup & project')}
 ${c.bold('Voice & media')}
   tts [script|story.json]  Voiceover with free Edge TTS, Sarvam, or your own endpoint
   transcribe [audio]       Generate word-level timestamps (audio/words.json)
-  tighten [audio]          Trim long pauses, normalize loudness, remap word timings
+  tighten [audio|video]    Trim long pauses, normalize loudness, remap word timings
   captions [transcript]    Export .srt and styled .ass captions from word timestamps
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
   sfx init                 Add a small pack of starter sound effects to sfx/

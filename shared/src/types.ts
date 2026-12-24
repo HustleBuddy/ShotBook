@@ -306,6 +306,29 @@ export interface SfxCue {
   offsetSec?: number
 }
 
+/** A hard cut to a closer view, held until the next one or the end of the scene. */
+export interface PunchIn {
+  atWord: string
+  /** 1 shows the whole picture. Default 1.15. */
+  scale?: number
+  /** The spot to move toward, from 0 (left, top) to 1 (right, bottom). Default 0.5 and 0.4. */
+  x?: number
+  y?: number
+}
+
+export interface PipInput {
+  src: string
+  startOffsetSec?: number
+  clipVolume?: number
+  syncToVoice?: boolean
+  /** Default `bottom-right`. */
+  corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  /** Width as a share of the frame's shorter side. Default 0.32. */
+  size?: number
+  /** Default `rounded`. */
+  shape?: 'rounded' | 'circle'
+}
+
 export interface SceneInput {
   id?: string
   /** Exact words where the scene starts. Story projects can use `line` instead. */
@@ -336,6 +359,12 @@ export interface SceneInput {
   startOffsetSec?: number
   /** How loud a video's own sound plays: 1 is as recorded. Left out, it's silent. Also on sides. */
   clipVolume?: number
+  /** Plays a video in step with the voiceover, for the take the voice came from. Also on sides. */
+  syncToVoice?: boolean
+  /** Jumps closer to the picture on a spoken word. */
+  punchIn?: PunchIn | PunchIn[]
+  /** A small video in a corner, over any scene. */
+  pip?: PipInput
   highlight?: { x: number; y: number; width: number; height: number; atWord?: string }
   value?: number
   min?: number

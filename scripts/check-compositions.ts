@@ -52,12 +52,14 @@ function makeVideoProject(dir: string): void {
       src: 'assets/take.mp4',
       startOffsetSec: 1.5,
       clipVolume: 0.3,
+      punchIn: { atWord: 'seconds' },
     },
     {
       at: 'Every frame locked',
       kind: 'split',
       left: { title: 'Before', src: 'assets/take.mp4' },
       right: { title: 'After', src: 'assets/take.mp4' },
+      pip: { src: 'assets/take.mp4', startOffsetSec: 1 },
     },
   ]
   writeFileSync(shotsPath, JSON.stringify(shots, null, 2), 'utf8')

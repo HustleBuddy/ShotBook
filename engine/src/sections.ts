@@ -96,7 +96,8 @@ export function resolveSections(
   return out
 }
 
-function checkChoice(field: string, value: unknown, choices: string[], where: string): void {
+/** Reject a setting that isn't one of the values it can take. */
+export function checkChoice(field: string, value: unknown, choices: string[], where: string): void {
   if (value === undefined || choices.includes(value as string)) return
   throw new AlignError(
     'INVALID_CHOICE',
