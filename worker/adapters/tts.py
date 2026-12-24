@@ -1,4 +1,4 @@
-"""Voiceover synthesis adapters (Edge TTS free default + generic BYOK HTTP adapter)."""
+"""Voiceover synthesis adapters: free Edge TTS, Sarvam, and a generic BYOK HTTP endpoint."""
 
 import asyncio
 import base64
@@ -9,10 +9,13 @@ import subprocess
 from typing import Any
 
 from adapters.env import WorkerError, load_env_key_with_source
-from adapters.net import open_safe_https
+from adapters.net import HttpError, open_safe_https
 from adapters.transcript_utils import build_script_aligned_transcript, summarize_transcript
 
 DEFAULT_EDGE_VOICE = "en-US-AndrewNeural"
+
+SARVAM_URL = "https://api.sarvam.ai/text-to-speech"
+SARVAM_MAX_CHARS = 2500
 
 
 def _probe_audio_duration_optional(audio_path: pathlib.Path) -> float | None:
@@ -102,7 +105,105 @@ async def _run_edge_tts(
     return boundaries
 
 
-def _run_custom_http_tts(text: str, out_path: pathlib.Path, voice: str, rate: str) -> None:
+def _decode_audio(payload: Any, source: str) -> bytes:
+    if not isinstance(payload, str) or not payload:
+        raise WorkerError(
+            "TTS_INVALID_RESPONSE",
+            f"{source} returned no audio.",
+            "Try again. If it keeps happening, check the voice and model settings.",
+        )
+    try:
+        return base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise WorkerError(
+            "TTS_INVALID_RESPONSE",
+            f"{source} returned audio that couldn't be decoded.",
+            "Ensure the endpoint returns valid base64 audio.",
+        ) from exc
+
+
+def run_sarvam_tts(
+    text: str,
+    out_path: pathlib.Path,
+    voice: str | None = None,
+    pace: float = 1.0,
+    model: str | None = None,
+    language: str | None = None,
+    temperature: float | None = None,
+    codec: str = "wav",
+) -> None:
+    """Speak `text` with Sarvam's Bulbul models. Settings left out use Sarvam's own defaults."""
+    api_key, _ = load_env_key_with_source("SARVAM_API_KEY")
+    if not api_key:
+        raise WorkerError(
+            "MISSING_SARVAM_KEY",
+            "Sarvam needs an API key, and SARVAM_API_KEY isn't set.",
+            "Set SARVAM_API_KEY in your shell or the project's .env, or use a free `edge` voice.",
+        )
+    if len(text) > SARVAM_MAX_CHARS:
+        raise WorkerError(
+            "TTS_TEXT_TOO_LONG",
+            f"Sarvam takes {SARVAM_MAX_CHARS} characters at a time, and this text has {len(text)}.",
+            "Split it into lines in story.json.",
+        )
+    payload: dict[str, Any] = {
+        "text": text,
+        "language_code": language or "en-IN",
+        "pace": pace,
+        "speech_sample_rate": 24000,
+        "output_audio_codec": codec,
+    }
+    if voice:
+        payload["speaker"] = voice
+    if model:
+        payload["model"] = model
+    if temperature is not None:
+        payload["temperature"] = temperature
+    try:
+        raw, _ = open_safe_https(
+            SARVAM_URL,
+            headers={"Content-Type": "application/json", "api-subscription-key": api_key},
+            data=json.dumps(payload).encode("utf8"),
+            method="POST",
+            timeout=90,
+        )
+    except HttpError as exc:
+        raise _explain_sarvam_error(exc) from exc
+    try:
+        audios = json.loads(raw.decode("utf8")).get("audios") or [None]
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError) as exc:
+        raise WorkerError(
+            "TTS_INVALID_RESPONSE", "Sarvam returned a reply that isn't JSON.", "Try again."
+        ) from exc
+    out_path.write_bytes(_decode_audio(audios[0], "Sarvam"))
+
+
+def _explain_sarvam_error(exc: HttpError) -> WorkerError:
+    try:
+        detail = str(json.loads(exc.body.decode("utf8"))["error"]["message"])
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError):
+        detail = ""
+    hints = {
+        401: "Check that SARVAM_API_KEY is correct.",
+        402: "Your Sarvam account is out of credits. Finished lines are cached.",
+        403: "Check that SARVAM_API_KEY is correct.",
+        429: "Too many requests or out of quota. Wait a minute and run it again.",
+    }
+    return WorkerError(
+        "SARVAM_ERROR",
+        f"Sarvam refused the request (HTTP {exc.status}){f': {detail[:300]}' if detail else '.'}",
+        hints.get(exc.status, "Check `voice`, `model`, and `language`. Voices belong to one model."),
+    )
+
+
+def _run_custom_http_tts(
+    text: str,
+    out_path: pathlib.Path,
+    voice: str,
+    rate: str,
+    model: str | None = None,
+    language: str | None = None,
+) -> None:
     endpoint, endpoint_src = load_env_key_with_source("SHOTBOOK_TTS_URL")
     api_key, api_key_src = load_env_key_with_source("TTS_API_KEY")
     if not endpoint:
@@ -119,6 +220,10 @@ def _run_custom_http_tts(text: str, out_path: pathlib.Path, voice: str, rate: st
         )
 
     payload: dict[str, Any] = {"text": text, "voice": voice, "rate": rate, "format": "mp3"}
+    if model:
+        payload["model"] = model
+    if language:
+        payload["language"] = language
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -141,22 +246,60 @@ def _run_custom_http_tts(text: str, out_path: pathlib.Path, voice: str, rate: st
                 "Check SHOTBOOK_TTS_URL response format.",
             ) from exc
         b64 = body.get("audioBase64") or (body.get("audios") or [None])[0]
-        if not isinstance(b64, str) or not b64:
-            raise WorkerError(
-                "TTS_INVALID_RESPONSE",
-                "Custom TTS JSON response had no audio payload.",
-                "Expected raw audio bytes or JSON containing `audioBase64`.",
-            )
-        try:
-            out_path.write_bytes(base64.b64decode(b64, validate=True))
-        except (binascii.Error, ValueError) as exc:
-            raise WorkerError(
-                "TTS_INVALID_RESPONSE",
-                "Custom TTS JSON audioBase64 payload was malformed.",
-                "Ensure the endpoint returns valid base64 audio.",
-            ) from exc
+        out_path.write_bytes(_decode_audio(b64, "The custom TTS endpoint"))
     else:
         out_path.write_bytes(raw)
+
+
+def run_edge_tts(
+    text: str, out_path: pathlib.Path, voice: str, rate: str
+) -> list[dict[str, Any]]:
+    try:
+        return asyncio.run(_run_edge_tts(text, out_path, voice, rate))
+    except TimeoutError as exc:
+        raise WorkerError(
+            "TTS_TIMEOUT",
+            "Edge TTS timed out after 60 seconds.",
+            "Check network connectivity or provide your own audio/voice.mp3.",
+        ) from exc
+
+
+def speak_clip(text: str, voice: dict[str, Any], out_path: pathlib.Path) -> list[dict[str, Any]]:
+    """Speak one story line with its speaker's settings. Only Edge returns word timings."""
+    pace = float(voice.get("pace") or 1.0)
+    rate = f"{round((pace - 1) * 100):+d}%"
+    provider = voice.get("provider", "edge")
+    if provider == "sarvam":
+        run_sarvam_tts(
+            text,
+            out_path,
+            voice=voice.get("voice"),
+            pace=pace,
+            model=voice.get("model"),
+            language=voice.get("language"),
+            temperature=voice.get("temperature"),
+        )
+        return []
+    if provider == "custom":
+        _run_custom_http_tts(
+            text,
+            out_path,
+            voice.get("voice") or "",
+            rate,
+            model=voice.get("model"),
+            language=voice.get("language"),
+        )
+        return []
+    return run_edge_tts(text, out_path, voice.get("voice") or DEFAULT_EDGE_VOICE, rate)
+
+
+def _pace_from_rate(rate: str) -> float:
+    try:
+        return max(0.5, min(2.0, 1 + float(rate.strip().rstrip("%")) / 100))
+    except ValueError as exc:
+        raise WorkerError(
+            "INVALID_RATE", f"Couldn't read the rate {rate!r}.", 'Use a percentage like "+5%".'
+        ) from exc
 
 
 def synthesize_tts(
@@ -166,6 +309,8 @@ def synthesize_tts(
     voice: str | None = None,
     rate: str = "+0%",
     words_out_path: pathlib.Path | None = None,
+    model: str | None = None,
+    language: str | None = None,
 ) -> dict[str, Any]:
     """Synthesize script text into audio (and native WordBoundary words.json for Edge TTS)."""
     if not script_path.is_file():
@@ -184,25 +329,28 @@ def synthesize_tts(
         )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    chosen_voice = voice or DEFAULT_EDGE_VOICE
+    chosen_voice = voice or ("default" if provider == "sarvam" else DEFAULT_EDGE_VOICE)
     boundaries: list[dict[str, Any]] = []
 
     if provider == "edge":
-        try:
-            boundaries = asyncio.run(_run_edge_tts(text, out_path, chosen_voice, rate))
-        except TimeoutError as exc:
-            raise WorkerError(
-                "TTS_TIMEOUT",
-                "Edge TTS timed out after 60 seconds.",
-                "Check network connectivity or provide your own audio/voice.mp3.",
-            ) from exc
+        boundaries = run_edge_tts(text, out_path, chosen_voice, rate)
+    elif provider == "sarvam":
+        run_sarvam_tts(
+            text,
+            out_path,
+            voice=voice,
+            pace=_pace_from_rate(rate),
+            model=model,
+            language=language,
+            codec="wav" if out_path.suffix.lower() == ".wav" else "mp3",
+        )
     elif provider == "custom":
-        _run_custom_http_tts(text, out_path, chosen_voice, rate)
+        _run_custom_http_tts(text, out_path, chosen_voice, rate, model, language)
     else:
         raise WorkerError(
             "UNKNOWN_TTS_PROVIDER",
             f"Unknown TTS provider '{provider}'.",
-            "Use `--provider edge` (free default), `--provider custom`, or supply your own audio/voice.mp3.",
+            "Use `--provider edge` (free default), `sarvam`, or `custom`, or supply your own audio/voice.mp3.",
         )
 
     result: dict[str, Any] = {

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "story-reel",
+  "aspectRatio": "9:16",
+  "fps": 30,
+  "music": {
+    "enabled": false
+  }
+}

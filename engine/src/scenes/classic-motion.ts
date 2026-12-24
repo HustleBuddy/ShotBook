@@ -1,6 +1,8 @@
 import type { ResolvedScene } from '@shotbook/shared'
 import { findCueWordSec } from '../align.ts'
 import { finiteNumber, roundMs } from '../html.ts'
+import { renderStep } from '../motion.ts'
+import { planPunchIns } from '../punch-in.ts'
 
 /** Motion for projects without a pace profile: a short settle, then hold. */
 export function buildClassicMotionScript(
@@ -75,6 +77,7 @@ export function buildClassicMotionScript(
     )
   }
 
+  lines.push(...planPunchIns(scene, visualStart).map((step) => renderStep(scene.id, step)))
   lines.push('window.__timelines = window.__timelines || {};', `window.__timelines[${idLit}] = tl;`)
   return `(function () {\n      ${lines.join('\n      ')}\n    })();`
 }

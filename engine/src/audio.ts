@@ -3,11 +3,13 @@ import type {
   BrandDesign,
   PlannedSfxEvent,
   ResolvedScene,
+  SceneInput,
   SfxAlign,
   SfxCue,
   SfxManifestEntry,
+  TimedLine,
 } from '@shotbook/shared'
-import { findCueWordSec } from './align.ts'
+import { AlignError, findCueWordSec, findLineSpan } from './align.ts'
 
 export interface WavAnalysis {
   sampleRate: number
@@ -21,6 +23,28 @@ export interface WavAnalysis {
 }
 
 const PEAK_ALIGNED_NAMES = new Set(['whoosh', 'riser', 'swell', 'sweep'])
+
+/** How often voice loudness is sampled for characters' mouths. */
+export const VOICE_LEVELS_PER_SEC = 30
+
+/** HyperFrames plays a mono file 3 dB louder than a stereo one, so mono needs this gain to match. */
+export function monoGain(channels: number | undefined): number {
+  return channels === 1 ? Math.SQRT1_2 : 1
+}
+
+/** Measure voice loudness from 0 (silent) to 1 (loud speech) over time, from mono samples. */
+export function measureVoiceLevels(samples: Int16Array, sampleRate: number): number[] {
+  const size = Math.max(1, Math.round(sampleRate / VOICE_LEVELS_PER_SEC))
+  const levels: number[] = []
+  for (let from = 0; from < samples.length; from += size) {
+    const part = samples.subarray(from, from + size)
+    let sum = 0
+    for (const sample of part) sum += sample * sample
+    levels.push(Math.sqrt(sum / part.length))
+  }
+  const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)] ?? 0
+  return levels.map((level) => (loud > 0 ? Math.min(1, level / loud) : 0))
+}
 
 /** Parse an uncompressed PCM/IEEE-float WAV buffer and measure peak, onset, and RMS. */
 export function analyzeWavPcm(bytes: Uint8Array): WavAnalysis {
@@ -159,8 +183,25 @@ function ascii(bytes: Uint8Array, start: number, len: number): string {
   return s
 }
 
-function normalizeSfxCue(raw: string | SfxCue): SfxCue {
-  return typeof raw === 'string' ? { name: raw } : raw
+/** List a scene's sounds, however it wrote them. */
+export function listSfxCues(raw: SceneInput['sfx']): SfxCue[] {
+  if (!raw) return []
+  const cues = Array.isArray(raw) ? raw : [raw]
+  return cues.map((cue) => (typeof cue === 'string' ? { name: cue } : cue))
+}
+
+/** Find when a sound should land: on a story line, on a spoken word, or as the scene starts. */
+function findSfxTrigger(cue: SfxCue, scene: ResolvedScene, lines?: TimedLine[]): number {
+  if (cue.line !== undefined && cue.atWord !== undefined) {
+    throw new AlignError(
+      'TWO_ANCHORS',
+      `The "${cue.name}" sound in ${scene.id} has both \`atWord\` and \`line\`, so its time is unclear.`,
+      'Keep one of them.',
+    )
+  }
+  if (cue.line !== undefined) return findLineSpan(lines, cue.line, cue.part).startSec
+  const spokenSec = cue.atWord ? findCueWordSec(scene.words, cue.atWord) : undefined
+  return spokenSec ?? scene.startSec
 }
 
 export function defaultAlignForName(name: string): SfxAlign {
@@ -168,21 +209,27 @@ export function defaultAlignForName(name: string): SfxAlign {
   return PEAK_ALIGNED_NAMES.has(base) ? 'peak' : 'onset'
 }
 
-/** Plan peak-aligned SFX timings for every scene that specifies an SFX cue. */
+/** Plan peak-aligned SFX timings for every sound in every scene. */
 export function planSfxEvents(
   scenes: ResolvedScene[],
   manifest: Map<string, SfxManifestEntry>,
   defaultVolume = 0.25,
+  lines?: TimedLine[],
 ): PlannedSfxEvent[] {
-  const events: PlannedSfxEvent[] = []
-  for (const scene of scenes) {
-    if (!scene.input.sfx) continue
-    const cue = normalizeSfxCue(scene.input.sfx)
+  const ids = new Set<string>()
+  const planCue = (scene: ResolvedScene, cue: SfxCue): PlannedSfxEvent => {
+    if (cue.id !== undefined && ids.has(cue.id)) {
+      throw new AlignError(
+        'DUPLICATE_SOUND_ID',
+        `Two sounds are called "${cue.id}".`,
+        'Give each sound in shots.json its own `id`.',
+      )
+    }
+    if (cue.id !== undefined) ids.add(cue.id)
     const entry = manifest.get(cue.name)
     const align: SfxAlign = cue.align ?? defaultAlignForName(cue.name)
 
-    const spokenCueSec = cue.atWord ? findCueWordSec(scene.words, cue.atWord) : undefined
-    const triggerSec = round3((spokenCueSec ?? scene.startSec) + (cue.offsetSec ?? 0))
+    const triggerSec = round3(findSfxTrigger(cue, scene, lines) + (cue.offsetSec ?? 0))
 
     let shiftSec = 0
     if (entry) {
@@ -192,7 +239,8 @@ export function planSfxEvents(
     }
 
     const startAtSec = round3(Math.max(0, triggerSec - shiftSec))
-    const event: PlannedSfxEvent = {
+    return {
+      ...(cue.id !== undefined ? { id: cue.id } : {}),
       name: cue.name,
       ...(entry ? { filePath: entry.file, durationSec: entry.durationSec } : {}),
       triggerSec,
@@ -201,10 +249,45 @@ export function planSfxEvents(
       align,
       volume: cue.volume ?? defaultVolume,
     }
-    scene.sfxEvent = event
-    events.push(event)
   }
-  return events
+  return scenes.flatMap((scene) => {
+    const events = listSfxCues(scene.input.sfx).map((cue) => planCue(scene, cue))
+    if (events.length > 0) scene.sfxEvents = events
+    return events
+  })
+}
+
+/** Sound effects should sit at least this far below the voice in every line. */
+export const MIN_VOICE_OVER_EFFECTS_DB = 10
+
+/** Measure how many dB the voice sits above the sound effects in each line. Null means no effects. */
+export function measureVoiceOverEffects(opts: {
+  voice: Int16Array
+  effects: Array<{ samples: Int16Array; startAtSec: number; gain: number }>
+  sampleRate: number
+  lines: Array<{ startSec: number; endSec: number }>
+}): Array<number | null> {
+  const { voice, sampleRate } = opts
+  const mixed = new Float32Array(voice.length)
+  for (const { samples, startAtSec, gain } of opts.effects) {
+    const from = Math.round(startAtSec * sampleRate)
+    const count = Math.min(samples.length, mixed.length - from)
+    for (let i = 0; i < count; i++)
+      mixed[from + i] = (mixed[from + i] ?? 0) + (samples[i] ?? 0) * gain
+  }
+  return opts.lines.map((line) => {
+    const from = Math.round(line.startSec * sampleRate)
+    const to = Math.round(line.endSec * sampleRate)
+    let voicePower = 0
+    let effectsPower = 0
+    for (let i = from; i < to && i < voice.length; i++) {
+      voicePower += (voice[i] ?? 0) ** 2
+      effectsPower += (mixed[i] ?? 0) ** 2
+    }
+    // Under one step of 16-bit audio is silence
+    if (effectsPower <= to - from) return null
+    return Math.round(100 * Math.log10(Math.max(voicePower, 1) / effectsPower)) / 10
+  })
 }
 
 /** Detect SFX triggers that land too close together (causing muddy overlaps). */

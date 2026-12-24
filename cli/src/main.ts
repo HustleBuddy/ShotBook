@@ -6,7 +6,8 @@ import { parseArgs } from 'node:util'
 import { SHOTBOOK_VERSION } from '@shotbook/shared'
 import { assetsCommand, brandCommand } from './commands/brand.ts'
 import { doctorCommand } from './commands/doctor.ts'
-import { initCommand } from './commands/init.ts'
+import { framesCommand } from './commands/frames.ts'
+import { initCommand, listStarters } from './commands/init.ts'
 import {
   captionsCommand,
   stockCommand,
@@ -22,6 +23,7 @@ import {
   renderCommand,
   storyboardCommand,
 } from './commands/pipeline.ts'
+import { sfxCommand } from './commands/sfx.ts'
 import { skillCommand } from './commands/skill.ts'
 import { updateCommand } from './commands/update.ts'
 import { COMMAND_HELP } from './help.ts'
@@ -36,22 +38,24 @@ ${c.bold('Usage')}
 ${c.bold('Setup & project')}
   doctor                   Check FFmpeg, HyperFrames, Python, Whisper, Edge TTS, and skill sync
   update [--check]         Update Shotbook (npm or source checkout) and sync agent skills
-  init [starter] [dir]     Create a project (saas-demo, short-reel, explainer; --brand-only)
+  init [starter] [dir]     Create a project (saas-demo, short-reel, story-reel, explainer; --brand-only)
   brand [check|preview|init] Validate WCAG contrast, preview brand/preview.html, or scaffold brand/
   assets                   Scan assets/ dimensions, alpha, roles, and update assets/README.md
   skill [--off]            Install or remove the Shotbook skill for coding agents
 
 ${c.bold('Voice & media')}
-  tts [script.txt]         Optional voiceover via free Edge TTS or pluggable BYOK provider
+  tts [script|story.json]  Voiceover with free Edge TTS, Sarvam, or your own endpoint
   transcribe [audio]       Generate word-level timestamps (audio/words.json)
-  tighten [audio]          Trim long pauses, normalize loudness, remap word timings
+  tighten [audio|video]    Trim long pauses, normalize loudness, remap word timings
   captions [transcript]    Export .srt and styled .ass captions from word timestamps
   stock "<query>"          Fetch license-safe B-roll (Pexels -> Wikimedia -> AI prompt)
+  sfx init                 Add a small pack of starter sound effects to sfx/
 
 ${c.bold('Build, storyboard & render')}
   lint                     Validate shots.json media, holds, and transcript gaps before rendering
   build                    Match shots.json against words and compile HyperFrames scenes
   storyboard               Render one still per scene + storyboard/index.html review sheet
+  frames                   Save stills at exact times, a contact sheet, or the cover
   render                   Render final MP4 via HyperFrames + FFmpeg
   check [file]             Audit loudness (-14 LUFS), true peak, SFX spacing, and frames
   pace [file]              Score how much the video moves and list its weak moments
@@ -91,7 +95,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         project: { type: 'string', short: 'p' },
         out: { type: 'string', short: 'o' },
         provider: { type: 'string', default: 'edge' },
-        voice: { type: 'string' },
+        // `tts --voice <id>` takes a name, but `check --voice` is a switch
+        voice: { type: argv.includes('check') ? 'boolean' : 'string' },
         rate: { type: 'string' },
         words: { type: 'string' },
         'no-words': { type: 'boolean', default: false },
@@ -112,6 +117,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         workers: { type: 'string' },
         'ass-captions': { type: 'boolean', default: false },
         profile: { type: 'string' },
+        at: { type: 'string' },
+        every: { type: 'string' },
+        cover: { type: 'boolean', default: false },
       },
     })
 
@@ -153,10 +161,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         break
       case 'init': {
         const brandOnly = Boolean(parsed.values['brand-only'])
-        const hasStarterFlag =
-          rest[0] === 'saas-demo' || rest[0] === 'short-reel' || rest[0] === 'explainer'
-        const starter = brandOnly && !hasStarterFlag ? undefined : rest[0]
-        const dir = brandOnly && !hasStarterFlag ? rest[0] : rest[1]
+        const namesStarter = listStarters().includes(rest[0] ?? '')
+        const starter = brandOnly && !namesStarter ? undefined : rest[0]
+        const dir = brandOnly && !namesStarter ? rest[0] : rest[1]
         initCommand({ starter, dir, brandOnly, json })
         break
       }
@@ -191,6 +198,8 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
           provider: String(parsed.values.provider ?? 'edge'),
           voice: typeof parsed.values.voice === 'string' ? parsed.values.voice : undefined,
           rate: typeof parsed.values.rate === 'string' ? parsed.values.rate : undefined,
+          model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
+          language: typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
           projectDir,
           json,
         })
@@ -272,16 +281,28 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         })
         break
       }
+      case 'sfx':
+        sfxCommand({ action: rest[0], force: Boolean(parsed.values.force), projectDir, json })
+        break
       case 'lint':
         lintCommand({ projectDir, json })
         break
       case 'build':
-        buildCommand({ projectDir, json })
+        await buildCommand({ projectDir, json })
         break
       case 'storyboard':
         storyboardCommand({
           projectDir,
           force: Boolean(parsed.values.force),
+          json,
+        })
+        break
+      case 'frames':
+        await framesCommand({
+          at: typeof parsed.values.at === 'string' ? parsed.values.at : undefined,
+          every: typeof parsed.values.every === 'string' ? parsed.values.every : undefined,
+          cover: Boolean(parsed.values.cover),
+          projectDir,
           json,
         })
         break
@@ -303,6 +324,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         await checkCommand({
           targetPath: rest[0],
           saveFrames: Boolean(parsed.values['save-frames']),
+          voice: parsed.values.voice
+            ? {
+                model: typeof parsed.values.model === 'string' ? parsed.values.model : undefined,
+                language:
+                  typeof parsed.values.language === 'string' ? parsed.values.language : undefined,
+              }
+            : undefined,
           projectDir,
           json,
         })

@@ -53,7 +53,8 @@ shotbook init --brand-only <dir> --json
 
 Starters:
 - `saas-demo` — 16:9 software / product walkthrough
-- `short-reel` — 9:16 vertical short / reel
+- `short-reel` — 9:16 vertical short / reel with one voice
+- `story-reel` — 9:16 story with drawn people, several voices, sounds, and a cover (`references/story-reel.md`)
 - `explainer` — narrative / educational explainer
 
 ## Reference guides (read only what the step needs)
@@ -63,8 +64,9 @@ Starters:
 | Build or refresh creator bio, goals, audience, and writing voice (`brand/about_me/`) | [references/creator-interview.md](references/creator-interview.md) |
 | Extract colors/fonts/contrast from website, local repo, YouTube, or Instagram & save `brand/design.json` + `brand/design.md` | [references/brand-onboarding.md](references/brand-onboarding.md) |
 | Structure a tight script, plan `line -> visual -> sound` beats, record/TTS audio, transcribe, and check gaps/WPM | [references/script-and-audio.md](references/script-and-audio.md) |
-| Write `shots.json` across the 20 Shotbook scene kinds, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
-| Run `build`, inspect `storyboard` stills, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
+| Make a story reel: plan the hook, question, twist, and saved card, then use several voices, drawn people, and captions that differ from the speech | [references/story-reel.md](references/story-reel.md) |
+| Write `shots.json` across the 20 Shotbook scene kinds, draw `custom` scenes in code, fetch `shotbook stock`, set sections, motion, and kinetic captions, and align SFX peaks | [references/scene-catalog.md](references/scene-catalog.md) |
+| Run `build`, inspect `storyboard` stills and exact `frames`, draw the cover, `render`, verify audio (`check`), score motion (`pace`), inspect frames, and save dated brand rules | [references/render-qc.md](references/render-qc.md) |
 
 ## End-to-end editing workflow
 
@@ -77,10 +79,12 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
 2. **Brand & voice ready:** Inspect `assets/` (`shotbook assets --json`), load or create `brand/design.json`, `brand/design.md`, and `brand/about_me/` (`references/brand-onboarding.md` + `references/creator-interview.md`), then run `shotbook brand preview --json` (which also validates contrast, bounds, logos, and assets).
 3. **Voiceover first (or optional TTS):**
    - Ask whether the creator already has `audio/voice.mp3` / `.wav` or wants to record their script first.
-   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`, with a `--voice` matching the script's language and accent), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider custom`, run `shotbook transcribe` afterward.
+   - Only if they ask for generated narration: default to free zero-key `edge` TTS (`shotbook tts script.txt --provider edge --json`, with a `--voice` matching the script's language and accent), which writes both `audio/voice.mp3` and script-exact `audio/words.json` natively via `WordBoundary` (skip `shotbook transcribe` for Edge TTS!). For `--provider sarvam` or `custom`, run `shotbook transcribe` afterward.
+   - Several speakers, or captions in another language than the voice: write `story.json` and run `shotbook tts story.json --json` instead (`references/story-reel.md`).
 4. **Transcribe (if recorded/custom) & tighten:**
    - Recorded or custom TTS audio only: `shotbook transcribe audio/voice.mp3 --json` -> `audio/words.json`. Pass `--language <code>` (e.g. `en`, `hi`) whenever narration is not plain English; for mixed-language scripts such as Hinglish, follow `references/script-and-audio.md` §3a before writing any `at` phrase.
    - `shotbook tighten --json` -> trims long silences (`audio/voice_tight.wav` + `audio/words_tight.json`) and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`) directly so you can audit gaps (`> 4 s` internal / `> 5 s` tail) without extra shell scripts.
+   - Filmed themselves speaking? Pass the video to both commands (`assets/take.mp4`). `tighten` then also writes `assets/take_tight.mp4`, with its picture cut to match. Show it with `syncToVoice`, `punchIn`, and `pip` ("Talking-head footage" in `references/scene-catalog.md`).
    - Optional external subtitles (`audio/captions.srt` / `.ass` for YouTube upload): `shotbook captions --json` (not required before `build`, since `build` reads `words_tight.json` directly).
 5. **Gather assets & write `shots.json`:**
    - Check `assets/README.md` first — use real product screenshots and brand graphics wherever the script discusses the creator's product.
@@ -89,19 +93,19 @@ Always pass `--json` when running `shotbook` CLI commands programmatically so st
    - Pick the energy: set `pace.profile` in `brand/design.json` (`punchy` for reels and shorts, `standard` for product videos, `calm` for tutorials). Without one, scenes hold still. For 9:16, also consider `sections` and `captions.mode: "kinetic"`.
    - Author `shots.json` anchoring every scene with exact sequential `at` phrases (`references/scene-catalog.md`).
 6. **Build, Lint & Storyboard Gate (before rendering):**
-   - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
+   - `shotbook build --json` (check returned `warnings` for long holds, missing media, or transcript gaps, and `sceneIssues` for custom scenes that crash, flicker, or cut off text; run `shotbook lint --json` anytime to validate `shots.json` without rebuilding).
    - `shotbook storyboard --json` (incremental cache skips unchanged stills; pass `--force` to re-snapshot all).
    - Visually inspect generated storyboard stills (`storyboard/contact-sheet.jpg` / `storyboard/scene-*.png`) and fix layout, contrast, or pacing issues before spending render time.
 7. **Render & Verify Audio + Frames (`references/render-qc.md`):**
    - `shotbook render --json` (use a generous command timeout >= 120s instead of short polling loops; optional `--quality draft` for quick motion checks or `--ass-captions` for FFmpeg subtitle burn-in).
-   - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`.
+   - `shotbook check --json --save-frames` — verifies integrated loudness (`-14 ± 1 LUFS`), true peak (`<= -1 dBTP`), SFX spacing (`>= 0.35 s`), speech-vs-music headroom, and sampled output frames into `renders/qc/`. Add `--voice` for generated voices: it lists words that don't match the script and lines crowded by sound effects.
    - `shotbook pace --json` — scores movement against the profile and lists `weakMoments` with a fix for each. Fix those in `shots.json`, then render again.
    - Visually inspect key `renders/qc/` frames directly.
 
 ## Guardrails
 
 - **Own voice first:** Never force synthetic TTS if the user wants to record or already supplied `audio/voice.*`.
-- **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy.
+- **Exact spoken words:** Every `at` phrase and on-screen quote matches the script/transcript verbatim — never silently paraphrase creator copy. In a story, on-screen text matches the `caption` the creator approved.
 - **No guessing:** When brand handles, local paths, voice choice, or missing recordings are ambiguous, ask crisp option questions.
 - **No leaked secrets:** Never print, log, or commit API keys. Optional keys stay in the user's own `.env` and are read only by the local CLI.
 - **Verify before claiming ready:** Never report audio levels without `shotbook check --json` or visual polish without checking storyboard and rendered frames.

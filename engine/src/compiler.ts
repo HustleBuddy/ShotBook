@@ -6,8 +6,13 @@ import type {
   PlannedSfxEvent,
   ResolvedScene,
   SectionInput,
+  TimedLine,
   TranscriptWord,
 } from '@shotbook/shared'
+import { monoGain } from './audio.ts'
+import { resolveCaptionLayout } from './captions.ts'
+import type { ClipInfoMap } from './clips.ts'
+import { renderCustomSceneHtml, stageCustomScenes } from './custom/scene.ts'
 import { escapeHtml, finiteNumber, roundMs, SAFE_ID_PATTERN, VIDEO_EXT_RE } from './html.ts'
 import { renderBackdropHtml } from './layers/backdrop.ts'
 import { hasChrome, renderChromeHtml, resolveChromeLayout } from './layers/chrome.ts'
@@ -19,8 +24,15 @@ import {
   renderKineticCaptionsHtml,
 } from './layers/kinetic-captions.ts'
 import { renderPillCaptionsHtml } from './layers/pill-captions.ts'
+import { planPips, renderPipHtml } from './layers/pip.ts'
 import { hasWipes, renderWipesHtml } from './layers/wipes.ts'
-import { buildBrandFontHead, confinePath, copyIfChanged, stageMediaFile } from './media.ts'
+import {
+  buildBrandFontHead,
+  confinePath,
+  copyIfChanged,
+  resolveSceneMediaSrc,
+  stageMediaFile,
+} from './media.ts'
 import { MOTION_FEELS } from './motion.ts'
 import { splitMusicSegments } from './music.ts'
 import { GSAP_CDN_URL, renderSceneHtml } from './scenes/document.ts'
@@ -43,6 +55,8 @@ export interface CompileMusicInput {
 
 export interface CompileOptions {
   projectDir: string
+  /** Where to write the HyperFrames project. Default: `project/`. */
+  buildDir?: string
   title: string
   width: number
   height: number
@@ -55,9 +69,15 @@ export interface CompileOptions {
   voiceDurationSec?: number
   voiceChannels?: number
   music?: CompileMusicInput
+  /** Lengths and sound of the videos in `scenes`. */
+  clips?: ClipInfoMap
   gsapPath?: string
   sections?: SectionInput[]
   counter?: CounterInput
+  /** Story line timings, for custom scenes. */
+  lines?: TimedLine[]
+  /** From `measureVoiceLevels`, for mouths in custom scenes. */
+  voiceLevels?: number[]
 }
 
 export interface CompileResult {
@@ -72,10 +92,17 @@ export interface CompileResult {
 }
 
 /** IDs the compiler uses for its own files. */
-const RESERVED_IDS = new Set(['index', 'captions', 'sb-backdrop', 'sb-chrome', 'sb-wipes'])
+const RESERVED_IDS = new Set([
+  'index',
+  'captions',
+  'sb-backdrop',
+  'sb-chrome',
+  'sb-wipes',
+  'sb-pip',
+])
 
 /** Layer order, back to front. Paint order in HyperFrames comes from z-index, not track. */
-const LAYER_Z = { backdrop: 0, scenes: 10, chrome: 18, wipes: 19, captions: 20 } as const
+const LAYER_Z = { backdrop: 0, scenes: 10, pip: 15, chrome: 18, wipes: 19, captions: 20 } as const
 
 function cleanStaleProjectHtml(hyperframesDir: string, compositionsDir: string): void {
   if (existsSync(compositionsDir)) {
@@ -97,10 +124,10 @@ function cleanStaleProjectHtml(hyperframesDir: string, compositionsDir: string):
 /** Compile resolved Shotbook scenes into a HyperFrames-ready project + sandboxed storyboard viewer. */
 export function compileProject(opts: CompileOptions): CompileResult {
   const projectDir = resolve(opts.projectDir)
-  const hyperframesDir = join(projectDir, 'project')
+  const hyperframesDir = opts.buildDir ? resolve(opts.buildDir) : join(projectDir, 'project')
   const compositionsDir = join(hyperframesDir, 'compositions')
   const mediaDir = join(hyperframesDir, 'media')
-  const storyboardDir = join(projectDir, 'storyboard')
+  const storyboardDir = join(opts.buildDir ? hyperframesDir : projectDir, 'storyboard')
 
   cleanStaleProjectHtml(hyperframesDir, compositionsDir)
   mkdirSync(compositionsDir, { recursive: true })
@@ -170,6 +197,10 @@ export function compileProject(opts: CompileOptions): CompileResult {
   const sectionOf = new Map(sections.flatMap((s) => s.sceneIds.map((id) => [id, s] as const)))
   const stillSecs: Record<string, number> = {}
 
+  const codeHash = opts.scenes.some((s) => s.kind === 'custom')
+    ? stageCustomScenes(projectDir, mediaDir)
+    : ''
+
   let hasVideoAssets = false
   const sceneFiles: string[] = []
   const sceneTimelineSlots: Array<{
@@ -191,7 +222,8 @@ export function compileProject(opts: CompileOptions): CompileResult {
     }
     seenIds.add(scene.id)
 
-    for (const ref of [scene.input.src, scene.input.left?.src, scene.input.right?.src]) {
+    const { src, left, right, pip } = scene.input
+    for (const ref of [src, left?.src, right?.src, pip?.src]) {
       if (typeof ref === 'string' && VIDEO_EXT_RE.test(ref.trim())) {
         hasVideoAssets = true
       }
@@ -215,33 +247,44 @@ export function compileProject(opts: CompileOptions): CompileResult {
 
     const fileName = `${scene.id}.html`
     const filePath = confinePath(compositionsDir, fileName)
-    writeFileSync(
-      filePath,
-      renderSceneHtml(scene, {
-        brand: sceneBrand,
-        width: safeW,
-        height: safeH,
-        projectDir,
-        htmlSubdir: compositionsDir,
-        mediaDir,
-        startSec: visualStart,
-        durationSec: visualDur,
-        gsapUrl: compGsapUrl,
-        fontLinkTags: fontHead.linkTags,
-        css: `${fontFacesCss}${brandCssVars(sceneBrand)}\n${sceneCss}${
-          profile
-            ? buildLiveSceneCss(
-                safeW,
-                safeH,
-                kinetic && isSpokenOnScreen(scene) ? clearance.open : clearance.captioned,
-                clearance.scrim,
-              )
-            : ''
-        }`,
-        ...(motion ? { motion } : {}),
-      }),
-      'utf8',
-    )
+    const pageOptions = {
+      brand: sceneBrand,
+      width: safeW,
+      height: safeH,
+      projectDir,
+      mediaDir,
+      startSec: visualStart,
+      durationSec: visualDur,
+      gsapUrl: compGsapUrl,
+      fontLinkTags: fontHead.linkTags,
+    }
+    const brandCss = `${fontFacesCss}${brandCssVars(sceneBrand)}`
+    const css = `${brandCss}\n${sceneCss}`
+    const html =
+      scene.kind === 'custom'
+        ? renderCustomSceneHtml(scene, {
+            ...pageOptions,
+            css: brandCss,
+            codeHash,
+            lines: opts.lines ?? [],
+            sfxEvents: opts.sfxEvents,
+            voiceLevels: opts.voiceLevels ?? [],
+          })
+        : renderSceneHtml(scene, {
+            ...pageOptions,
+            htmlSubdir: compositionsDir,
+            clips: opts.clips,
+            css: profile
+              ? `${css}${buildLiveSceneCss(
+                  safeW,
+                  safeH,
+                  kinetic && isSpokenOnScreen(scene) ? clearance.open : clearance.captioned,
+                  clearance.scrim,
+                )}`
+              : css,
+            ...(motion ? { motion } : {}),
+          })
+    writeFileSync(filePath, html, 'utf8')
     sceneFiles.push(fileName)
     sceneTimelineSlots.push({
       id: scene.id,
@@ -302,6 +345,27 @@ export function compileProject(opts: CompileOptions): CompileResult {
     }
   }
 
+  const pips = planPips(opts.scenes, profile !== undefined)
+  if (pips.length > 0) {
+    writeFileSync(
+      confinePath(compositionsDir, 'sb-pip.html'),
+      renderPipHtml(page, opts.brand, pips, {
+        space: {
+          chrome: chromeLayout,
+          clearance: clearance.captioned,
+          captionsEndPx:
+            kinetic || !opts.brand.captions.enabled
+              ? 0
+              : resolveCaptionLayout(opts.brand, safeW, safeH).maxBottomY,
+        },
+        clips: opts.clips,
+        stage: (src) => resolveSceneMediaSrc(src, projectDir, compositionsDir, mediaDir),
+      }),
+      'utf8',
+    )
+    layerTags.push(layerMountTag('sb-pip', totalDurationSec, 9, LAYER_Z.pip))
+  }
+
   const audioTags: string[] = []
   let stagedVoicePath: string | undefined
   if (opts.voiceFile) {
@@ -310,8 +374,7 @@ export function compileProject(opts: CompileOptions): CompileResult {
     const voiceDur = roundMs(
       Math.max(0.05, Math.min(totalDurationSec, opts.voiceDurationSec ?? totalDurationSec)),
     )
-    // Apply -3 dB pan-law gain for 1-channel mono sources so HyperFrames stereo mixdown keeps LUFS accurate
-    const voiceVol = opts.voiceChannels === 1 ? roundMs(Math.SQRT1_2) : 1
+    const voiceVol = roundMs(monoGain(opts.voiceChannels))
     audioTags.push(
       `<audio id="voiceover" src="./${escapeHtml(stagedVoicePath)}" data-start="0" data-duration="${voiceDur}" data-volume="${voiceVol}" data-track-index="1"></audio>`,
     )

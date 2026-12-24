@@ -49,6 +49,8 @@ The CLI infers context from the current project folder:
 
 Flags always override `shotbook.json`, and `shotbook.json` overrides detection.
 
+A tightened voice only wins until you make a newer one: `tts` and `transcribe` rename the older pair to `*.old-1.*`, so the next build uses the new voice.
+
 ### Short, guessable commands
 
 Commands are plain verbs you say out loud:
@@ -58,7 +60,7 @@ shotbook doctor              # verify system tools
 shotbook init [starter]      # create a project
 shotbook tts [script]        # optional Edge TTS or BYOK voiceover
 shotbook transcribe [audio]  # word-level timings
-shotbook tighten [audio]     # trim pauses + normalize voice
+shotbook tighten [file]      # trim pauses + normalize voice (video: cut the picture too)
 shotbook captions [words]    # export .srt and styled .ass subtitles
 shotbook stock "<query>"     # fetch Pexels / Wikimedia / AI prompt
 shotbook build               # compile scenes into HyperFrames

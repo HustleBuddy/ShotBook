@@ -170,6 +170,7 @@ function joinOrphanWords(cues: CaptionCue[], sceneStarts: number[]): CaptionCue[
     const joins =
       before !== undefined &&
       cue.words.length === 1 &&
+      before.words.at(-1)?.line === cue.words[0]?.line &&
       !/[.!?]$/.test(before.text) &&
       cue.startSec - before.endSec < PAUSE_BREAK_SEC &&
       !sceneStarts.some((sec) => before.startSec < sec - 0.02 && cue.startSec >= sec - 0.02)
@@ -185,6 +186,7 @@ function joinOrphanWords(cues: CaptionCue[], sceneStarts: number[]): CaptionCue[
 }
 
 function isAccentWord(word: TranscriptWord, scenes: ResolvedScene[]): boolean {
+  if (word.accent) return true
   const scene = scenes.find((s) => word.startSec >= s.startSec - 0.02 && word.startSec < s.endSec)
   const spoken = normalizeToken(word.word)
   return (scene?.input.accentWords ?? []).some((accent) => normalizeToken(accent) === spoken)

@@ -1,15 +1,20 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, extname, join, resolve } from 'node:path'
+import { dirname, extname, join, parse, resolve } from 'node:path'
 import { buildCaptionGroups, formatAssFromCues, formatSrtFromCues } from '@shotbook/engine'
-import { CliError, info, ok, printSuccess, warn } from '../output.ts'
+import { CliError, info, ok, printSuccess, table, warn } from '../output.ts'
 import {
   aspectToDimensions,
   loadBrandDesign,
   loadProjectConfig,
+  loadStory,
   loadTranscript,
+  probeVideoInfo,
   resolveProjectDir,
   resolveVoicePath,
+  resolveVoiceToTranscribe,
+  resolveWordsOutPath,
   runPythonWorker,
+  setAsideTightened,
 } from '../project.ts'
 
 export function ttsCommand(opts: {
@@ -20,6 +25,8 @@ export function ttsCommand(opts: {
   provider: string
   voice?: string
   rate?: string
+  model?: string
+  language?: string
   projectDir?: string
   json: boolean
 }): void {
@@ -31,6 +38,11 @@ export function ttsCommand(opts: {
       `No script file found at ${scriptFile}.`,
       'Provide your own recorded `audio/voice.mp3` or create `script.txt` and re-run `shotbook tts`.',
     )
+  }
+
+  if (extname(scriptFile).toLowerCase() === '.json') {
+    storyVoiceCommand(scriptFile, projectDir, opts)
+    return
   }
 
   const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'voice.mp3'))
@@ -45,6 +57,8 @@ export function ttsCommand(opts: {
   if (wordsFile) args.push('--words', wordsFile)
   if (opts.voice) args.push(`--voice=${opts.voice}`)
   if (opts.rate) args.push(`--rate=${opts.rate}`)
+  if (opts.model) args.push('--model', opts.model)
+  if (opts.language) args.push('--language', opts.language)
 
   const data = runPythonWorker<{
     provider: string
@@ -56,18 +70,77 @@ export function ttsCommand(opts: {
     durationSec?: number
     summary?: Record<string, unknown>
   }>('tts', args, projectDir)
+  const warnings = setAsideTightened(projectDir, outFile)
   if (opts.json) {
-    printSuccess(data, true)
+    printSuccess({ ...data, ...(warnings.length > 0 ? { warnings } : {}) }, true)
     return
   }
 
   ok(`Generated voiceover via ${data.provider} (${data.voice}) -> ${data.outFile}`)
   if (data.wordsFile) {
     info(`  Aligned ${data.wordCount ?? 0} words -> ${data.wordsFile}`)
+  }
+  for (const w of warnings) warn(w)
+  if (data.wordsFile) {
     info('\n  Next: shotbook tighten')
   } else {
     info('\n  Next: shotbook transcribe audio/voice.mp3')
   }
+}
+
+/** Speak a story file, one clip per line, and write the finished voice with its timings. */
+function storyVoiceCommand(
+  storyFile: string,
+  projectDir: string,
+  opts: { outPath?: string; wordsOutPath?: string; json: boolean },
+): void {
+  const story = loadStory(storyFile)
+  // The result is already trimmed and levelled, so it takes the place of `shotbook tighten`
+  const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'voice_tight.wav'))
+  const wordsFile = resolve(projectDir, opts.wordsOutPath ?? join('audio', 'words_tight.json'))
+  const data = runPythonWorker<{
+    outFile: string
+    wordsFile: string
+    durationSec: number
+    lineCount: number
+    clips: { made: number; reused: number }
+    characters: {
+      sent: number
+      reused: number
+      byProvider: Record<string, { sent: number; reused: number }>
+    }
+    lines: Array<{ id: string; speaker: string; startSec: number; endSec: number }>
+  }>(
+    'story',
+    [
+      ...['--out', outFile, '--words', wordsFile],
+      ...['--cache', join(projectDir, 'audio', 'tts-cache')],
+    ],
+    projectDir,
+    JSON.stringify(story),
+  )
+  if (opts.json) {
+    printSuccess(data, true)
+    return
+  }
+
+  ok(`Voiced ${data.lineCount} lines (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
+  info(`  Line and word timings -> ${data.wordsFile}`)
+  info(`  Clips: ${data.clips.made} new, ${data.clips.reused} reused from audio/tts-cache`)
+  for (const [provider, used] of Object.entries(data.characters.byProvider)) {
+    info(`  Characters (${provider}): ${used.sent} sent, ${used.reused} reused`)
+  }
+  const rows = data.lines.map((line) => [
+    `  ${line.id}`,
+    line.speaker,
+    `${line.startSec.toFixed(2)}s to ${line.endSec.toFixed(2)}s`,
+  ])
+  info(`\n${table(rows)}\n`)
+  const cfg = loadProjectConfig(projectDir)
+  if ((cfg.voice || cfg.transcript) && !opts.outPath) {
+    warn('shotbook.json sets its own `voice` or `transcript`. Remove them to use this voice.')
+  }
+  info('\n  Next: shotbook build')
 }
 
 export function transcribeCommand(opts: {
@@ -83,7 +156,7 @@ export function transcribeCommand(opts: {
   const projectDir = resolveProjectDir(opts.projectDir)
   const audioFile = opts.audioPath
     ? resolve(projectDir, opts.audioPath)
-    : resolveVoicePath(projectDir)
+    : resolveVoiceToTranscribe(projectDir)
   if (!audioFile || !existsSync(audioFile)) {
     throw new CliError(
       'NO_AUDIO',
@@ -92,7 +165,10 @@ export function transcribeCommand(opts: {
     )
   }
 
-  const outFile = resolve(projectDir, opts.outPath ?? join('audio', 'words.json'))
+  const projectWords = join(projectDir, 'audio', 'words.json')
+  const outFile = opts.outPath
+    ? resolve(projectDir, opts.outPath)
+    : resolveWordsOutPath(projectDir, audioFile)
   mkdirSync(dirname(outFile), { recursive: true })
 
   const args = ['--audio', audioFile, '--out', outFile]
@@ -107,14 +183,24 @@ export function transcribeCommand(opts: {
     durationSec: number
     summary?: Record<string, unknown>
   }>('transcribe', args)
+  const warnings = outFile === projectWords ? setAsideTightened(projectDir, audioFile) : []
   if (opts.json) {
-    printSuccess(data, true)
+    printSuccess({ ...data, ...(warnings.length > 0 ? { warnings } : {}) }, true)
     return
   }
 
   ok(`Transcribed ${data.wordCount} words (${data.durationSec.toFixed(1)} s) -> ${data.outFile}`)
-  info('\n  Next: shotbook tighten')
+  for (const w of warnings) warn(w)
+  const isTightened = audioFile === join(projectDir, 'audio', 'voice_tight.wav')
+  info(
+    isTightened
+      ? '\n  Next: shotbook build && shotbook storyboard'
+      : `\n  Next: shotbook tighten${opts.audioPath ? ` ${opts.audioPath}` : ''}`,
+  )
 }
+
+/** Sound files can carry cover art, which FFprobe reports as video. */
+const SOUND_EXT_RE = /\.(mp3|m4a|wav|flac|ogg|opus|aac)$/i
 
 export function tightenCommand(opts: {
   audioPath?: string
@@ -148,9 +234,18 @@ export function tightenCommand(opts: {
   const args = ['--audio', audioFile, '--out-audio', outAudio, '--out-words', outWords]
   if (existsSync(transcriptIn)) args.push('--transcript', transcriptIn)
 
+  const isTake = !SOUND_EXT_RE.test(audioFile) && probeVideoInfo(audioFile).hasVideo
+  const takeSrc = `assets/${parse(audioFile).name}_tight.mp4`
+  if (isTake) {
+    const { fps } = loadProjectConfig(projectDir)
+    args.push('--out-video', join(projectDir, takeSrc), '--fps', String(fps))
+  }
+
   const data = runPythonWorker<{
     outAudio: string
+    outVideo?: string
     outWords: string | null
+    cutCount: number
     trimmedSec: number
     finalDurationSec: number
   }>('tighten', args, projectDir)
@@ -160,8 +255,17 @@ export function tightenCommand(opts: {
     return
   }
 
-  ok(`Tightened voiceover (removed ${data.trimmedSec.toFixed(2)} s of silence) -> ${data.outAudio}`)
-  info('\n  Next: shotbook build && shotbook storyboard')
+  const removed = `${data.cutCount} pauses, ${data.trimmedSec.toFixed(2)} s`
+  ok(`Tightened voiceover (removed ${removed}) -> ${data.outAudio}`)
+  if (data.outVideo) {
+    ok(`Cut the picture to match -> ${data.outVideo}`)
+    info(`\n  Show it in a scene with: "src": "${takeSrc}", "syncToVoice": true`)
+  }
+  info(
+    data.outWords
+      ? '\n  Next: shotbook build && shotbook storyboard'
+      : '\n  Next: shotbook transcribe audio/voice_tight.wav --out audio/words_tight.json',
+  )
 }
 
 export function stockCommand(opts: {

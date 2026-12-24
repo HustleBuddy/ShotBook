@@ -15,6 +15,7 @@ import {
   renderBrandPreviewHtml,
   scanProjectAssets,
 } from '../src/brand.ts'
+import { brandCssVars } from '../src/theme.ts'
 
 function makeTinyPng(width: number, height: number, colorType = 6): Uint8Array {
   const buf = new Uint8Array(26)
@@ -78,6 +79,18 @@ describe('brand contrast, fonts, and asset verification', () => {
     const links = buildGoogleFontsLinks(brand)
     expect(links).toContain('fonts.googleapis.com/css2?family=Poppins:wght@')
     expect(links).toContain('family=JetBrains+Mono:wght@')
+  })
+
+  test('quotes font names CSS would reject, and leaves the rest alone', () => {
+    const fonts = {
+      display: "Baloo 2, 'Exo 2', system-ui",
+      body: 'Inter, sans-serif',
+      mono: 'Fira Code',
+    }
+    const css = brandCssVars({ ...DEFAULT_BRAND, fonts })
+    expect(css).toContain("--sb-font-display: 'Baloo 2', 'Exo 2', system-ui;")
+    expect(css).toContain('--sb-font-body: Inter, sans-serif;')
+    expect(css).toContain('--sb-font-mono: Fira Code;')
   })
 
   test('inspects PNG/JPEG headers, flags legacy README tools, and generates deterministic preview', () => {

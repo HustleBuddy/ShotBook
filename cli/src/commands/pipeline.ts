@@ -24,6 +24,7 @@ import {
   flattenWords,
   formatAssFromCues,
   lintProject,
+  measureVoiceLevels,
   planSfxEvents,
   resolveScenes,
   scanProjectAssets,
@@ -38,8 +39,11 @@ import type {
 import { CliError, info, ok, printSuccess, warn } from '../output.ts'
 import {
   aspectToDimensions,
+  decodeMono,
   loadBrandDesign,
+  loadClipInfo,
   loadProjectConfig,
+  loadProjectStory,
   loadSfxManifest,
   loadShots,
   loadTranscript,
@@ -54,7 +58,11 @@ import {
   runBinaryCommandAsync,
   runCommand,
 } from '../project.ts'
-import { describePaceCheck, latestRender, scoreVideoPace } from './pace.ts'
+import { latestRender, nextRenderPath } from '../renders.ts'
+import { checkCustomScenes } from '../scene-check.ts'
+import { snapshotFrames } from '../snapshot.ts'
+import { describePaceCheck, scoreVideoPace } from './pace.ts'
+import { checkVoice, printVoiceCheck } from './voice-check.ts'
 
 function safeSlug(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
@@ -65,30 +73,7 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000
 }
 
-function parseTrailingJson<T>(raw: string): T | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  if (trimmed.startsWith('{')) {
-    try {
-      return JSON.parse(trimmed) as T
-    } catch {
-      // Fall through to scan for a trailing JSON block after status output
-    }
-  }
-  const matches = trimmed.matchAll(/(?:^|\r?\n)\{/g)
-  for (const m of matches) {
-    const idx = m.index === undefined ? -1 : m.index + (m[0].startsWith('{') ? 0 : m[0].length - 1)
-    if (idx < 0) continue
-    try {
-      return JSON.parse(trimmed.slice(idx)) as T
-    } catch {
-      // Try next opening brace at line start
-    }
-  }
-  return null
-}
-
-export function buildCommand(opts: { projectDir?: string; json: boolean }): void {
+export async function buildCommand(opts: { projectDir?: string; json: boolean }): Promise<void> {
   const projectDir = resolveProjectDir(opts.projectDir)
   const cfg = loadProjectConfig(projectDir)
   const { brand, found: brandFound } = loadBrandDesign(projectDir)
@@ -122,8 +107,9 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
   }
 
   const resolved = resolveScenes(shots.scenes, transcript)
+  const clips = loadClipInfo(projectDir, resolved)
   const sfxManifest = loadSfxManifest(projectDir)
-  const sfxEvents = planSfxEvents(resolved, sfxManifest)
+  const sfxEvents = planSfxEvents(resolved, sfxManifest, undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
   const width = shots.width ?? dims.width
   const height = shots.height ?? dims.height
@@ -137,8 +123,11 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     width,
     height,
     sections: shots.sections,
+    story: loadProjectStory(projectDir, transcript),
+    clips,
   })
 
+  const customSceneIds = resolved.filter((s) => s.kind === 'custom').map((s) => s.id)
   const compiled = compileProject({
     projectDir,
     title: shots.title ?? cfg.name,
@@ -153,10 +142,23 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     voiceDurationSec,
     voiceChannels: voiceInfo.channels,
     music: musicConfig,
+    clips,
     gsapPath: resolveHyperframesGsapPath(),
     sections: shots.sections,
     counter: shots.counter,
+    lines: transcript.lines,
+    voiceLevels:
+      customSceneIds.length > 0 && voiceFile ? await readVoiceLevels(voiceFile) : undefined,
   })
+  const sceneIssues = await checkCustomScenes({
+    buildDir: compiled.hyperframesDir,
+    sceneIds: customSceneIds,
+    brand,
+    width,
+    height,
+  })
+  if (sceneIssues.some((i) => i.severity === 'error')) process.exitCode = 1
+  const warnings = [...lintReport.warnings, ...sceneIssues.map((i) => i.message)]
 
   const payload = {
     projectDir,
@@ -168,7 +170,8 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     totalDurationSec: compiled.totalDurationSec,
     hyperframesDir: compiled.hyperframesDir,
     storyboardHtml: compiled.storyboardHtml,
-    ...(lintReport.warnings.length > 0 ? { warnings: lintReport.warnings } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
+    ...(sceneIssues.length > 0 ? { sceneIssues } : {}),
   }
 
   if (opts.json) {
@@ -180,11 +183,18 @@ export function buildCommand(opts: { projectDir?: string; json: boolean }): void
     warn('No brand/design.json found; building with neutral default tokens')
   }
   for (const w of lintReport.warnings) warn(w)
+  for (const issue of sceneIssues) warn(`${issue.message} ${issue.hint}`)
   ok(
     `Matched ${resolved.length} scenes (${compiled.totalDurationSec.toFixed(1)} s) and built HyperFrames project`,
   )
   info(`\n  Storyboard preview: ${compiled.storyboardHtml}`)
   info('  Next: shotbook storyboard')
+}
+
+/** Measure how loud the voice is over time, so characters' mouths can follow it. */
+async function readVoiceLevels(voiceFile: string): Promise<number[]> {
+  const sampleRate = 12_000
+  return measureVoiceLevels(await decodeMono(voiceFile, sampleRate), sampleRate)
 }
 
 export function lintCommand(opts: { projectDir?: string; json: boolean }): void {
@@ -194,6 +204,8 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   const shots = loadShots(projectDir)
   const { transcript } = loadTranscript(projectDir, cfg.transcript)
   const resolved = resolveScenes(shots.scenes, transcript)
+  const clips = loadClipInfo(projectDir, resolved)
+  planSfxEvents(resolved, loadSfxManifest(projectDir), undefined, transcript.lines)
   const dims = aspectToDimensions(cfg.aspectRatio)
   const report = lintProject({
     projectDir,
@@ -204,6 +216,8 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
     width: shots.width ?? dims.width,
     height: shots.height ?? dims.height,
     sections: shots.sections,
+    story: loadProjectStory(projectDir, transcript),
+    clips,
   })
 
   if (!report.passed) process.exitCode = 1
@@ -221,7 +235,7 @@ export function lintCommand(opts: { projectDir?: string; json: boolean }): void 
   }
 }
 
-const LAYER_FILES = ['sb-backdrop.html', 'sb-chrome.html', 'sb-wipes.html']
+const LAYER_FILES = ['sb-backdrop.html', 'sb-chrome.html', 'sb-wipes.html', 'sb-pip.html']
 
 interface CaptionSlice {
   start: number
@@ -253,6 +267,18 @@ function parseCaptionsCacheSlices(captionsHtmlPath: string): {
   return { styleHash, slices }
 }
 
+/** Size and date of every file a page shows, so a replaced video or picture gets a new still. */
+function describeMediaFiles(htmlPath: string, compositionsDir: string): string {
+  return [...readFileSync(htmlPath, 'utf8').matchAll(/\bsrc="([^"]+)"/g)]
+    .map((match) => match[1] as string)
+    .filter((ref) => !/^https?:\/\//i.test(ref) && existsSync(resolve(compositionsDir, ref)))
+    .map((ref) => {
+      const { size, mtimeMs } = statSync(resolve(compositionsDir, ref))
+      return `|${ref}:${size}:${Math.floor(mtimeMs)}`
+    })
+    .join('')
+}
+
 function computeSceneStoryboardHash(opts: {
   sceneHtmlPath: string
   compositionsDir: string
@@ -267,17 +293,8 @@ function computeSceneStoryboardHash(opts: {
   if (opts.layersHtml) hash.update(opts.layersHtml)
   hash.update(`${opts.startSec}:${opts.endSec}:${opts.captureTime}\n`)
   if (existsSync(opts.sceneHtmlPath)) {
-    const html = readFileSync(opts.sceneHtmlPath, 'utf8')
-    hash.update(html)
-    for (const m of html.matchAll(/\bsrc="([^"]+)"/g)) {
-      const ref = m[1]
-      if (!ref || /^https?:\/\//i.test(ref)) continue
-      const abs = resolve(opts.compositionsDir, ref)
-      if (existsSync(abs)) {
-        const st = statSync(abs)
-        hash.update(`|${ref}:${st.size}:${Math.floor(st.mtimeMs)}`)
-      }
-    }
+    hash.update(readFileSync(opts.sceneHtmlPath, 'utf8'))
+    hash.update(describeMediaFiles(opts.sceneHtmlPath, opts.compositionsDir))
   }
   const t = Number.parseFloat(opts.captureTime)
   if (Number.isFinite(t) && opts.captionSlices.length > 0) {
@@ -349,7 +366,7 @@ export function storyboardCommand(opts: {
       startSec: number
       endSec: number
       durationSec: number
-      sfxEvent?: { name: string; align: string }
+      sfxEvents?: Array<{ name: string }>
     }>
   }
   const storyboardDir = join(projectDir, 'storyboard')
@@ -399,7 +416,7 @@ export function storyboardCommand(opts: {
     // Shared layers sit behind and above every scene, so a change there refreshes all stills
     const layersHtml = LAYER_FILES.map((name) => join(compositionsDir, name))
       .filter((path) => existsSync(path))
-      .map((path) => readFileSync(path, 'utf8'))
+      .map((path) => readFileSync(path, 'utf8') + describeMediaFiles(path, compositionsDir))
       .join('\n')
     const nextCache: Record<string, string> = {}
     const expectedPngNames = new Set<string>()
@@ -436,40 +453,12 @@ export function storyboardCommand(opts: {
 
     if (dirtyIndices.length > 0) {
       const dirtyTimes = dirtyIndices.map((idx) => captureTimes[idx] as string)
-      const cap = runCommand(
-        hf.cmd,
-        [
-          ...hf.prefixArgs,
-          'snapshot',
-          '.',
-          `--at=${dirtyTimes.join(',')}`,
-          '--no-end',
-          '-o',
-          snapshotTmpDir,
-          '--json',
-        ],
-        projectHtmlDir,
-      )
+      const shot = snapshotFrames(hf, projectHtmlDir, dirtyTimes, snapshotTmpDir)
 
       try {
-        const parsed = parseTrailingJson<{
-          ok?: boolean
-          frames?: Array<{ path?: string; time?: number }>
-          contactSheets?: string[]
-        }>(cap.stdout)
-
-        const framePaths =
-          parsed?.frames?.map((f) => f.path).filter((p): p is string => Boolean(p)) ??
-          (existsSync(snapshotTmpDir)
-            ? readdirSync(snapshotTmpDir)
-                .filter((f) => f.toLowerCase().endsWith('.png'))
-                .sort()
-                .map((f) => join(snapshotTmpDir, f))
-            : [])
-
         dirtyIndices.forEach((sceneIdx, frameIdx) => {
           const scene = manifest.scenes[sceneIdx]
-          const srcFrame = framePaths[frameIdx]
+          const srcFrame = shot.framePaths[frameIdx]
           if (!scene || !srcFrame || !existsSync(srcFrame)) return
           const stillPath = confinePath(storyboardDir, `${scene.id}.png`)
           renameSync(srcFrame, stillPath)
@@ -478,8 +467,8 @@ export function storyboardCommand(opts: {
 
         const sheetDst = join(storyboardDir, 'contact-sheet.jpg')
         if (dirtyIndices.length === manifest.scenes.length) {
-          const sheetSrc = parsed?.contactSheets?.[0]
-          if (sheetSrc && existsSync(sheetSrc)) {
+          const sheetSrc = shot.contactSheets[0]
+          if (sheetSrc) {
             copyFileSync(sheetSrc, sheetDst)
             contactSheet = sheetDst
           }
@@ -500,12 +489,11 @@ export function storyboardCommand(opts: {
         }
       }
 
-      if (cap.status !== 0 || capturedStills === 0) {
+      if (!shot.ok || capturedStills === 0) {
         throw new CliError(
           'STORYBOARD_CAPTURE_FAILED',
           'HyperFrames is installed, but capturing storyboard stills failed.',
-          cap.stderr.trim() ||
-            cap.stdout.trim() ||
+          shot.output ||
             'Inspect `project/index.html` or run `hyperframes check` inside `project/`.',
         )
       }
@@ -598,7 +586,7 @@ export function renderCommand(opts: {
 
   const outMp4 = opts.outPath
     ? resolve(projectDir, opts.outPath)
-    : confinePath(join(projectDir, 'renders'), `${safeSlug(cfg.name)}_v01.mp4`)
+    : nextRenderPath(projectDir, safeSlug(cfg.name))
   mkdirSync(dirname(outMp4), { recursive: true })
 
   const hf = resolveHyperframesCommand()
@@ -846,6 +834,8 @@ async function sampleRenderFrames(opts: {
 export async function checkCommand(opts: {
   targetPath?: string
   saveFrames?: boolean
+  /** Also transcribe the voice and compare it with the script. */
+  voice?: { model?: string; language?: string }
   projectDir?: string
   json: boolean
 }): Promise<void> {
@@ -863,6 +853,15 @@ export async function checkCommand(opts: {
       'NO_MEDIA_TO_CHECK',
       'No rendered MP4 or voice audio file found to check.',
       'Pass a file path (`shotbook check renders/video.mp4`) or run `shotbook render` first.',
+    )
+  }
+
+  const videoInfo = probeVideoInfo(mediaFile)
+  if (videoInfo.hasVideo && !videoInfo.hasAudio) {
+    throw new CliError(
+      'NO_AUDIO_STREAM',
+      `${mediaFile} has no sound, so Shotbook can't check its loudness.`,
+      'Add audio/voice.mp3 or run `shotbook tts`, then run `shotbook build` and `shotbook render` again. To score only the movement, run `shotbook pace`.',
     )
   }
 
@@ -924,7 +923,6 @@ export async function checkCommand(opts: {
     speechMusicHeadroomDb,
   })
 
-  const videoInfo = probeVideoInfo(mediaFile)
   let frameAudit: FrameAuditReport | undefined
   let pace: PaceReport | undefined
   if (videoInfo.hasVideo && videoInfo.width && videoInfo.height && videoInfo.durationSec) {
@@ -948,6 +946,20 @@ export async function checkCommand(opts: {
     })
     pace = await scoreVideoPace({ file: mediaFile, projectDir, brand })
   }
+
+  if (opts.voice && !opts.json) info('Transcribing the video. This can take a minute or two.')
+  const voice = opts.voice
+    ? await checkVoice({
+        ...opts.voice,
+        projectDir,
+        mediaFile,
+        transcript: loadTranscript(projectDir, loadProjectConfig(projectDir).transcript).transcript,
+        voiceFile: buildManifest?.voiceFile
+          ? join(projectDir, 'project', buildManifest.voiceFile)
+          : undefined,
+        sfxEvents,
+      })
+    : undefined
 
   // Pace is advice here, except flashing, which can trigger seizures
   const flashes = pace?.checks.find((pc) => pc.id === 'flashes')
@@ -973,6 +985,7 @@ export async function checkCommand(opts: {
         ...(pace
           ? { pace: { score: pace.score, profile: pace.profile, passed: pace.passed } }
           : {}),
+        ...(voice ? { voice } : {}),
       },
       true,
     )
@@ -994,4 +1007,5 @@ export async function checkCommand(opts: {
       `  Pace ${pace.score}/100 (${pace.profile}), ${weak} weak moment${weak === 1 ? '' : 's'}. Details: shotbook pace`,
     )
   }
+  if (voice) printVoiceCheck(voice)
 }

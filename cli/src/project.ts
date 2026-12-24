@@ -1,8 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { analyzeWavPcm, isPaceProfile } from '@shotbook/engine'
+import {
+  analyzeWavPcm,
+  type ClipInfo,
+  findMediaFile,
+  isPaceProfile,
+  listClips,
+  parseStory,
+} from '@shotbook/engine'
 import {
   type AspectRatio,
   type BrandCaptionOverrides,
@@ -12,8 +19,10 @@ import {
   type BrandTheme,
   DEFAULT_BRAND,
   type ProjectConfig,
+  type ResolvedScene,
   type SfxManifestEntry,
   type ShotsDocument,
+  type StoryDocument,
   type TranscriptDocument,
 } from '@shotbook/shared'
 import { CliError } from './output.ts'
@@ -30,9 +39,15 @@ export interface CommandBinaryOutput {
   stderr: string
 }
 
-export function runCommand(cmd: string, args: string[], cwd?: string): CommandOutput {
+export function runCommand(
+  cmd: string,
+  args: string[],
+  cwd?: string,
+  input?: string,
+): CommandOutput {
   const result = spawnSync(cmd, args, {
     cwd,
+    input,
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -117,6 +132,7 @@ export interface VideoProbeInfo {
   durationSec?: number
   hasVideo: boolean
   hasAudio: boolean
+  audioChannels?: number
   width?: number
   height?: number
 }
@@ -126,7 +142,7 @@ export function probeVideoInfo(filePath: string): VideoProbeInfo {
     '-v',
     'error',
     '-show_entries',
-    'format=duration:stream=codec_type,width,height',
+    'format=duration:stream=codec_type,width,height,channels',
     '-of',
     'json',
     filePath,
@@ -135,23 +151,41 @@ export function probeVideoInfo(filePath: string): VideoProbeInfo {
   try {
     const parsed = JSON.parse(res.stdout) as {
       format?: { duration?: string }
-      streams?: Array<{ codec_type?: string; width?: number; height?: number }>
+      streams?: Array<{
+        codec_type?: string
+        width?: number
+        height?: number
+        channels?: number
+      }>
     }
     const rawDur = parsed.format?.duration ? Number.parseFloat(parsed.format.duration) : Number.NaN
     const vStream = parsed.streams?.find((s) => s.codec_type === 'video')
-    const hasAudio = Boolean(parsed.streams?.some((s) => s.codec_type === 'audio'))
+    const aStream = parsed.streams?.find((s) => s.codec_type === 'audio')
     return {
       ...(Number.isFinite(rawDur) && rawDur > 0
         ? { durationSec: Math.round(rawDur * 1000) / 1000 }
         : {}),
       hasVideo: Boolean(vStream),
-      hasAudio,
+      hasAudio: Boolean(aStream),
+      ...(aStream?.channels ? { audioChannels: aStream.channels } : {}),
       ...(typeof vStream?.width === 'number' ? { width: vStream.width } : {}),
       ...(typeof vStream?.height === 'number' ? { height: vStream.height } : {}),
     }
   } catch {
     return { hasVideo: false, hasAudio: false }
   }
+}
+
+/** Read the length and sound of every video the scenes show. Skips files FFprobe can't read. */
+export function loadClipInfo(projectDir: string, scenes: ResolvedScene[]): Map<string, ClipInfo> {
+  const sources = new Set(scenes.flatMap((s) => listClips(s.input, s.id).map((clip) => clip.src)))
+  const infos = new Map<string, ClipInfo>()
+  for (const src of sources) {
+    const file = findMediaFile(projectDir, src)
+    const info = file ? probeVideoInfo(file) : undefined
+    if (info?.hasVideo) infos.set(src, info)
+  }
+  return infos
 }
 
 /** Resolve a bundled repository asset folder (`skills`, `starters`, `worker`) from source or dist. */
@@ -562,15 +596,99 @@ export function loadTranscript(
   }
 }
 
+/** Load and check a story file. */
+export function loadStory(storyPath: string): StoryDocument {
+  return parseStory(readJsonFile(storyPath, 'story.json'))
+}
+
+/** Load the story behind this voiceover, if `shotbook tts story.json` made it. */
+export function loadProjectStory(
+  projectDir: string,
+  transcript: TranscriptDocument,
+): StoryDocument | undefined {
+  const storyPath = join(projectDir, 'story.json')
+  return transcript.lines && existsSync(storyPath) ? loadStory(storyPath) : undefined
+}
+
 export function resolveVoicePath(projectDir: string, explicit?: string): string | undefined {
   const candidates = explicit
     ? [resolve(projectDir, explicit)]
-    : [
-        join(projectDir, 'audio', 'voice_tight.wav'),
-        join(projectDir, 'audio', 'voice.mp3'),
-        join(projectDir, 'audio', 'voice.wav'),
-      ]
+    : [join(projectDir, 'audio', 'voice_tight.wav'), ...sourceVoicePaths(projectDir)]
   return candidates.find((p) => existsSync(p))
+}
+
+/** Where a voice lives before `shotbook tighten`, in the order builds look for it. */
+function sourceVoicePaths(projectDir: string): string[] {
+  return [join(projectDir, 'audio', 'voice.mp3'), join(projectDir, 'audio', 'voice.wav')]
+}
+
+/** Pick the voice `shotbook transcribe` reads when it gets no path. */
+export function resolveVoiceToTranscribe(projectDir: string): string | undefined {
+  // A tightened voice that has its words is finished, so new words are for the recording behind it.
+  // A story's voice has no recording behind it.
+  const finished =
+    existsSync(join(projectDir, 'audio', 'words_tight.json')) &&
+    !existsSync(join(projectDir, 'story.json'))
+  const recording = sourceVoicePaths(projectDir).find((p) => existsSync(p))
+  return (finished ? recording : undefined) ?? resolveVoicePath(projectDir)
+}
+
+/**
+ * Pick where `shotbook transcribe` saves the words of `voiceFile`.
+ * `words.json` holds times in the recording, and `shotbook tighten` moves them to fit its cuts.
+ * Times from the tightened voice would be moved twice, so they go in `words_tight.json`.
+ */
+export function resolveWordsOutPath(projectDir: string, voiceFile: string): string {
+  const audioDir = join(projectDir, 'audio')
+  const tightWords = join(audioDir, 'words_tight.json')
+  // A story's voice is made already tightened, so there is no recording to mix it up with
+  const isFromRecording = !existsSync(join(projectDir, 'story.json'))
+  const isTightened = voiceFile === join(audioDir, 'voice_tight.wav')
+  if (!isTightened || !isFromRecording) return join(audioDir, 'words.json')
+  if (!existsSync(tightWords)) return tightWords
+  throw new CliError(
+    'ALREADY_TIGHTENED',
+    "audio/voice_tight.wav is already tightened and has its words, so there's nothing new to transcribe.",
+    'Pass the recording it came from, like `shotbook transcribe assets/take.mp4`. To time the tightened voice again, add `--out audio/words_tight.json`.',
+  )
+}
+
+/**
+ * Rename an older tightened voice and its words, which builds would pick over `voiceFile`.
+ * They are never deleted: they can be the only copy left of a creator's recording.
+ * Returns warnings for the creator.
+ */
+export function setAsideTightened(projectDir: string, voiceFile: string): string[] {
+  const audioDir = join(projectDir, 'audio')
+  const older = ['voice_tight.wav', 'words_tight.json'].filter((f) => existsSync(join(audioDir, f)))
+  const isProjectVoice = sourceVoicePaths(projectDir).find((p) => existsSync(p)) === voiceFile
+  if (older.length === 0 || !isProjectVoice) return []
+
+  const voiceName = `audio/${basename(voiceFile)}`
+  const cfg = loadProjectConfig(projectDir)
+  const usesOtherVoice = cfg.voice && resolve(projectDir, cfg.voice) !== voiceFile
+  const usesOtherWords =
+    cfg.transcript && resolve(projectDir, cfg.transcript) !== join(audioDir, 'words.json')
+  if (usesOtherVoice || usesOtherWords) {
+    return [
+      `shotbook.json sets its own \`voice\` or \`transcript\`, so videos don't use ${voiceName} yet. Remove them, then run \`shotbook tighten ${voiceName}\`.`,
+    ]
+  }
+
+  let copy = 1
+  const renamed = (file: string) => file.replace('.', `.old-${copy}.`)
+  while (older.some((file) => existsSync(join(audioDir, renamed(file))))) copy++
+  try {
+    for (const file of older) renameSync(join(audioDir, file), join(audioDir, renamed(file)))
+  } catch {
+    throw new CliError(
+      'TIGHT_VOICE_IN_USE',
+      `Couldn't rename the older tightened voice in ${audioDir}, so videos don't use ${voiceName} yet.`,
+      'Close any app that has it open, then rename voice_tight.wav and words_tight.json yourself.',
+    )
+  }
+  const kept = older.map((file) => `audio/${renamed(file)}`).join(' and ')
+  return [`Videos now use ${voiceName}. The older tightened voice is kept as ${kept}.`]
 }
 
 export function resolveMusicPath(projectDir: string, explicit?: string): string | undefined {
@@ -684,6 +802,7 @@ export function runPythonWorker<T extends Record<string, unknown>>(
   subcommand: string,
   args: string[],
   cwd?: string,
+  input?: string,
 ): T {
   const py = findPythonCommand()
   if (!py) {
@@ -702,7 +821,7 @@ export function runPythonWorker<T extends Record<string, unknown>>(
     )
   }
 
-  const res = runCommand(py.cmd, [...py.prefixArgs, workerScript, subcommand, ...args], cwd)
+  const res = runCommand(py.cmd, [...py.prefixArgs, workerScript, subcommand, ...args], cwd, input)
   const lines = res.stdout
     .trim()
     .split(/\r?\n/)
@@ -722,6 +841,24 @@ export function runPythonWorker<T extends Record<string, unknown>>(
     `Worker command \`${subcommand}\` failed (exit ${res.status}).`,
     res.stderr.trim() || 'Run `shotbook doctor` to check worker dependencies.',
   )
+}
+
+/** Decode any audio or video file to mono 16-bit samples. */
+export async function decodeMono(file: string, sampleRate: number): Promise<Int16Array> {
+  const decoded = await runBinaryCommandAsync('ffmpeg', [
+    ...['-v', 'error', '-i', file, '-ac', '1', '-ar', String(sampleRate)],
+    ...['-f', 's16le', '-'],
+  ])
+  if (decoded.status !== 0) {
+    throw new CliError(
+      'AUDIO_UNREADABLE',
+      `FFmpeg couldn't read the audio in ${file}.`,
+      decoded.stderr.trim() || 'Check that the file plays, then try again.',
+    )
+  }
+  // Copy so the samples start on an even byte
+  const bytes = new Uint8Array(decoded.stdout)
+  return new Int16Array(bytes.buffer, 0, bytes.length >> 1)
 }
 
 export function aspectToDimensions(ratio: ProjectConfig['aspectRatio']): {

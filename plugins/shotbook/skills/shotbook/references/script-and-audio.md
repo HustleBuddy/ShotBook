@@ -24,7 +24,12 @@ Never default to synthetic TTS without confirming with the creator first:
    shotbook tts script.txt --provider edge --voice en-US-AndrewNeural --json
    ```
    Optional `--rate "+5%"` adjusts cadence without distorting pitch. Edge TTS streams native `WordBoundary` timings and automatically writes script-exact `audio/words.json` plus `summary` (`wordCount`, `durationSec`, `wpm`, `tailGapSec`, `largeGaps`) — **skip `shotbook transcribe` for Edge TTS**.
-3. **Optional BYOK provider:** If the creator uses a custom HTTP TTS endpoint (configured via `.env`: `SHOTBOOK_TTS_URL`, `TTS_API_KEY`, optional `SHOTBOOK_TTS_VOICE`), run:
+3. **Optional Sarvam voices (Indian languages):** needs the creator's own `SARVAM_API_KEY` and may cost money, so ask first:
+   ```bash
+   shotbook tts script.txt --provider sarvam --model bulbul:v3 --voice shubh --language hi-IN --json
+   ```
+   Then transcribe it like a recording. For several speakers, use `story.json` ([story-reel.md](story-reel.md)).
+4. **Optional BYOK provider:** If the creator uses a custom HTTP TTS endpoint (configured via `.env`: `SHOTBOOK_TTS_URL`, `TTS_API_KEY`, optional `SHOTBOOK_TTS_VOICE`), run:
    ```bash
    shotbook tts script.txt --provider custom --json
    ```
@@ -68,9 +73,17 @@ Trim dead air safely without breaking `shots.json` (because scenes anchor to wor
 shotbook tighten --json
 ```
 
-`shotbook tighten` writes `audio/voice_tight.wav`, remaps words into `audio/words_tight.json`, and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`). Run `shotbook captions --json` only when you want standalone `audio/captions.srt` / `audio/captions.ass` files (`shotbook build` reads `words_tight.json` directly). After tightening:
+`shotbook tighten` writes `audio/voice_tight.wav`, remaps words into `audio/words_tight.json`, and returns `summary` (`wpm`, `tailGapSec`, `largeGaps`). Run `shotbook captions --json` only when you want standalone `audio/captions.srt` / `audio/captions.ass` files (`shotbook build` reads `words_tight.json` directly).
+
+If the voiceover came from a filmed take, give both commands the video: `shotbook transcribe assets/take.mp4 --json`, then `shotbook tighten assets/take.mp4 --json`. That also writes `assets/take_tight.mp4` (`outVideo`), with its picture cut at the same points. See "Talking-head footage" in `scene-catalog.md`. HDR phone video is converted to normal colours on the way.
+
+After tightening:
 
 - Check **speaking rate** (`totalWords / (totalDurationSec / 60)`):
   - Typical engaging YouTube tutorial / demo pace sits around **155–185 WPM**; short vertical reels often push **170–195 WPM**.
   - If too sluggish (`< 135 WPM`), trim redundant setup sentences or adjust tighten thresholds before building scenes.
 - Keep visual scene durations under `brand.pace.maxHoldSec` (`3.5 s` default) during continuous narration by switching views, highlighting details, or moving into `split` / `callout` transitions.
+
+**Changing the voice later:** run `shotbook tts` again (or `shotbook transcribe` for a new recording), then `shotbook tighten`. The older tightened files are renamed to `audio/voice_tight.old-1.wav` and `audio/words_tight.old-1.json`, and `warnings` in the output says so. Don't delete them without asking: they can be the only copy left of a recording.
+
+For a filmed take, always name the video in both commands. Without a path, `transcribe` has no recording to read and stops with `ALREADY_TIGHTENED`.

@@ -8,6 +8,7 @@ import {
   DEFAULT_BRAND,
   type SceneInput,
   type SectionInput,
+  type TranscriptDocument,
 } from '@shotbook/shared'
 import { flattenWords, resolveScenes } from '../src/align.ts'
 import { compileProject } from '../src/compiler.ts'
@@ -57,11 +58,12 @@ function build(
     sections?: SectionInput[]
     counter?: CounterInput
     scenes?: SceneInput[]
+    transcript?: TranscriptDocument
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'shotbook-layers-'))
   dirs.push(dir)
-  const transcript = transcriptOf(SCRIPT)
+  const transcript = opts.transcript ?? transcriptOf(SCRIPT)
   const result = compileProject({
     projectDir: dir,
     title: 'Layers',
@@ -206,6 +208,18 @@ describe('kinetic captions', () => {
     expect(words.join(' ')).toBe('Every frame follows your voice today Captions land on time')
     expect(html).toContain('window.__timelines["captions"]')
   })
+
+  test('colours words starred in a story caption', () => {
+    const transcript = transcriptOf('Codes keep spare data')
+    for (const word of transcript.segments[0]?.words ?? []) word.accent = word.word === 'spare'
+    const { read } = build({
+      brand: brandWith({ mode: 'kinetic' }, { profile: 'punchy' }),
+      scenes: [{ at: 'Codes', kind: 'callout', title: 'Codes' }],
+      transcript,
+    })
+    const accents = [...read('captions.html').matchAll(/class="sb-kin-accent"[^>]*>([^<]+)</g)]
+    expect(accents.map((m) => m[1])).toEqual(['spare'])
+  })
 })
 
 describe('motion lint', () => {
@@ -238,6 +252,15 @@ describe('motion lint', () => {
     expect(codes(scenes, DEFAULT_BRAND)).not.toContain('FLAT_STRETCH')
     expect(codes(scenes, brandWith({}, { profile: 'calm' }))).toContain('FLAT_STRETCH')
     expect(codes(scenes, brandWith({}, { profile: 'punchy' }))).not.toContain('FLAT_STRETCH')
+  })
+
+  test('accepts a long scene that says why it holds', () => {
+    const calm = brandWith({}, { profile: 'calm', maxHoldSec: 1 })
+    const card: SceneInput = { at: 'Three', kind: 'placeholder', label: 'Hold' }
+    expect(codes([card], calm)).toContain('LONG_HOLD')
+    const held = codes([{ ...card, hold: 'answer card' }], calm)
+    expect(held).not.toContain('LONG_HOLD')
+    expect(held).not.toContain('FLAT_STRETCH')
   })
 
   test('flags 9:16 captions that sit under app buttons', () => {

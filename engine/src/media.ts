@@ -58,6 +58,19 @@ export function stageMediaFile(
   return stagedPath
 }
 
+/** Find the file behind a scene's `src`, in the project or the sibling `../assets/` folder. */
+export function findMediaFile(projectDir: string, rawSrc: string): string | undefined {
+  const normalized = rawSrc.trim().replaceAll('\\', '/')
+  if (!normalized || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(normalized) || normalized.startsWith('//')) {
+    return undefined
+  }
+  const root = resolve(projectDir)
+  const file = normalized.startsWith('../assets/')
+    ? resolve(dirname(root), 'assets', normalized.slice('../assets/'.length))
+    : resolve(root, normalized)
+  return existsSync(file) ? file : undefined
+}
+
 /** Validate media `src` as a safe relative project (or sibling `../assets/`) path and stage inside `project/media/`. */
 export function resolveSceneMediaSrc(
   rawSrc: string | undefined,

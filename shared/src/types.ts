@@ -17,7 +17,7 @@ export interface ErrorEnvelope {
 
 export type AspectRatio = '16:9' | '9:16' | '1:1'
 
-export type TtsProviderName = 'edge' | 'custom'
+export type TtsProviderName = 'edge' | 'sarvam' | 'custom'
 
 export interface ProjectConfig {
   schemaVersion: number
@@ -154,6 +154,12 @@ export interface TranscriptWord {
   word: string
   startSec: number
   endSec: number
+  /** Story line this word belongs to, so captions never run from one line into the next. */
+  line?: string
+  /** Marked with `*stars*` in a story caption, so kinetic captions colour it. */
+  accent?: boolean
+  /** Usable as an anchor but left out of captions. */
+  hidden?: boolean
 }
 
 export interface TranscriptSegment {
@@ -163,10 +169,79 @@ export interface TranscriptSegment {
   words: TranscriptWord[]
 }
 
+/** One stretch of a story line: what the voice said and what the caption showed. */
+export interface TimedPart {
+  startSec: number
+  endSec: number
+  say: string
+  caption: string
+}
+
+/** When one story line was spoken. */
+export interface TimedLine {
+  id: string
+  speaker: string
+  language?: string
+  startSec: number
+  endSec: number
+  parts: TimedPart[]
+}
+
 export interface TranscriptDocument {
   language?: string
   durationSec?: number
   segments: TranscriptSegment[]
+  /** Written by `shotbook tts story.json`. Other transcripts don't have lines. */
+  lines?: TimedLine[]
+}
+
+export interface StoryPart {
+  /** Spoken text. */
+  say: string
+  /** On-screen text. Defaults to `say`. An empty string shows nothing. */
+  caption: string
+}
+
+export interface StoryVoice {
+  provider: TtsProviderName
+  voice?: string
+  /** 1 is the voice's normal speed. */
+  pace: number
+  model?: string
+  /** Spoken language, for example `hi-IN`. */
+  language?: string
+  temperature?: number
+}
+
+export interface StoryLine {
+  id: string
+  speaker: string
+  parts: StoryPart[]
+  language?: string
+  /** Silence after this line. */
+  gapSec: number
+  /** False keeps this line out of captions, for lines whose words are already on a card. */
+  captions: boolean
+  /** Where each part starts, in seconds from the start of the line, when the guess is off. */
+  starts?: number[]
+}
+
+export interface StorySource {
+  claim: string
+  url: string
+}
+
+/** A checked `story.json` with every default filled in. */
+export interface StoryDocument {
+  title?: string
+  language?: string
+  leadSec: number
+  outroSec: number
+  /** Longer pauses inside a line are shortened to this. */
+  maxPauseSec: number
+  voices: Record<string, StoryVoice>
+  lines: StoryLine[]
+  sources: StorySource[]
 }
 
 export type SceneKind =
@@ -185,6 +260,7 @@ export type SceneKind =
   | 'split'
   | 'clip'
   | 'placeholder'
+  | 'custom'
   | 'terminal'
   | 'code'
   | 'chat'
@@ -217,18 +293,52 @@ export interface CounterInput {
 export type SfxAlign = 'peak' | 'onset' | 'end'
 
 export interface SfxCue {
+  /** Lets a custom scene read this sound's time with `api.cue(id)`. */
+  id?: string
   name: string
   atWord?: string
+  /** Story line to place the sound on. Left out, it plays when the scene starts. */
+  line?: string
+  /** Which part of `line` it plays on, counting from 0. */
+  part?: number
   align?: SfxAlign
   volume?: number
   offsetSec?: number
 }
 
+/** A hard cut to a closer view, held until the next one or the end of the scene. */
+export interface PunchIn {
+  atWord: string
+  /** 1 shows the whole picture. Default 1.15. */
+  scale?: number
+  /** The spot to move toward, from 0 (left, top) to 1 (right, bottom). Default 0.5 and 0.4. */
+  x?: number
+  y?: number
+}
+
+export interface PipInput {
+  src: string
+  startOffsetSec?: number
+  clipVolume?: number
+  syncToVoice?: boolean
+  /** Default `bottom-right`. */
+  corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  /** Width as a share of the frame's shorter side. Default 0.32. */
+  size?: number
+  /** Default `rounded`. */
+  shape?: 'rounded' | 'circle'
+}
+
 export interface SceneInput {
   id?: string
-  at: string
+  /** Exact words where the scene starts. Story projects can use `line` instead. */
+  at?: string
+  /** ID of the story line where the scene starts. */
+  line?: string
+  /** Which part of `line` the scene starts on, counting from 0. */
+  part?: number
   kind: SceneKind
-  sfx?: string | SfxCue
+  sfx?: string | SfxCue | Array<string | SfxCue>
   stopDownSec?: number
   /** ID from `sections`. Scenes without one stay in the section before them. */
   section?: string
@@ -245,7 +355,16 @@ export interface SceneInput {
   left?: Record<string, unknown>
   right?: Record<string, unknown>
   src?: string
+  /** Seconds to skip at the start of a video `src`. The `left` and `right` sides take it too. */
   startOffsetSec?: number
+  /** How loud a video's own sound plays: 1 is as recorded. Left out, it's silent. Also on sides. */
+  clipVolume?: number
+  /** Plays a video in step with the voiceover, for the take the voice came from. Also on sides. */
+  syncToVoice?: boolean
+  /** Jumps closer to the picture on a spoken word. */
+  punchIn?: PunchIn | PunchIn[]
+  /** A small video in a corner, over any scene. */
+  pip?: PipInput
   highlight?: { x: number; y: number; width: number; height: number; atWord?: string }
   value?: number
   min?: number
@@ -256,6 +375,12 @@ export interface SceneInput {
   language?: string
   highlightLines?: number[]
   note?: string
+  /** Why this scene stays still on purpose, such as "answer card". Pace checks then allow it. */
+  hold?: string
+  /** Values a custom scene reads as `api.params`. */
+  params?: Record<string, unknown>
+  /** Pictures a custom scene draws with `api.image(path)`. */
+  images?: string[]
 }
 
 export interface ShotsDocument {
@@ -267,6 +392,8 @@ export interface ShotsDocument {
   counter?: CounterInput
   sections?: SectionInput[]
   scenes: SceneInput[]
+  /** A still picture for the video's cover, drawn by `shotbook frames --cover`. Never in the video. */
+  cover?: SceneInput
 }
 
 export interface ResolvedScene {
@@ -280,10 +407,11 @@ export interface ResolvedScene {
   durationSec: number
   words: TranscriptWord[]
   input: SceneInput
-  sfxEvent?: PlannedSfxEvent
+  sfxEvents?: PlannedSfxEvent[]
 }
 
 export interface PlannedSfxEvent {
+  id?: string
   name: string
   filePath?: string
   durationSec?: number
@@ -405,6 +533,17 @@ export interface PaceReport {
   durationSec: number
   checks: PaceCheck[]
   weakMoments: PaceWeakMoment[]
+  /** Scenes marked with `hold`, which the still and wait checks skip. */
+  holds: PaceHold[]
+}
+
+export interface PaceHold {
+  sceneId: string
+  reason: string
+  startSec: number
+  endSec: number
+  /** Longest wait for a change inside the hold. */
+  longestWaitSec: number
 }
 
 export interface ContrastPairReport {

@@ -115,6 +115,27 @@ This doc records choices that are hard to undo or that contributors will ask "wh
 - **Why:** "Feels flat" needs a number an agent can act on, and one bar for every video would push tutorials to reel speed. Flashing is a safety limit, so it isn't optional.
 - **Trade-off:** The score measures movement, not quality, and doesn't predict views. The targets come from Shotbook's own renders and one reference reel. They still need checking against at least five videos ranked by a person.
 
+### D-015: Story files with one voice per speaker and a clip cache
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** `story.json` holds lines with an id, a speaker, and parts, where each part has its own spoken text and caption. `shotbook tts story.json` writes the same `voice_tight.wav` and `words_tight.json` other projects use, plus line timings. Sarvam joins Edge as a built-in provider, always optional. On-screen text in a story matches the caption the creator wrote, not the spoken words.
+- **Why:** Multilingual reels often speak one language and caption another, and dialogue needs more than one voice. Writing the usual files means every later command works unchanged. The cache stops a one-word fix from paying for the whole script again.
+- **Trade-off:** Providers without word timings need a guess for where parts start, corrected by hand with `starts`. The exact-words rule now has one exception, which the creator approves by writing the caption.
+
+### D-016: Custom scenes are plain canvas code, checked in a real browser
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** `"kind": "custom"` loads a JavaScript file from the project's `scenes/` folder and calls `draw(t, api)`, where `t` is seconds in the whole video. `shotbook build` draws each one in HyperFrames' browser and reports crashes, frames that aren't repeatable, and text that is cut off or under Instagram's buttons.
+- **Why:** No list of built-in kinds covers every story, and a pure function of time is the one thing that renders the same in any order on any number of workers. HyperFrames can't see text inside a canvas and reports a crashed scene as fine, so Shotbook has to look for itself.
+- **Trade-off:** Custom scenes don't get Shotbook's entrances, pushes, or exits. The check only knows about text drawn directly on the canvas, and adds about two seconds to a build that has custom scenes.
+
+### D-017: The character kit is project code, not an engine feature
+- **Status:** Decided
+- **Date:** 2026-12-23
+- **Decision:** People and props live in `scenes/kit.js`, which `shotbook init story-reel` copies into the project. The engine only gives them line times, voice loudness, and fixed random numbers.
+- **Why:** Characters are part of a creator's look, so they have to be easy to change. A schema for faces, hair, and props would grow forever and still make every reel look like Shotbook's.
+- **Trade-off:** Projects keep the kit they started with, so later fixes to it don't reach them.
+
 ---
 
 ## Open questions

@@ -39,18 +39,27 @@ function makeVideoProject(dir: string): void {
   mkdirSync(join(dir, 'assets'), { recursive: true })
   const made = run('ffmpeg', [
     ...['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=540x960:rate=30:duration=5'],
-    ...['-pix_fmt', 'yuv420p', join(dir, 'assets', 'take.mp4')],
+    ...['-f', 'lavfi', '-i', 'sine=frequency=220:duration=5', '-pix_fmt', 'yuv420p'],
+    join(dir, 'assets', 'take.mp4'),
   ])
   if (made.status !== 0) throw new Error(`FFmpeg could not make the test clip:\n${made.stderr}`)
   const shotsPath = join(dir, 'shots.json')
   const shots = JSON.parse(readFileSync(shotsPath, 'utf8')) as { scenes: unknown[] }
   shots.scenes = [
-    { at: 'Three seconds to hook', kind: 'broll', src: 'assets/take.mp4' },
+    {
+      at: 'Three seconds to hook',
+      kind: 'broll',
+      src: 'assets/take.mp4',
+      startOffsetSec: 1.5,
+      clipVolume: 0.3,
+      punchIn: { atWord: 'seconds' },
+    },
     {
       at: 'Every frame locked',
       kind: 'split',
       left: { title: 'Before', src: 'assets/take.mp4' },
       right: { title: 'After', src: 'assets/take.mp4' },
+      pip: { src: 'assets/take.mp4', startOffsetSec: 1 },
     },
   ]
   writeFileSync(shotsPath, JSON.stringify(shots, null, 2), 'utf8')
@@ -65,7 +74,7 @@ if (!hf) {
 const tmp = mkdtempSync(join(tmpdir(), 'shotbook-compositions-'))
 let failed = false
 try {
-  for (const name of ['saas-demo', 'short-reel', 'explainer', 'video-scenes']) {
+  for (const name of ['saas-demo', 'short-reel', 'explainer', 'story-reel', 'video-scenes']) {
     const dir = join(tmp, name)
     if (name === 'video-scenes') makeVideoProject(dir)
     else cpSync(join(REPO_ROOT, 'starters', name), dir, { recursive: true })

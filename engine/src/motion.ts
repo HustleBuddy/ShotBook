@@ -17,6 +17,7 @@ export type MotionVerb =
   | 'count'
   | 'draw'
   | 'push'
+  | 'punch'
   | 'wipe'
 
 type MotionValues = Record<string, number | string>
@@ -305,20 +306,23 @@ function grow(target: string, at: number, dur: number): Omit<MotionStep, 'verb'>
   }
 }
 
+/** Print one step as a line that adds it to the timeline `tl`. */
+export function renderStep(compositionId: string, step: MotionStep): string {
+  const selector = `[data-composition-id=${JSON.stringify(compositionId)}] ${step.target}`
+  const to = {
+    ...step.to,
+    duration: Math.max(0.01, roundMs(step.dur)),
+    ease: step.ease,
+    ...(step.stagger ? { stagger: step.stagger } : {}),
+    ...(step.waits ? { immediateRender: false } : {}),
+  }
+  return `tl.fromTo(${JSON.stringify(selector)}, ${JSON.stringify(step.from)}, ${JSON.stringify(to)}, ${roundMs(Math.max(0, step.at))});`
+}
+
 /** Print steps as one paused GSAP timeline registered for HyperFrames. */
 export function renderTimelineScript(compositionId: string, steps: MotionStep[]): string {
   const id = JSON.stringify(compositionId)
-  const lines = steps.map((s) => {
-    const selector = JSON.stringify(`[data-composition-id=${id}] ${s.target}`)
-    const to = {
-      ...s.to,
-      duration: Math.max(0.01, roundMs(s.dur)),
-      ease: s.ease,
-      ...(s.stagger ? { stagger: s.stagger } : {}),
-      ...(s.waits ? { immediateRender: false } : {}),
-    }
-    return `tl.fromTo(${selector}, ${JSON.stringify(s.from)}, ${JSON.stringify(to)}, ${roundMs(Math.max(0, s.at))});`
-  })
+  const lines = steps.map((step) => renderStep(compositionId, step))
   return `(function () {
       const tl = gsap.timeline({ paused: true });
       ${lines.join('\n      ')}

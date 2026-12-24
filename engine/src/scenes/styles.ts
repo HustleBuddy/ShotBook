@@ -91,6 +91,7 @@ html, body { width: ${width}px; height: ${height}px; overflow: hidden; backgroun
 .sb-graph-idx { font-family: var(--sb-font-mono); font-size: 16px; color: var(--sb-accent-2); margin-bottom: 6px; }
 .sb-graph-label { font-size: 26px; font-weight: 700; }
 .sb-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sb-punch { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .sb-window { width: 100%; height: 100%; background: var(--sb-surface); border: 1px solid var(--sb-border); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
 .sb-clip-frame { width: 100%; height: 100%; background: var(--sb-bg); border: 1px solid var(--sb-border); border-radius: 18px; display: flex; overflow: hidden; }
 .sb-chrome { height: 48px; padding: 0 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--sb-border); flex-shrink: 0; }

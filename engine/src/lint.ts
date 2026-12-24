@@ -1,18 +1,22 @@
-import { existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
 import type {
   AssetScanReport,
   BrandDesign,
   ResolvedScene,
   SceneInput,
   SectionInput,
+  StoryDocument,
   TranscriptDocument,
 } from '@shotbook/shared'
 import { findCueWordSec, flattenWords } from './align.ts'
+import { listSfxCues } from './audio.ts'
 import { resolveCaptionLayout } from './captions.ts'
+import { type ClipInfoMap, lintClips, lintTakes } from './clips.ts'
+import { findMediaFile } from './media.ts'
 import { PACE_TARGETS } from './pace.ts'
+import { lintPunchIns, longestShotSec, readPunchIns } from './punch-in.ts'
 import { planSceneMotion, resolvePaceProfile, sceneMotionContext } from './scenes/plan.ts'
-import { resolveSections } from './sections.ts'
+import { resolveSections, visualStartSec } from './sections.ts'
+import { lintStory } from './story.ts'
 
 export interface ProjectLintIssue {
   severity: 'error' | 'warning'
@@ -30,18 +34,6 @@ export interface ProjectLintReport {
   warnings: string[]
 }
 
-function resolveMediaExists(projectDir: string, rawSrc: string): boolean {
-  const normalized = rawSrc.trim().replaceAll('\\', '/')
-  if (!normalized || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(normalized) || normalized.startsWith('//')) {
-    return false
-  }
-  if (normalized.startsWith('../assets/')) {
-    const parentAssets = resolve(dirname(resolve(projectDir)), 'assets')
-    return existsSync(resolve(parentAssets, normalized.slice('../assets/'.length)))
-  }
-  return existsSync(resolve(projectDir, normalized))
-}
-
 function collectSceneMediaRefs(scene: SceneInput): string[] {
   const refs: string[] = []
   if (typeof scene.src === 'string' && scene.src.trim()) refs.push(scene.src.trim())
@@ -51,7 +43,24 @@ function collectSceneMediaRefs(scene: SceneInput): string[] {
   if (typeof scene.right?.src === 'string' && scene.right.src.trim()) {
     refs.push(scene.right.src.trim())
   }
+  if (typeof scene.pip?.src === 'string' && scene.pip.src.trim()) refs.push(scene.pip.src.trim())
+  refs.push(...(scene.images ?? []))
   return refs
+}
+
+/** Find planned sounds with no file, which would otherwise be left out without a word. */
+function lintMissingSounds(scenes: ResolvedScene[]): ProjectLintIssue[] {
+  return scenes.flatMap((scene) =>
+    (scene.sfxEvents ?? [])
+      .filter((event) => !event.filePath)
+      .map((event) => ({
+        severity: 'warning' as const,
+        code: 'MISSING_SOUND',
+        sceneId: scene.id,
+        message: `${scene.id} plays "${event.name}", but sfx/ has no ${event.name}.wav.`,
+        hint: 'Run `shotbook sfx init` for a starter sound pack, or add the file.',
+      })),
+  )
 }
 
 /** Find cues that name a word nobody says in that scene, which leaves them on default timing. */
@@ -60,6 +69,8 @@ function lintUnspokenCues(scenes: ResolvedScene[]): ProjectLintIssue[] {
     const cues = [
       ...(scene.input.items ?? []).map((item) => item.atWord),
       scene.input.highlight?.atWord,
+      ...listSfxCues(scene.input.sfx).map((cue) => cue.atWord),
+      ...readPunchIns(scene).map((punch) => punch.atWord),
     ].filter((cue): cue is string => typeof cue === 'string' && cue.length > 0)
     return cues
       .filter((cue) => findCueWordSec(scene.words, cue) === undefined)
@@ -86,6 +97,8 @@ function lintFlatStretches(opts: {
   const limitSec = PACE_TARGETS[profile].changeGapSec
   const sections = resolveSections(opts.resolved, opts.brand, opts.sections)
   return opts.resolved.flatMap((scene, index) => {
+    // Custom scenes draw their own motion, which only a render can measure
+    if (scene.kind === 'custom' || scene.input.hold) return []
     const context = sceneMotionContext(opts.resolved, index, { ...opts, profile, sections })
     const changes = [...planSceneMotion(scene, context).changeSecs, context.durationSec]
     let fromSec = 0
@@ -103,7 +116,7 @@ function lintFlatStretches(opts: {
         code: 'FLAT_STRETCH',
         sceneId: scene.id,
         message: `${scene.id} has nothing new for ${gapSec.toFixed(1)}s from ${fromSec.toFixed(1)}s (the ${profile} limit is ${limitSec}s).`,
-        hint: 'Add an item with `atWord`, or split the scene in two.',
+        hint: 'Add an item with `atWord`, or split the scene in two. If viewers need the time, say why in `hold`.',
       },
     ]
   })
@@ -119,19 +132,25 @@ export function lintProject(opts: {
   width: number
   height: number
   sections?: SectionInput[]
+  story?: StoryDocument
+  /** Lengths and sound of the videos in `resolved`. Without it, clips aren't checked against them. */
+  clips?: ClipInfoMap
 }): ProjectLintReport {
   const issues: ProjectLintIssue[] = []
   const maxHold = opts.brand.pace.maxHoldSec
+  const live = resolvePaceProfile(opts.brand, opts.sections) !== undefined
   const hasScreenshots = Boolean(opts.assets?.assets.some((a) => a.kind === 'screenshot'))
 
-  for (const scene of opts.resolved) {
-    if (scene.durationSec > maxHold + 0.25) {
+  for (const [index, scene] of opts.resolved.entries()) {
+    const mayHold = scene.kind === 'custom' || scene.input.hold
+    const shotSec = longestShotSec(scene)
+    if (shotSec > maxHold + 0.25 && !mayHold) {
       issues.push({
         severity: 'warning',
         code: 'LONG_HOLD',
         sceneId: scene.id,
-        message: `${scene.id} (${scene.kind}) holds ${scene.durationSec.toFixed(2)}s (> ${maxHold}s maxHoldSec).`,
-        hint: 'Split long narration spans with a second visual beat (split, callout, or broll).',
+        message: `${scene.id} (${scene.kind}) holds ${shotSec.toFixed(2)}s (> ${maxHold}s maxHoldSec).`,
+        hint: 'Split long narration spans with a second visual beat (split, callout, or broll). If viewers need the time, say why in `hold`.',
       })
     }
 
@@ -156,19 +175,28 @@ export function lintProject(opts: {
     }
 
     for (const src of collectSceneMediaRefs(scene.input)) {
-      if (!resolveMediaExists(opts.projectDir, src)) {
+      if (!findMediaFile(opts.projectDir, src)) {
         issues.push({
           severity: 'error',
           code: 'MISSING_MEDIA',
           sceneId: scene.id,
           message: `${scene.id} references missing media file "${src}".`,
-          hint: 'Fix the path in shots.json or place the asset inside assets/.',
+          hint: 'Fix the path in shots.json, or add the file there.',
         })
       }
     }
+    const startSec = visualStartSec(scene, index, live)
+    const shown = { startSec, durationSec: scene.endSec - startSec }
+    issues.push(...lintClips(scene, shown, opts.clips), ...lintPunchIns(scene))
   }
 
-  issues.push(...lintUnspokenCues(opts.resolved), ...lintFlatStretches(opts))
+  issues.push(
+    ...lintUnspokenCues(opts.resolved),
+    ...lintMissingSounds(opts.resolved),
+    ...lintTakes(opts.resolved, opts.clips, opts.transcript.durationSec),
+    ...lintFlatStretches(opts),
+  )
+  if (opts.story) issues.push(...lintStory(opts.story, opts.transcript))
 
   const { captions } = opts.brand
   if (

@@ -229,6 +229,29 @@ describe('shotbook CLI', () => {
     }
   }, 15_000)
 
+  test('check explains a video with no sound', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'shotbook-mute-'))
+    const video = join(tmp, 'mute.mp4')
+    try {
+      spawnSync(
+        'ffmpeg',
+        ['-y', '-f', 'lavfi', '-i', 'testsrc=s=640x360:d=1', '-pix_fmt', 'yuv420p', video],
+        { windowsHide: true },
+      )
+      const res = runCli(['check', video, '--json'])
+      expect(res.status).toBe(1)
+      const { error } = JSON.parse(res.stdout) as {
+        error: { code: string; message: string; hint: string }
+      }
+      expect(error.code).toBe('NO_AUDIO_STREAM')
+      expect(error.message).toContain('has no sound')
+      expect(error.hint).toContain('shotbook build')
+      expect(res.stdout).not.toContain('ffmpeg version')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }, 15_000)
+
   test('pace scores movement and exits non-zero when a video falls short', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'shotbook-pace-'))
     const makeVideo = (name: string, source: string) => {
@@ -631,7 +654,8 @@ describe('per-command help', () => {
       return !out.includes(`Usage: shotbook ${cmd}`)
     })
     expect(missing).toEqual([])
-  })
+    // Starts the CLI once per command, which can take several seconds on Windows
+  }, 60_000)
 
   test('unknown command with --help falls back to global help', () => {
     const res = runCli(['nope', '--help'])

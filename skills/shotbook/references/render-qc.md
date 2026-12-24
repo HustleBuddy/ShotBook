@@ -20,6 +20,16 @@ shotbook storyboard --json
 - **No clipped text or squashed media:** Long headlines wrap cleanly; portrait vs landscape images (`broll`, `screen`) fit without awkward cropping or stretched aspect ratios.
 - **No ungrounded stock:** Product claims use real `assets/` screenshots/recordings (`screen`, `clip`, `split`) rather than generic stock.
 
+- **Moments between stills:** A storyboard shows one frame per scene. For animated or `custom` scenes, look closer without rendering:
+
+  ```bash
+  shotbook frames --every 1 --json          # numbered contact sheets of the whole video
+  shotbook frames --at 1.2,8.4 --json       # full-size PNGs at exact seconds
+  shotbook frames --cover --json            # renders/cover.png, from `cover` in shots.json
+  ```
+
+  Stills land in `renders/frames/` and replace the last ones. Look at every contact sheet, and check both sides of each cut.
+
 Fix `shots.json` layout or copy issues here — re-rendering stills takes seconds instead of waiting for full MP4 capture.
 
 ## Gate 2 — Render MP4 & pass `shotbook check` audio + frame verification
@@ -28,6 +38,8 @@ Fix `shots.json` layout or copy issues here — re-rendering stills takes second
 shotbook render --json
 shotbook check --json --save-frames
 ```
+
+Each render gets the next number (`renders/<name>_v01.mp4`, `_v02`, and so on), so earlier versions stay for comparison. `check` and `pace` read the highest number. `--out <file>` writes to an exact path instead and replaces what is there. Read `outMp4` in the JSON for the file name, and tell the creator which number to watch.
 
 Use a command timeout `>= 120s` when running `shotbook render` instead of short polling loops. Optional render speed flags: `--quality draft` (fast motion iteration before final `looks` render) and `--ass-captions` (FFmpeg `.ass` subtitle burn-in instead of transparent HTML caption compositing). `--save-frames` writes sampled PNGs directly into `renders/qc/` for visual inspection.
 
@@ -39,6 +51,7 @@ Use a command timeout `>= 120s` when running `shotbook render` instead of short 
 - **Speech-vs-music headroom:** When background music is active, effective music RMS must sit at least `12 dB` below voiceover RMS.
 - **Sampled frame audit:** Samples frames across every scene (or evenly across the video) to verify non-blank content, exact output resolution matching `shotbook-build.json`, and valid `captions.maxBottomY` bounds.
 - **Pace:** Reports a motion score. It doesn't fail the check, except that more than 3 large flashes in one second always fails, because it can trigger seizures.
+- **Voice check (`--voice`):** Transcribes the render, lists words that don't match the script, and measures the voice against the sound effects line by line. Use it for generated voices. How to read it: [story-reel.md](story-reel.md).
 - **Failure rule:** If `passed` is `false` (`check` exits non-zero), fix audio gain/spacing or broken scenes, re-render, and re-run `shotbook check --json`. Never report audio or frames as clean without a passing measurement.
 
 ### Score the motion (`shotbook pace`)
@@ -51,6 +64,7 @@ shotbook pace --json
 
 - **Read `weakMoments` first.** Each has a time, the words spoken, the scene, and a fix. Work through them in order.
 - **Fix the edit, not the number.** Put items on spoken words, split a long scene, or add a `highlight`. Don't add movement that says nothing.
+- **Some stillness is right.** Mark a card people need time to read with `hold` and a reason. `pace` leaves it out of the still and wait checks, and lists it under `holds`. Tell the creator about each one.
 - **Match the profile to the video.** A tutorial that fails `punchy` isn't broken. Set `calm`.
 - **A high score doesn't mean a good video.** It measures movement, not taste, so still watch the render.
 
@@ -59,7 +73,7 @@ shotbook pace --json
 Inspect the sampled stills in `renders/qc/` written by `shotbook check --json --save-frames`. Only when checking a specific transition cut or `highlight` entrance (`startSec - 0.06`, `startSec + 0.06`, `startSec + 0.35`), extract a targeted frame instead of re-scanning the entire MP4:
 
 ```bash
-ffmpeg -y -ss <t> -i renders/out.mp4 -frames:v 1 renders/qc/cut-check.png
+ffmpeg -y -ss <t> -i renders/<name>_v02.mp4 -frames:v 1 renders/qc/cut-check.png
 ```
 
 Check for common render defects:

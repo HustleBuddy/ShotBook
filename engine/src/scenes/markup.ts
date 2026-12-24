@@ -1,5 +1,6 @@
 import type { BrandDesign, ResolvedScene } from '@shotbook/shared'
 import { inferBrandTheme } from '../brand.ts'
+import { type ClipInfoMap, readClip, renderClipVideo } from '../clips.ts'
 import { escapeHtml, finiteNumber, roundMs, sanitizeColor, VIDEO_EXT_RE } from '../html.ts'
 import { resolveSceneMediaSrc } from '../media.ts'
 import {
@@ -17,62 +18,67 @@ export interface LiveMarkup {
   codeFontPx: number
 }
 
+/** Where a scene's pictures and videos live, and how long they stay on screen. */
+export interface SceneMedia {
+  /** Absolute time the scene appears. */
+  startSec: number
+  durationSec: number
+  projectDir: string
+  htmlSubdir: string
+  mediaDir: string
+  clips?: ClipInfoMap
+}
+
+/** Show the picture or video in `fields.src`. Returns an empty string without one. */
+function renderMedia(fields: object, videoId: string, media: SceneMedia, className = ''): string {
+  const clip = readClip(fields, videoId, media.startSec)
+  const file = resolveSceneMediaSrc(clip.src, media.projectDir, media.htmlSubdir, media.mediaDir)
+  if (!file) return ''
+  if (!VIDEO_EXT_RE.test(file)) {
+    return `<img${className ? ` class="${className}"` : ''} src="${escapeHtml(file)}" alt="" />`
+  }
+  return renderClipVideo({
+    ...{ id: videoId, className, file, durationSec: media.durationSec, clip },
+    info: media.clips?.get(clip.src),
+  })
+}
+
 function renderSplitSide(
   videoId: string,
   side: Record<string, unknown> | undefined,
   defaultLabel: string,
   accent: boolean,
-  durationSec: number,
-  projectDir: string,
-  htmlSubdir: string,
-  mediaDir: string,
+  media: SceneMedia,
 ): string {
   const title = String(side?.title ?? side?.label ?? defaultLabel).trim()
-  const rawSrc = typeof side?.src === 'string' ? side.src : undefined
   const body = typeof side?.body === 'string' ? side.body : ''
-  const src = resolveSceneMediaSrc(rawSrc, projectDir, htmlSubdir, mediaDir)
-  let mediaHtml = ''
-  if (src) {
-    mediaHtml = VIDEO_EXT_RE.test(src)
-      ? `<video id="${videoId}" class="sb-panel-media" src="${escapeHtml(src)}" muted playsinline data-start="0" data-duration="${durationSec}"></video>`
-      : `<img class="sb-panel-media" src="${escapeHtml(src)}" alt="" />`
-  }
+  const mediaHtml = renderMedia(side ?? {}, videoId, media, 'sb-panel-media')
   const tagHtml = title ? `<div class="sb-tag">${escapeHtml(title)}</div>` : ''
   return `<div class="sb-panel${accent ? ' sb-panel-accent' : ''}${mediaHtml ? '' : ' sb-panel-text-only'}">${tagHtml}${mediaHtml}${body ? `<div class="sb-panel-body">${escapeHtml(body)}</div>` : ''}</div>`
 }
 
-function renderWindowMedia(
-  scene: ResolvedScene,
-  durationSec: number,
-  projectDir: string,
-  htmlSubdir: string,
-  mediaDir: string,
-  live: boolean,
-): string {
+/** Wrap media that `punchIn` moves. Other scenes keep their markup as it was. */
+function withPunchIn(scene: ResolvedScene, html: string): string {
+  return scene.input.punchIn ? `<div class="sb-punch">${html}</div>` : html
+}
+
+function renderWindowMedia(scene: ResolvedScene, media: SceneMedia, live: boolean): string {
   const input = scene.input
-  const src = resolveSceneMediaSrc(input.src, projectDir, htmlSubdir, mediaDir)
   const highlightBox = input.highlight
     ? `<div class="sb-focus-box" style="left:${finiteNumber(input.highlight.x, 0, 0, 4096)}px;top:${finiteNumber(input.highlight.y, 0, 0, 4096)}px;width:${finiteNumber(input.highlight.width, 100, 1, 4096)}px;height:${finiteNumber(input.highlight.height, 100, 1, 4096)}px"></div>`
     : ''
-  let mediaTag = `<div class="sb-placeholder-msg">${escapeHtml(input.title ?? scene.at)}</div>`
-  if (src) {
-    mediaTag = VIDEO_EXT_RE.test(src)
-      ? `<video id="${escapeHtml(scene.id)}-video" src="${escapeHtml(src)}" muted playsinline data-start="0" data-duration="${durationSec}"></video>`
-      : `<img src="${escapeHtml(src)}" alt="" />`
-  }
+  const mediaTag =
+    renderMedia(input, `${scene.id}-video`, media) ||
+    `<div class="sb-placeholder-msg">${escapeHtml(input.title ?? scene.at)}</div>`
   // Media and its highlight move together when the camera pushes in
-  return live
-    ? `<div class="sb-media-cam">${mediaTag}${highlightBox}</div>`
-    : `${mediaTag}${highlightBox}`
+  const shown = withPunchIn(scene, `${mediaTag}${highlightBox}`)
+  return live ? `<div class="sb-media-cam">${shown}</div>` : shown
 }
 
 export function renderSceneInnerHtml(
   scene: ResolvedScene,
   brand: BrandDesign,
-  durationSec: number,
-  projectDir: string,
-  htmlSubdir: string,
-  mediaDir: string,
+  media: SceneMedia,
   live?: LiveMarkup,
 ): string {
   const input = scene.input
@@ -143,14 +149,14 @@ export function renderSceneInnerHtml(
     }
     case 'comparison':
       return `<div class="sb-split sb-comparison">
-        ${renderSplitSide(`${escapeHtml(scene.id)}-left-video`, input.left, 'Before', false, durationSec, projectDir, htmlSubdir, mediaDir)}
+        ${renderSplitSide(`${scene.id}-left-video`, input.left, 'Before', false, media)}
         <div class="sb-vs-badge" data-layout-ignore>VS</div>
-        ${renderSplitSide(`${escapeHtml(scene.id)}-right-video`, input.right, 'After', true, durationSec, projectDir, htmlSubdir, mediaDir)}
+        ${renderSplitSide(`${scene.id}-right-video`, input.right, 'After', true, media)}
       </div>`
     case 'split':
       return `<div class="sb-split">
-        ${renderSplitSide(`${escapeHtml(scene.id)}-left-video`, input.left, '', false, durationSec, projectDir, htmlSubdir, mediaDir)}
-        ${renderSplitSide(`${escapeHtml(scene.id)}-right-video`, input.right, '', true, durationSec, projectDir, htmlSubdir, mediaDir)}
+        ${renderSplitSide(`${scene.id}-left-video`, input.left, '', false, media)}
+        ${renderSplitSide(`${scene.id}-right-video`, input.right, '', true, media)}
       </div>`
     case 'barchart': {
       const items = input.items ?? []
@@ -239,58 +245,31 @@ export function renderSceneInnerHtml(
       </div>`
     }
     case 'broll': {
-      const src = resolveSceneMediaSrc(input.src, projectDir, htmlSubdir, mediaDir)
-      const wrap = (media: string) => (live ? `<div class="sb-full-wrap">${media}</div>` : media)
-      if (VIDEO_EXT_RE.test(src)) {
-        return wrap(
-          `<video id="${escapeHtml(scene.id)}-video" class="sb-full" src="${escapeHtml(src)}" muted playsinline data-start="0" data-duration="${durationSec}"></video>`,
-        )
-      }
-      return wrap(
-        src
-          ? `<img class="sb-full" src="${escapeHtml(src)}" alt="" />`
-          : '<div class="sb-full sb-empty-media"></div>',
+      const full = withPunchIn(
+        scene,
+        renderMedia(input, `${scene.id}-video`, media, 'sb-full') ||
+          '<div class="sb-full sb-empty-media"></div>',
       )
+      return live ? `<div class="sb-full-wrap">${full}</div>` : full
     }
     case 'screen': {
-      const media = renderWindowMedia(
-        scene,
-        durationSec,
-        projectDir,
-        htmlSubdir,
-        mediaDir,
-        Boolean(live),
-      )
+      const windowMedia = renderWindowMedia(scene, media, Boolean(live))
       return `<div class="sb-window">
         <div class="sb-chrome"><span></span><span></span><span></span><em data-layout-ignore>${escapeHtml(input.label ?? 'screen')}</em></div>
-        <div class="sb-viewport">${media}</div>
+        <div class="sb-viewport">${windowMedia}</div>
       </div>`
     }
     case 'browser': {
-      const media = renderWindowMedia(
-        scene,
-        durationSec,
-        projectDir,
-        htmlSubdir,
-        mediaDir,
-        Boolean(live),
-      )
+      const windowMedia = renderWindowMedia(scene, media, Boolean(live))
       return `<div class="sb-window">
         <div class="sb-chrome"><span></span><span></span><span></span><div class="sb-url-pill" data-layout-ignore>${escapeHtml(input.label ?? 'https://app.shotbook.local')}</div></div>
-        <div class="sb-viewport">${media}</div>
+        <div class="sb-viewport">${windowMedia}</div>
       </div>`
     }
     case 'clip': {
-      const media = renderWindowMedia(
-        scene,
-        durationSec,
-        projectDir,
-        htmlSubdir,
-        mediaDir,
-        Boolean(live),
-      )
+      const windowMedia = renderWindowMedia(scene, media, Boolean(live))
       return `<div class="sb-clip-frame">
-        <div class="sb-viewport">${media}</div>
+        <div class="sb-viewport">${windowMedia}</div>
       </div>`
     }
     case 'terminal': {
@@ -337,6 +316,9 @@ export function renderSceneInnerHtml(
         <h2 class="sb-h2">${escapeHtml(input.label ?? scene.id)}</h2>
         <p class="sb-sub">${escapeHtml(input.note ?? input.title ?? scene.at)}</p>
       </div>`
+    // Drawn on its own page by custom/scene.ts
+    case 'custom':
+      return ''
     case 'endcard': {
       const theme = inferBrandTheme(brand)
       const fallbackLogo =
@@ -345,7 +327,7 @@ export function renderSceneInnerHtml(
           : (brand.logos?.dark ?? brand.logos?.light)
       const rawLogoSrc = input.src ?? fallbackLogo
       const logoSrc = rawLogoSrc
-        ? resolveSceneMediaSrc(rawLogoSrc, projectDir, htmlSubdir, mediaDir)
+        ? resolveSceneMediaSrc(rawLogoSrc, media.projectDir, media.htmlSubdir, media.mediaDir)
         : ''
       const ctaText = input.cta ?? input.label
       return `<div class="sb-center sb-endcard">

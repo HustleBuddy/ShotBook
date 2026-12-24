@@ -1,0 +1,42 @@
+{
+  "name": "Paper Story",
+  "theme": "light",
+  "colors": {
+    "background": "#FFF3DF",
+    "surface": "#FFFFFF",
+    "border": "rgba(36, 27, 53, 0.16)",
+    "text": "#241B35",
+    "muted": "#665C77",
+    "accent": "#6B3FE0",
+    "secondaryAccent": "#B4470F",
+    "positive": "#1C8A4C",
+    "danger": "#D43343",
+    "onAccent": "#FFFFFF"
+  },
+  "fonts": {
+    "display": "Baloo 2, system-ui, sans-serif",
+    "body": "Baloo 2, system-ui, sans-serif",
+    "mono": "JetBrains Mono, ui-monospace, monospace"
+  },
+  "captions": {
+    "enabled": true,
+    "mode": "kinetic",
+    "fontSizePx": 64,
+    "maxBottomY": 1248,
+    "byAspect": {
+      "16:9": { "fontSizePx": 54, "maxBottomY": 960 },
+      "9:16": { "fontSizePx": 64, "maxBottomY": 1248 },
+      "1:1": { "fontSizePx": 52, "maxBottomY": 920 }
+    }
+  },
+  "audio": {
+    "targetLufs": -14,
+    "maxTruePeakDbtp": -1,
+    "minSfxGapSec": 0.2,
+    "musicVolume": 0.12
+  },
+  "pace": {
+    "profile": "punchy",
+    "maxHoldSec": 3
+  }
+}

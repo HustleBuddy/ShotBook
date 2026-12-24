@@ -1,3 +1,4 @@
+import { AlignError } from '@shotbook/engine'
 import type { ApiError } from '@shotbook/shared'
 
 const stdoutTty = process.stdout.isTTY && !process.env.NO_COLOR
@@ -41,7 +42,7 @@ export function printSuccess<T extends Record<string, unknown>>(data: T, json: b
 
 export function printError(err: unknown, json: boolean, verbose = false): void {
   const e =
-    err instanceof CliError
+    err instanceof CliError || err instanceof AlignError
       ? err
       : new CliError('UNEXPECTED', err instanceof Error ? err.message : String(err))
   if (json) {

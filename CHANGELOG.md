@@ -6,6 +6,23 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- `shotbook tighten assets/take.mp4` cuts pauses out of a video's picture and sound at the same points, into `assets/take_tight.mp4`. Cuts land on whole frames, so lips stay in step. Rotated, uneven frame rate, and HDR phone videos work too.
+- `syncToVoice` plays that take in step with the voiceover, in any scene that shows video. `lint` warns when its length doesn't match the voiceover, or when the voice would play twice.
+- `punchIn` cuts to a closer view of a video or picture on a spoken word.
+- `pip` keeps a small video in a corner over any scene, and plays straight through cuts between scenes.
+- Clips can start partway in with `startOffsetSec`, and play their own sound with `clipVolume`. Both work in `clip`, `broll`, `screen`, and `browser` scenes, and on each side of `split` and `comparison`.
+- `shotbook lint` and `build` warn when a clip is too short for its scene, has no sound to play, or has these settings where no video is shown. Starting past the end of a clip is an error.
+- Story files: `shotbook tts story.json` voices a script line by line, with one voice per speaker and captions that can differ from the speech. Unchanged lines are reused from `audio/tts-cache/`, and the command prints how many characters were sent. Scenes can start on a story `line` and `part` instead of an `at` phrase.
+- Custom scenes: `"kind": "custom"` draws your own canvas code from `scenes/`, with helpers for story line times, voice-driven mouths, brand colours and fonts, and images. They work beside the built-in kinds.
+- `shotbook build` draws every custom scene in a hidden browser and warns about crashes, frames that would flicker, and text cut off at the edges or under Instagram's buttons.
+- A scene's `sfx` can be a list, and each sound can play on a story `line` and `part`. Give one an `id`, and custom scenes read its time with `api.cue(id)`. `shotbook lint` warns when a sound has no file.
+- `shotbook sfx init` adds eight starter sound effects, made on your computer.
+- `shotbook check --voice` transcribes the finished video, lists words that don't match the script, and warns when the voice is under 10 dB above the sound effects in a line.
+- `shotbook frames` saves full-size stills without rendering: at exact times (`--at`), at a steady interval with contact sheets (`--every`), or a separate cover picture (`--cover`) from the new `cover` entry in `shots.json`.
+- Scenes can say why they stay still with `hold`. `lint` and `pace` then allow it, and `pace` still lists it with its length.
+- A `story-reel` starter: a finished 32-second reel with two drawn characters, Hindi-English speech, English captions, sounds, a cover, and sources. Its `scenes/kit.js` has people with adjustable looks, six moods, six poses, blinking, and mouths that follow the voice, plus a camera and a few props. `shotbook init story-reel` also adds the starter sounds.
+- Skill: a story reel guide that covers the hook, the question, the twist, a card worth saving, one comment question, and sources for every fact.
+- Sarvam voices for Indian languages, in stories and with `shotbook tts --provider sarvam` (needs your own `SARVAM_API_KEY`), plus `--model` and `--language` for `tts`.
 - `shotbook pace [file]` scores how much a video moves (average motion, big moments, still time, first payoff, longest wait for a change, flashes) against a `calm`, `standard`, or `punchy` profile, and lists weak moments with the words spoken there and a suggested fix. The targets are a first calibration.
 - Motion for all 20 scene kinds: words and items land as they're spoken, a slow drift keeps scenes alive, and the camera pushes in when nothing else changes. It turns on with `pace.profile` in `brand/design.json`, or with `sections`. Other projects keep their current look.
 - `sections` in `shots.json` give groups of scenes a `light`, `dark`, or `accent` background, with `halftone` or `slide` wipes, an optional label, and a `counter`.
@@ -20,14 +37,23 @@ All notable changes to Shotbook are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- `shotbook render` numbers each video (`_v01`, `_v02`, and so on). It used to replace `_v01` every time.
 - 9:16 captions sit above the TikTok, Reels, and Shorts buttons by default (`maxBottomY` 1248, was 1480), and use a narrower column. `shotbook brand init` writes the new value.
 - Starters show the new motion: `short-reel` has sections and kinetic captions, `saas-demo` has sections, and `explainer` uses the `calm` profile.
 - Skill: read a project's `DESIGN.md` before asking brand questions, and map other tools' asset notes (`still=True`, `full`) to Shotbook scene kinds.
 
 ### Fixed
 
+- `startOffsetSec` was accepted in `shots.json` but did nothing.
+- Errors about scene timing and invalid options now show their fix as a separate hint, and their own error code with `--json`.
+- `PRIVACY.md` lists Microsoft Edge text-to-speech, the default voice.
+- Brand fonts with a number in their name, such as `Baloo 2`, work without quotes. CSS used to reject them, and text fell back to a default font.
 - Numbers that Whisper splits, such as `72` and `,000`, are joined, so captions show `72,000` and cue words can match it.
 - Scene videos have ids and untimed wrappers, which clears the errors `hyperframes check` reported on them.
+- Videos use a new voice made after `shotbook tighten`. `tts` and `transcribe` used to leave the older tightened voice in place, and builds kept picking it. They now rename it to `audio/voice_tight.old-1.wav`, with its words, and say so.
+- `shotbook transcribe` without a path reads your recording again after `tighten`, not the tightened copy of the older one. If only the tightened voice is left, it asks for the recording (`ALREADY_TIGHTENED`). Words from a tightened voice no longer replace the recording's own timings in `audio/words.json`.
+- `shotbook check` explains when a video has no sound and how to add it, instead of printing FFmpeg's log. The error code is `NO_AUDIO_STREAM`.
+- README quick start no longer runs `transcribe` after Edge `tts`, which already times the words.
 
 ## [0.1.1] - 2026-12-12
 
